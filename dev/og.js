@@ -14,6 +14,8 @@ const CARDS = [
     line: "Turn mess into mesh, so things get made and repaired instead of binned." },
   { file: "cad3t", kind: "MOD.03 // CAD // NURBS modelling", title: 'Cad<span class="l">3</span>t', size: 230,
     line: "Full CAD, from the cabinet to the circuit board inside it, straight to the CNC." },
+  { file: "waitlist", kind: "Beta // Waitlist", title: 'Get it <span class="l">first.</span>', size: 200,
+    line: "Sc3ne, R3mesher, Cad3t. One email when they're ready." },
   { file: "guides", kind: "Field notes // 05 guides", title: 'Guides', size: 230,
     line: "CLO3D garments, 3D visual merchandising and CAD exports." },
   { file: "guide-reduce-polygons-clo3d-garment", kind: "Guide // R3mesher", title: 'Reduce a CLO3D garment\'s polygons, keep the texture', size: 78, lh: .98,

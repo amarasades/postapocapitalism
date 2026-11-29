@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/product.css">
+<script src="/waitlist.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -98,6 +99,7 @@
       <p class="p-lede">Track a garment from first sketch to production run, without a six-figure enterprise contract.</p>
       <p class="p-intro">Sc3ne is a desktop app for fashion teams. Garments come straight out of CLO3D into one product library, with their SKUs, colourways, fabrics and approval status. Then you build the store in 3D and dress it with the real garments, before a single sample is cut for the floor.</p>
       <p class="aka">Also written SC3NE. Part of the postapocapitalism software family, with <a href="/r3mesher/">R3mesher</a> and <a href="/cad3t/">Cad3t</a>.</p>
+      <a class="cta" href="#waitlist" data-wl hidden>Join the waitlist <span aria-hidden="true">→</span></a>
 
       <div class="spec glass">
         <div><span class="k hud">Status</span><span class="v">Beta</span></div>
@@ -180,9 +182,16 @@
         <ul>
           <li><b>Done:</b> the CLO3D exporter, the 3D garment viewer, and the product library with versions and approval status.</li>
           <li><b>In beta:</b> the store builder, fixtures, garment poses and the renderer. They work and change every week.</li>
-          <li><b>Windows only</b> for now. Not available for download yet.</li>
+          <li><b>Windows only</b> for now. Not available for download yet.<span data-wl hidden> <a href="#waitlist">Join the waitlist</a> to hear when it is.</span></li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section id="waitlist" data-wl hidden>
+    <div class="wrap">
+      <div class="sec-head"><h2>Get it first</h2><div class="hud">Waitlist</div></div>
+      <div data-wl-form data-product="sc3ne"></div>
     </div>
   </section>
 
@@ -192,7 +201,7 @@
       <div class="faq glass">
         <details><summary>Is Sc3ne a CLO3D plugin?</summary><p>Partly. The exporter runs inside CLO3D; everything else is a separate Windows app. You can also pack plain OBJ files without CLO.</p></details>
         <details><summary>What does PLM mean here?</summary><p>Product lifecycle management: keeping every style, its colourways, fabrics, versions and approval status in one place from first sketch to production, instead of in folders and spreadsheets.</p></details>
-        <details><summary>Can I try it?</summary><p>Not yet. Sc3ne is in beta and not publicly downloadable.</p></details>
+        <details><summary>Can I try it?</summary><p>Not yet. Sc3ne is in beta and not publicly downloadable.<span data-wl hidden> <a href="#waitlist">Join the waitlist</a> to hear when it is.</span></p></details>
         <details><summary>How do you spell it?</summary><p>Sc3ne, with a 3 for the e. SC3NE in capitals is the same app.</p></details>
       </div>
     </div>

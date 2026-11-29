@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/product.css">
+<script src="/waitlist.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -142,6 +143,7 @@
 <p>An ambient occlusion bake from the original adds the dark inside of folds and under collars, which the low poly can't produce on its own.</p>
 <p>How much does it help? On our sample dress (30,000 triangles reduced to 1,500), the average shading error against the original under a raking light dropped from 10.9 without the map to 3.5 with it.</p>
 
+<figure class="fig"><img src="/img/r3mesher/normal-bake.webp" width="1489" height="494" loading="lazy" decoding="async" alt="Three renders of a dress under a raking light: the original, a 5% mesh without a normal map, and the 5% mesh with a baked normal map"><figcaption>Left to right: the original (30k triangles), 5% without a map, 5% with the baked normal map.</figcaption></figure>
 <h2>5. Topstitching: bake it, don't keep it</h2>
 <p>CLO models 3D topstitching as real thread, often thousands of tiny tubes. Keeping it in a real-time mesh is expensive, and reducing it turns stitches into lumps. Bake it into the textures instead: the thread's colour into the colour map, its relief into the normal map, a soft contact shadow where it meets the cloth. Then delete the thread geometry. Fine threads are often about a pixel wide in a 2K map, so bake at 4K if zigzag stitches need to read.</p>
 
@@ -156,7 +158,8 @@
 </ul>
 
 <div class="fit"><span class="hud">Where R3mesher fits</span>
-<p><a href="/r3mesher/">R3mesher</a> does steps 2 to 5 in one job: remesh to your budget, repack an atlas as a second UV set when CLO's UVs overlap, bake the normal map and ambient occlusion with the green channel for Unreal or Unity, and bake topstitching into the colour and normal maps. It's in beta and not downloadable yet.</p></div>
+<p><a href="/r3mesher/">R3mesher</a> does steps 2 to 5 in one job: remesh to your budget, repack an atlas as a second UV set when CLO's UVs overlap, bake the normal map and ambient occlusion with the green channel for Unreal or Unity, and bake topstitching into the colour and normal maps. It's in beta and not downloadable yet.</p>
+<p data-wl hidden><a href="/r3mesher/#waitlist">Join the R3mesher waitlist →</a></p></div>
     </article>
   </div>
 

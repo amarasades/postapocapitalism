@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/product.css">
+<script src="/waitlist.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -151,6 +152,7 @@
   <li><strong>Smaller triangles where the cloth curves.</strong> At the same face count, sizing triangles by curvature keeps folds without wasting polygons on flat panels.</li>
 </ol>
 
+<figure class="fig"><img src="/img/r3mesher/densities.webp" width="1600" height="889" loading="lazy" decoding="async" alt="A sample dress with a UV checker and its wireframe at the input density, 1:1, 25% and 5% of the triangles"><figcaption>A remesh done this way: the input, then 1:1, 25% and 5% of the triangles. The checker stays square and continuous at every density.</figcaption></figure>
 <h2>How to check the result</h2>
 <ul>
   <li>Put a UV checker on it: squares should stay square and continuous right up to each seam.</li>
@@ -160,8 +162,10 @@
   <li>Count what's left. If topstitching is still there, it may be most of your faces: <a href="/guides/clo3d-garment-game-ready/">bake it into the textures instead</a>.</li>
 </ul>
 
+<figure class="fig"><img src="/img/r3mesher/uv-seam.webp" width="1600" height="889" loading="lazy" decoding="async" alt="Close-ups of a dress's UV wrap seam, a blue stripe, at several densities: no triangle crosses the seam"><figcaption>A UV seam (the blue stripe) at four densities. Held as a constraint, no triangle ever crosses it.</figcaption></figure>
 <div class="fit"><span class="hud">Where R3mesher fits</span>
-<p><a href="/r3mesher/">R3mesher</a> does exactly this for CLO3D, GLB and OBJ garments: ask for a ratio, a face count or an edge length, get an even triangle or quad mesh with the UV seams, layers, shells and trims intact. It reports the quality numbers above for every job. It's in beta and not downloadable yet.</p></div>
+<p><a href="/r3mesher/">R3mesher</a> does exactly this for CLO3D, GLB and OBJ garments: ask for a ratio, a face count or an edge length, get an even triangle or quad mesh with the UV seams, layers, shells and trims intact. It reports the quality numbers above for every job. It's in beta and not downloadable yet.</p>
+<p data-wl hidden><a href="/r3mesher/#waitlist">Join the R3mesher waitlist →</a></p></div>
     </article>
   </div>
 

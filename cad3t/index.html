@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/product.css">
+<script src="/waitlist.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -38,6 +39,7 @@
       "applicationCategory": "DesignApplication",
       "applicationSubCategory": "CAD, NURBS modelling",
       "operatingSystem": "Windows",
+      "screenshot": "https://postapocapitalism.org/img/cad3t/fixtures.webp",
       "releaseNotes": "Beta",
       "publisher": { "@id": "https://postapocapitalism.org/#org" },
       "isRelatedTo": [
@@ -98,6 +100,7 @@
       <p class="p-lede">Full CAD, from the cabinet to the circuit board inside it, straight to the CNC.</p>
       <p class="p-intro">Cad3t is a CAD app for Windows, built on its own NURBS geometry kernel. Model furniture, enclosures, shop fixtures and the spare part a broken machine is missing. Send exact geometry to other CAD software, meshes to engines, and drawings and cut lists to the workshop.</p>
       <p class="aka">Also written CAD3T, said "cadet". Part of the postapocapitalism software family, with <a href="/sc3ne/">Sc3ne</a> and <a href="/r3mesher/">R3mesher</a>.</p>
+      <a class="cta" href="#waitlist" data-wl hidden>Join the waitlist <span aria-hidden="true">→</span></a>
 
       <div class="spec glass">
         <div><span class="k hud">Status</span><span class="v">Beta</span></div>
@@ -105,6 +108,8 @@
         <div><span class="k hud">Geometry</span><span class="v">Exact NURBS, in millimetres</span></div>
         <div><span class="k hud">Talks to</span><span class="v">STEP, IGES, DXF, STL, glTF</span></div>
       </div>
+
+      <figure class="shot glass"><img src="/img/cad3t/fixtures.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Cad3t with a shelving unit, a table, a cabinet and a hanging rail, and the shelving unit's sizes in the Properties panel"><figcaption>Fixtures: a shelving unit, rail, table and cabinet. Change a size in Properties and the parts rebuild.</figcaption></figure>
     </div>
   </header>
 
@@ -146,6 +151,18 @@
     </div>
   </section>
 
+  <section id="see">
+    <div class="wrap">
+      <div class="sec-head"><h2>See it</h2><div class="hud">From the beta</div></div>
+      <div class="gallery">
+        <figure class="shot glass"><img src="/img/cad3t/booleans-fillets.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Cad3t with solids joined and cut by booleans, with filleted edges"><figcaption>Solids: booleans and fillets on flat and curved faces.</figcaption></figure>
+        <figure class="shot glass"><img src="/img/cad3t/uv.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Cad3t's UV tab: the model with a checker and its unwrapped, packed UV layout"><figcaption>Unwrap & pack: seams on the model's own edges, the layout beside it.</figcaption></figure>
+        <figure class="shot glass"><img src="/img/cad3t/edge-profile.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Cad3t's edge profile editor: a curved moulding profile drawn with control points, previewed on a panel's edge"><figcaption>Edge profile: draw the round or moulding with control points; it previews on the model.</figcaption></figure>
+        <figure class="shot glass"><img src="/img/cad3t/mesh-to-cad.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Cad3t's Mesh to CAD workspace: an STL file with repair options, coming in as editable CAD faces"><figcaption>Mesh to CAD: an STL repaired and brought in as editable faces.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
   <section id="how">
     <div class="wrap">
       <div class="sec-head"><h2>How it works</h2><div class="hud">Draw // build // check // make</div></div>
@@ -179,9 +196,16 @@
         <ul>
           <li><b>Works:</b> curves, surfaces, solids, booleans, fillets, Fill, materials and UVs, fixtures, shop drawings and every export listed above.</li>
           <li><b>Growing:</b> the electronics side, the circuit board inside the cabinet, is where it's heading.</li>
-          <li><b>Windows only</b> for now. Not available for download yet.</li>
+          <li><b>Windows only</b> for now. Not available for download yet.<span data-wl hidden> <a href="#waitlist">Join the waitlist</a> to hear when it is.</span></li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section id="waitlist" data-wl hidden>
+    <div class="wrap">
+      <div class="sec-head"><h2>Get it first</h2><div class="hud">Waitlist</div></div>
+      <div data-wl-form data-product="cad3t"></div>
     </div>
   </section>
 
@@ -191,7 +215,7 @@
       <div class="faq glass">
         <details><summary>What kind of CAD is Cad3t?</summary><p>NURBS surface and solid modelling, the kind used for furniture, product design and enclosures, with its own geometry kernel. Geometry stays exact until you export a mesh.</p></details>
         <details><summary>Will it open my files from other CAD software?</summary><p>STEP, IGES and DXF come straight in, and STEP and IGES go back out exact, for Rhino, SolidWorks, Fusion, Inventor, FreeCAD and Alias.</p></details>
-        <details><summary>Can I try it?</summary><p>Not yet. Cad3t is in beta and not publicly downloadable.</p></details>
+        <details><summary>Can I try it?</summary><p>Not yet. Cad3t is in beta and not publicly downloadable.<span data-wl hidden> <a href="#waitlist">Join the waitlist</a> to hear when it is.</span></p></details>
         <details><summary>How do you spell it?</summary><p>Cad3t, with a 3 for the e, said "cadet". CAD3T in capitals is the same app.</p></details>
       </div>
     </div>

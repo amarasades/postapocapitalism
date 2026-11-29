@@ -13,6 +13,7 @@
   --sans: "Inter Tight", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }   /* the waitlist bits are hidden until waitlist.js has a form ID; a class's own display mustn't win */
 html { scroll-behavior: smooth; }
 body { color: var(--ink); font: 500 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; background: var(--sky-2); overflow-x: hidden; }
 a { color: inherit; }
@@ -181,4 +182,52 @@ footer .links { display: flex; gap: 18px; flex-wrap: wrap; }
   .sheet { padding: 26px 20px 30px; }
   .sheet p, .sheet li { font-size: 16.5px; }
   .g-list { grid-template-columns: 1fr; }
+}
+
+/* ---------- screenshots ---------- */
+.shot { --r: 18px; margin-top: 28px; padding: 10px; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.shot figcaption, .fig figcaption { padding: 10px 6px 2px; color: var(--ink-soft); font-size: 14px; }
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gallery .shot { margin-top: 0; }
+.gallery .wide { grid-column: 1 / -1; }
+.sheet .fig { margin: 22px 0 6px; }
+.sheet .fig img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 10px 30px -18px rgba(60, 20, 5, .6); }
+
+/* ---------- waitlist (waitlist.js builds the form; everything stays hidden until it has a form ID) ---------- */
+.cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; padding: 13px 20px 12px; border-radius: 12px; text-decoration: none;
+  font: 600 12px var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--light); background: var(--ink);
+  box-shadow: 0 12px 30px -14px rgba(26, 18, 13, .7); }
+.cta:hover { background: #2b1e16; }
+.wl { --r: 18px; padding: 24px 24px 22px; max-width: 820px; }
+.wl-lede { font-size: 18px; color: var(--ink); margin-bottom: 18px; }
+.wl-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.wl-row label { grid-column: 1 / -1; color: var(--ink-dim); }
+.wl input[type="email"], .wl-use input { width: 100%; font: 500 17px var(--sans); color: var(--ink); padding: 13px 14px; border-radius: 12px;
+  border: 1px solid var(--ink-line); background: rgba(255, 248, 238, .62); outline: none; }
+.wl input:focus { border-color: var(--ink); background: rgba(255, 250, 242, .85); }
+.wl input::placeholder { color: var(--ink-dim); }
+.wl button { font: 600 12px var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--light); background: var(--ink);
+  border: 0; border-radius: 12px; padding: 0 20px; cursor: pointer; }
+.wl button:disabled { opacity: .55; cursor: default; }
+.wl-pick { border: 0; margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.wl-pick legend { color: var(--ink-dim); margin-bottom: 8px; }
+.wl-pick label { cursor: pointer; }
+.wl-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.wl-pick span { display: inline-block; font: 500 13px var(--hud); letter-spacing: .06em; padding: 8px 12px 7px; border-radius: 9px; border: 1px solid var(--ink-line); background: rgba(255,245,230,.16); }
+.wl-pick input:checked + span { background: var(--ink); color: var(--light); border-color: var(--ink); }
+.wl-pick input:focus-visible + span { outline: 2px solid var(--light); outline-offset: 2px; }
+.wl-use { display: block; margin-top: 18px; }
+.wl-use .hud { display: block; color: var(--ink-dim); margin-bottom: 8px; }
+.wl-use i { font-style: normal; opacity: .7; }
+.wl-note { margin-top: 14px; font-size: 13px; color: var(--ink-dim); }
+.wl-msg { margin-top: 8px; font-size: 15px; color: var(--ink-soft); min-height: 1.4em; }
+.wl-msg.bad { color: #7a1f0e; }
+.wl-done { font-size: 18px; color: var(--ink-soft); } .wl-done b { color: var(--ink); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+@media (max-width: 640px) {
+  .gallery { grid-template-columns: 1fr; }
+  .wl { padding: 20px 16px 18px; }
+  .wl-row { grid-template-columns: 1fr; }
+  .wl button { padding: 14px 20px; }
 }

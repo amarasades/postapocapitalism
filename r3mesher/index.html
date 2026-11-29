@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/product.css">
+<script src="/waitlist.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -38,6 +39,7 @@
       "applicationCategory": "DesignApplication",
       "applicationSubCategory": "3D remeshing, retopology",
       "operatingSystem": "Windows, macOS",
+      "screenshot": "https://postapocapitalism.org/img/r3mesher/app-split.webp",
       "releaseNotes": "Beta",
       "publisher": { "@id": "https://postapocapitalism.org/#org" },
       "isRelatedTo": [
@@ -98,6 +100,7 @@
       <p class="p-lede">Turn mess into mesh, so things get made and repaired instead of binned.</p>
       <p class="p-intro">R3mesher takes a garment from CLO3D, or any GLB or OBJ, and gives back a clean, evenly sized triangle or quad mesh at whatever density you ask for, without breaking the texture. It's a desktop app, a command-line tool and a library, all running the same engine.</p>
       <p class="aka">Also written r3mesher or R3 Mesher. Part of the postapocapitalism software family, with <a href="/sc3ne/">Sc3ne</a> and <a href="/cad3t/">Cad3t</a>.</p>
+      <a class="cta" href="#waitlist" data-wl hidden>Join the waitlist <span aria-hidden="true">→</span></a>
 
       <div class="spec glass">
         <div><span class="k hud">Status</span><span class="v">Beta</span></div>
@@ -105,6 +108,8 @@
         <div><span class="k hud">Made for</span><span class="v">CLO3D garments, any GLB / OBJ</span></div>
         <div><span class="k hud">Speed</span><span class="v">1M triangles to 10% in about 3 s</span></div>
       </div>
+
+      <figure class="shot glass"><img src="/img/r3mesher/app-split.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="R3mesher's split view: a CLO3D dress at its original 302,000 faces on the left and remeshed to 10% on the right, with the quality numbers beside it"><figcaption>The split view: the original CLO3D dress (302k faces) on the left, remeshed to 10% (28.5k) on the right. 91% fewer faces, 0.11% maximum deviation.</figcaption></figure>
     </div>
   </header>
 
@@ -146,6 +151,18 @@
     </div>
   </section>
 
+  <section id="see">
+    <div class="wrap">
+      <div class="sec-head"><h2>See it</h2><div class="hud">From the beta</div></div>
+      <div class="gallery">
+        <figure class="shot glass wide"><img src="/img/r3mesher/densities.webp" width="1600" height="889" loading="lazy" decoding="async" alt="A sample dress with a UV checker and its wireframe at the input density, 1:1, 25% and 5% of the triangles"><figcaption>The same dress at its input density, then 1:1, 25% and 5% of the triangles. The checker stays square at every density.</figcaption></figure>
+        <figure class="shot glass wide"><img src="/img/r3mesher/normal-bake.webp" width="1489" height="494" loading="lazy" decoding="async" alt="Three renders of a dress under a raking light: the original, a 5% mesh without a normal map, and the 5% mesh with a baked normal map"><figcaption>Original (30k triangles), 5% without a map, and 5% with the baked normal map. Shading error 10.9 → 3.5.</figcaption></figure>
+        <figure class="shot glass"><img src="/img/r3mesher/quads.webp" width="1600" height="1069" loading="lazy" decoding="async" alt="Quad remeshes of a dress shown with a checker and as wireframes: all-quad at 25%, quad-dominant at 25% and all-quad at 5%"><figcaption>Quads: all-quad at 25%, mostly quads at 25%, all-quad at 5%.</figcaption></figure>
+        <figure class="shot glass"><img src="/img/r3mesher/uv-seam.webp" width="1600" height="889" loading="lazy" decoding="async" alt="Close-ups of a dress's UV wrap seam, a blue stripe, at several densities: no triangle crosses the seam"><figcaption>Close-up of a UV seam (the blue stripe) at every density: no triangle ever crosses it.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
   <section id="how">
     <div class="wrap">
       <div class="sec-head"><h2>How it works</h2><div class="hud">Drop // pick // compare // export</div></div>
@@ -179,9 +196,16 @@
         <ul>
           <li><b>Works:</b> triangle and quad remeshing, shells, layers, normal and topstitch baking, the desktop app and the command line.</li>
           <li><b>Not yet:</b> quad loops that run across seams and follow the drape the way hand retopology does. Pattern pieces that arrive unwelded stay unwelded.</li>
-          <li><b>Tested on</b> real CLO3D exports and synthetic tests. Every new garment teaches it something. Not available for download yet.</li>
+          <li><b>Tested on</b> real CLO3D exports and synthetic tests. Every new garment teaches it something. Not available for download yet.<span data-wl hidden> <a href="#waitlist">Join the waitlist</a> to hear when it is.</span></li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section id="waitlist" data-wl hidden>
+    <div class="wrap">
+      <div class="sec-head"><h2>Get it first</h2><div class="hud">Waitlist</div></div>
+      <div data-wl-form data-product="r3mesher"></div>
     </div>
   </section>
 
