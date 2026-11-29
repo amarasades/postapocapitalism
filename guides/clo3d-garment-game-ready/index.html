@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLO3D to Unreal Engine and Unity: game-ready garment with baked normal map | postapocapitalism</title>
+<meta name="description" content="Turn a dense CLO3D export into a real-time garment: pick a budget, make the low poly, give it bakeable UVs, bake the normal map with the right green channel, and deal with topstitching and fabric maps.">
+<link rel="canonical" href="https://postapocapitalism.org/guides/clo3d-garment-game-ready/">
+<meta name="theme-color" content="#7a2e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="postapocapitalism">
+<meta property="og:title" content="Game-ready CLO3D garments for Unreal and Unity: low poly with a baked normal map">
+<meta property="og:description" content="Turn a dense CLO3D export into a real-time garment: pick a budget, make the low poly, give it bakeable UVs, bake the normal map with the right green channel, and deal with topstitching and fabric maps.">
+<meta property="og:url" content="https://postapocapitalism.org/guides/clo3d-garment-game-ready/">
+<meta property="og:image" content="https://postapocapitalism.org/og/guide-clo3d-garment-game-ready.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-11-29">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/product.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://postapocapitalism.org/guides/clo3d-garment-game-ready/#article",
+      "headline": "Game-ready CLO3D garments for Unreal and Unity: low poly with a baked normal map",
+      "description": "Turn a dense CLO3D export into a real-time garment: pick a budget, make the low poly, give it bakeable UVs, bake the normal map with the right green channel, and deal with topstitching and fabric maps.",
+      "url": "https://postapocapitalism.org/guides/clo3d-garment-game-ready/",
+      "mainEntityOfPage": "https://postapocapitalism.org/guides/clo3d-garment-game-ready/",
+      "image": "https://postapocapitalism.org/og/guide-clo3d-garment-game-ready.png",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "inLanguage": "en",
+      "author": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "publisher": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "about": {
+        "@id": "https://postapocapitalism.org/r3mesher/#software"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://postapocapitalism.org/#org",
+      "name": "postapocapitalism",
+      "url": "https://postapocapitalism.org/",
+      "logo": "https://postapocapitalism.org/logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "postapocapitalism",
+          "item": "https://postapocapitalism.org/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://postapocapitalism.org/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Game-ready CLO3D garments for Unreal and Unity",
+          "item": "https://postapocapitalism.org/guides/clo3d-garment-game-ready/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<div class="sun" aria-hidden="true"></div>
+
+<div class="wrap nav">
+  <div class="glass">
+    <a href="/" class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
+      <span class="wm">postapocapitalism</span>
+    </a>
+    <nav class="hud" aria-label="Site">
+      <a href="/sc3ne/">Sc3ne</a>
+      <a href="/r3mesher/">R3mesher</a>
+      <a href="/cad3t/">Cad3t</a>
+      <a href="/guides/" aria-current="page">Guides</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <header class="g-hero">
+    <div class="wrap">
+      <div class="crumbs hud"><a href="/guides/">Guides</a><span>//</span><a href="/r3mesher/">R3mesher</a></div>
+      <h1>Game-ready CLO3D garments for Unreal and Unity: low poly with a baked normal map</h1>
+      <p class="p-lede">A CLO3D export is built for simulation, not for an engine. These are the steps from a dense export to a light garment that still shows its folds in Unreal or Unity.</p>
+      <div class="g-meta hud"><span>8 min read</span><span>Updated <time datetime="2026-11-29">29 Nov 2026</time></span></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article class="sheet glass">
+<div class="answer"><span class="hud">Short answer</span><p>Remesh to a budget, give the low poly a clean non-overlapping UV set, bake the original's shading into a tangent-space normal map (green <strong>down</strong> for Unreal, green <strong>up</strong> for Unity), bake topstitching into the textures instead of keeping the thread, and layer the fabric weave as a detail normal in the engine material.</p></div>
+
+<h2>1. Pick a budget</h2>
+<p>Decide by how big the garment will be on screen: a hero character up close, a crowd member, a product shot in a configurator. Pick a face count for each case and make every level of detail from the same original, rather than reducing a reduction.</p>
+
+<h2>2. Make the low poly</h2>
+<p>Reduce the mesh while keeping the UV seams and textures; that's its own guide: <a href="/guides/reduce-polygons-clo3d-garment/">reduce a CLO3D garment's polygons without breaking the texture</a>. Two choices matter for engines:</p>
+<ul>
+  <li><strong>Thick or single-sided.</strong> A closed shell (front, back, rim) looks right from every angle but costs twice the faces. Single-sided cloth needs a two-sided material, and only works where you never see the edge.</li>
+  <li><strong>Normals.</strong> If you'll bake a normal map, give the low poly smooth normals and let the map carry every fold. Engines often recompute normals on import, and smooth normals plus a map survive that.</li>
+</ul>
+
+<h2>3. UVs you can bake into</h2>
+<p>CLO's UVs are the flat pattern, laid out for fabric textures that tile: pieces overlap and run outside the 0–1 square. That's fine for a repeating fabric but impossible to bake into, because two places on the garment would share the same pixels.</p>
+<p>So a bake needs a <strong>second UV set</strong>: the same islands, repacked without overlaps into the 0–1 square at even texel density. Keep the original set for the tiling fabric maps and use the new one for the bake. glTF stores it as <code>TEXCOORD_1</code>; in Unreal and Unity it's the second UV channel.</p>
+
+<h2>4. Bake the normal map</h2>
+<p>A tangent-space normal map stores, for every pixel, how the original surface was tilted relative to the low poly. Get three things right:</p>
+<ul>
+  <li><strong>Tangents.</strong> The map is only correct with the tangents it was baked against. Write them into the file, or bake with MikkTSpace, which Blender, Unreal and Unity all use.</li>
+  <li><strong>The green channel.</strong> Unreal expects <strong>DirectX</strong> normal maps (green pointing down). Unity, Blender and glTF expect <strong>OpenGL</strong> (green up). If folds look lit from below, flip the green channel.</li>
+  <li><strong>Padding.</strong> Bleed colour a few pixels past each island's edge so mipmaps don't show seams at a distance.</li>
+</ul>
+<p>An ambient occlusion bake from the original adds the dark inside of folds and under collars, which the low poly can't produce on its own.</p>
+<p>How much does it help? On our sample dress (30,000 triangles reduced to 1,500), the average shading error against the original under a raking light dropped from 10.9 without the map to 3.5 with it.</p>
+
+<h2>5. Topstitching: bake it, don't keep it</h2>
+<p>CLO models 3D topstitching as real thread, often thousands of tiny tubes. Keeping it in a real-time mesh is expensive, and reducing it turns stitches into lumps. Bake it into the textures instead: the thread's colour into the colour map, its relief into the normal map, a soft contact shadow where it meets the cloth. Then delete the thread geometry. Fine threads are often about a pixel wide in a 2K map, so bake at 4K if zigzag stitches need to read.</p>
+
+<h2>6. Fabric maps and the bake</h2>
+<p>A glTF material has one normal map. If the fabric already has a weave normal map, the fold bake and the weave can't both go in that slot. In the engine, use the bake as the main normal map and the weave as a tiling <strong>detail normal</strong> on the original UVs (both Unreal and Unity materials can blend one in). Or combine them into one map on the bake UVs.</p>
+
+<h2>7. Import</h2>
+<ul>
+  <li>Bring in <strong>GLB</strong> or <strong>FBX</strong>; keep the file's normals and tangents if the bake used them.</li>
+  <li>Units: CLO works in millimetres, glTF in metres. Check the scale on the first import.</li>
+  <li>Set thin cloth materials to two-sided if you exported single-sided.</li>
+</ul>
+
+<div class="fit"><span class="hud">Where R3mesher fits</span>
+<p><a href="/r3mesher/">R3mesher</a> does steps 2 to 5 in one job: remesh to your budget, repack an atlas as a second UV set when CLO's UVs overlap, bake the normal map and ambient occlusion with the green channel for Unreal or Unity, and bake topstitching into the colour and normal maps. It's in beta and not downloadable yet.</p></div>
+    </article>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><h2>More guides</h2></div>
+      <div class="g-list">
+        <a class="other glass" href="/guides/reduce-polygons-clo3d-garment/"><span class="hud">Guide // R3mesher</span><b>Reduce a CLO3D garment&#x27;s polygons, keep the texture</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-quad-mesh/"><span class="hud">Guide // R3mesher</span><b>Quad meshes from CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/3d-visual-merchandising-clo3d/"><span class="hud">Guide // Sc3ne</span><b>3D visual merchandising with CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/step-iges-stl-dxf/"><span class="hud">Guide // Cad3t</span><b>STEP, IGES, STL, DXF, OBJ or glTF: which to export</b><span class="go hud">Read →</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="glass bar hud"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
+    <div class="meta hud">
+      <span>© 2026 <a href="/">postapocapitalism</a>. Est. later.</span>
+      <span class="links"><a href="/sc3ne/">Sc3ne</a><a href="/r3mesher/">R3mesher</a><a href="/cad3t/">Cad3t</a><a href="/guides/">Guides</a></span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

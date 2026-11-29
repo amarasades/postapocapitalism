@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guides: CLO3D garments, 3D visual merchandising and CAD | postapocapitalism</title>
+<meta name="description" content="Practical guides: reduce CLO3D garment polygons without breaking textures, game-ready garments for Unreal and Unity, quad meshes, 3D visual merchandising, and which CAD file format to export.">
+<link rel="canonical" href="https://postapocapitalism.org/guides/">
+<meta name="theme-color" content="#7a2e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="postapocapitalism">
+<meta property="og:title" content="Guides: CLO3D garments, 3D visual merchandising and CAD">
+<meta property="og:description" content="Practical guides from the people building Sc3ne, R3mesher and Cad3t.">
+<meta property="og:url" content="https://postapocapitalism.org/guides/">
+<meta property="og:image" content="https://postapocapitalism.org/og/guides.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/product.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://postapocapitalism.org/guides/#page",
+      "name": "Guides",
+      "url": "https://postapocapitalism.org/guides/",
+      "description": "Practical guides for 3D garments, fashion visual merchandising and CAD.",
+      "publisher": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "hasPart": [
+        {
+          "@id": "https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/#article"
+        },
+        {
+          "@id": "https://postapocapitalism.org/guides/clo3d-garment-game-ready/#article"
+        },
+        {
+          "@id": "https://postapocapitalism.org/guides/clo3d-quad-mesh/#article"
+        },
+        {
+          "@id": "https://postapocapitalism.org/guides/3d-visual-merchandising-clo3d/#article"
+        },
+        {
+          "@id": "https://postapocapitalism.org/guides/step-iges-stl-dxf/#article"
+        }
+      ]
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://postapocapitalism.org/#org",
+      "name": "postapocapitalism",
+      "url": "https://postapocapitalism.org/",
+      "logo": "https://postapocapitalism.org/logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "postapocapitalism",
+          "item": "https://postapocapitalism.org/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://postapocapitalism.org/guides/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<div class="sun" aria-hidden="true"></div>
+
+<div class="wrap nav">
+  <div class="glass">
+    <a href="/" class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
+      <span class="wm">postapocapitalism</span>
+    </a>
+    <nav class="hud" aria-label="Site">
+      <a href="/sc3ne/">Sc3ne</a>
+      <a href="/r3mesher/">R3mesher</a>
+      <a href="/cad3t/">Cad3t</a>
+      <a href="/guides/" aria-current="page">Guides</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <header class="p-hero">
+    <div class="wrap">
+      <div class="p-meta hud"><span>Field notes</span><span>05 guides</span></div>
+      <h1>Guides</h1>
+      <p class="p-lede">How to do the things our software does, with or without it.</p>
+      <p class="p-intro">Practical notes on 3D garments from CLO3D, fashion visual merchandising and CAD exports, from building <a href="/sc3ne/">Sc3ne</a>, <a href="/r3mesher/">R3mesher</a> and <a href="/cad3t/">Cad3t</a>.</p>
+    </div>
+  </header>
+
+  <section style="padding-top:24px">
+    <div class="wrap">
+      <div class="g-list">
+        <a class="other glass" href="/guides/reduce-polygons-clo3d-garment/"><span class="hud">R3mesher // 7 min</span><b>How to reduce the polygon count of a CLO3D garment without breaking the texture</b><p>Why CLO3D exports are so heavy, what decimation and remeshing do to UVs, and how to get an even, lighter garment mesh that keeps its seams, folds and textures.</p><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-garment-game-ready/"><span class="hud">R3mesher // 8 min</span><b>Game-ready CLO3D garments for Unreal and Unity: low poly with a baked normal map</b><p>Turn a dense CLO3D export into a real-time garment: pick a budget, make the low poly, give it bakeable UVs, bake the normal map with the right green channel, and deal with topstitching and fabric maps.</p><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-quad-mesh/"><span class="hud">R3mesher // 6 min</span><b>Quad meshes from CLO3D garments: the options, and why the sewing pattern is the key</b><p>CLO3D exports triangles. The ways to get quads (pairing, auto-retopology, manual retopology, a grid on the sewing pattern), what each costs, and which file formats can even store them.</p><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/3d-visual-merchandising-clo3d/"><span class="hud">Sc3ne // 6 min</span><b>3D visual merchandising with CLO3D garments: plan the store before the samples exist</b><p>How to merchandise a collection in 3D from CLO3D: the poses each garment needs, keeping colourways and SKUs attached, building the store to scale, fixtures, lighting and renders people can decide from.</p><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/step-iges-stl-dxf/"><span class="hud">Cad3t // 6 min</span><b>STEP, IGES, STL, DXF, OBJ or glTF: which file to export from CAD</b><p>Which file to send where: STEP and IGES for other CAD and CAM, STL for printing, DXF for laser, waterjet and routers, OBJ and glTF for rendering and engines. What each stores and what goes wrong.</p><span class="go hud">Read →</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="glass bar hud"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
+    <div class="meta hud">
+      <span>© 2026 <a href="/">postapocapitalism</a>. Est. later.</span>
+      <span class="links"><a href="/sc3ne/">Sc3ne</a><a href="/r3mesher/">R3mesher</a><a href="/cad3t/">Cad3t</a><a href="/guides/">Guides</a></span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -14,6 +14,18 @@ const CARDS = [
     line: "Turn mess into mesh, so things get made and repaired instead of binned." },
   { file: "cad3t", kind: "MOD.03 // CAD // NURBS modelling", title: 'Cad<span class="l">3</span>t', size: 230,
     line: "Full CAD, from the cabinet to the circuit board inside it, straight to the CNC." },
+  { file: "guides", kind: "Field notes // 05 guides", title: 'Guides', size: 230,
+    line: "CLO3D garments, 3D visual merchandising and CAD exports." },
+  { file: "guide-reduce-polygons-clo3d-garment", kind: "Guide // R3mesher", title: 'Reduce a CLO3D garment\'s polygons, keep the texture', size: 78, lh: .98,
+    line: "" },
+  { file: "guide-clo3d-garment-game-ready", kind: "Guide // R3mesher", title: 'Game-ready CLO3D garments for Unreal and Unity', size: 78, lh: .98,
+    line: "" },
+  { file: "guide-clo3d-quad-mesh", kind: "Guide // R3mesher", title: 'Quad meshes from CLO3D garments', size: 78, lh: .98,
+    line: "" },
+  { file: "guide-3d-visual-merchandising-clo3d", kind: "Guide // Sc3ne", title: '3D visual merchandising with CLO3D garments', size: 78, lh: .98,
+    line: "" },
+  { file: "guide-step-iges-stl-dxf", kind: "Guide // Cad3t", title: 'STEP, IGES, STL, DXF, OBJ or glTF: which to export', size: 78, lh: .98,
+    line: "" },
 ];
 
 const html = c => `<!doctype html><html><head><meta charset="utf-8">
@@ -34,8 +46,8 @@ const html = c => `<!doctype html><html><head><meta charset="utf-8">
   .foot { margin-top: 30px; display: flex; justify-content: space-between; }
 </style></head><body><div class="sun"></div><div class="in">
   <div class="hud"><i class="dot"></i>${c.kind}</div>
-  <h1 style="font-size:${c.size}px">${c.title}</h1>
-  <p>${c.line}</p>
+  <h1 style="font-size:${c.size}px;line-height:${c.lh || .84}">${c.title}</h1>
+  ${c.line ? `<p>${c.line}</p>` : ""}
   <div class="foot hud"><span>postapocapitalism.org</span><span>Est. later</span></div>
 </div></body></html>`;
 

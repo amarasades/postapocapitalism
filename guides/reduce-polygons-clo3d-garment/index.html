@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reduce CLO3D garment polygon count without breaking UVs or textures | postapocapitalism</title>
+<meta name="description" content="Why CLO3D exports are so heavy, what decimation and remeshing do to UVs, and how to get an even, lighter garment mesh that keeps its seams, folds and textures.">
+<link rel="canonical" href="https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/">
+<meta name="theme-color" content="#7a2e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="postapocapitalism">
+<meta property="og:title" content="How to reduce the polygon count of a CLO3D garment without breaking the texture">
+<meta property="og:description" content="Why CLO3D exports are so heavy, what decimation and remeshing do to UVs, and how to get an even, lighter garment mesh that keeps its seams, folds and textures.">
+<meta property="og:url" content="https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/">
+<meta property="og:image" content="https://postapocapitalism.org/og/guide-reduce-polygons-clo3d-garment.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-11-29">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/product.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/#article",
+      "headline": "How to reduce the polygon count of a CLO3D garment without breaking the texture",
+      "description": "Why CLO3D exports are so heavy, what decimation and remeshing do to UVs, and how to get an even, lighter garment mesh that keeps its seams, folds and textures.",
+      "url": "https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/",
+      "mainEntityOfPage": "https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/",
+      "image": "https://postapocapitalism.org/og/guide-reduce-polygons-clo3d-garment.png",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "inLanguage": "en",
+      "author": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "publisher": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "about": {
+        "@id": "https://postapocapitalism.org/r3mesher/#software"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://postapocapitalism.org/#org",
+      "name": "postapocapitalism",
+      "url": "https://postapocapitalism.org/",
+      "logo": "https://postapocapitalism.org/logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "postapocapitalism",
+          "item": "https://postapocapitalism.org/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://postapocapitalism.org/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Reduce a CLO3D garment's polygons, keep the texture",
+          "item": "https://postapocapitalism.org/guides/reduce-polygons-clo3d-garment/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<div class="sun" aria-hidden="true"></div>
+
+<div class="wrap nav">
+  <div class="glass">
+    <a href="/" class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
+      <span class="wm">postapocapitalism</span>
+    </a>
+    <nav class="hud" aria-label="Site">
+      <a href="/sc3ne/">Sc3ne</a>
+      <a href="/r3mesher/">R3mesher</a>
+      <a href="/cad3t/">Cad3t</a>
+      <a href="/guides/" aria-current="page">Guides</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <header class="g-hero">
+    <div class="wrap">
+      <div class="crumbs hud"><a href="/guides/">Guides</a><span>//</span><a href="/r3mesher/">R3mesher</a></div>
+      <h1>How to reduce the polygon count of a CLO3D garment without breaking the texture</h1>
+      <p class="p-lede">CLO3D exports are dense, even triangles everywhere, built for simulation. Here&#x27;s where the weight comes from, what the usual fixes do to your UVs, and what a good lighter garment looks like.</p>
+      <div class="g-meta hud"><span>7 min read</span><span>Updated <time datetime="2026-11-29">29 Nov 2026</time></span></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article class="sheet glass">
+<div class="answer"><span class="hud">Short answer</span><p>Cut what you don't need before export (thickness, topstitch geometry, the avatar), then <strong>remesh with the UV seams held as constraints</strong> and copy the UVs, normals and colours back from the original surface. Decimation keeps UVs but leaves uneven slivers; general-purpose remeshers give even polygons but throw the UVs away.</p></div>
+
+<h2>Why CLO3D garments are so heavy</h2>
+<p>CLO simulates cloth as a mesh of particles, and the export is that simulation mesh. Its density is set by <strong>particle distance</strong>: the smaller it is, the finer the folds and the more triangles, spread evenly over flat panels and tight folds alike. On top of that:</p>
+<ul>
+  <li><strong>Thickness doubles it.</strong> A garment exported with thickness is a front, a back about a millimetre behind it, and a rim strip joining their outlines.</li>
+  <li><strong>3D topstitching is real geometry.</strong> Each stitch is modelled thread. On one real CLO export we measured, thread was a third of all the faces.</li>
+  <li><strong>Trims are dense too:</strong> buttons, rivets, zipper teeth and pulls, buckles.</li>
+</ul>
+
+<h2>Cheap wins before you export</h2>
+<ul>
+  <li><strong>Export thin</strong> if nothing will look at the cloth's edge up close. That removes the back and the rim.</li>
+  <li><strong>Leave the avatar out</strong> unless you need it.</li>
+  <li><strong>Raising particle distance</strong> gives fewer triangles, but only if you re-simulate: the garment drapes differently and loses small folds. It's a decision for the start of a project, not a fix at the end.</li>
+</ul>
+
+<h2>Option 1: decimate</h2>
+<p>Decimation (Blender's Decimate modifier in Collapse mode, Maya's Reduce, ZBrush's Decimation Master) removes edges one at a time, cheapest first, until it reaches a face count. Most decimators can keep UVs.</p>
+<p>The catch is the shape of what's left. Flat panels are cheap to simplify, so they turn into long thin slivers while folds keep their small triangles. Slivers shade badly, deform badly if you simulate or rig the mesh again, and make a messy wireframe. You only control the face count, not how even the result is, and you can't ask for quads.</p>
+
+<h2>Option 2: a general remesher</h2>
+<p>Remeshers (Blender's Voxel remesh and Quadriflow, ZRemesher, Instant Meshes) rebuild the surface from scratch, so the polygons come out even, often as quads. But they <strong>don't keep the UVs</strong>, and for a garment that's a big loss: CLO's UVs are the flat sewing pattern, so they carry the fabric's grain, print placement and every map CLO baked. You'd have to unwrap again and re-bake or reproject every texture.</p>
+<p>Voxel remeshing has a second problem with clothes: anything closer together than the voxel size fuses. The front and back of thick cloth, a pocket and the panel under it, a collar and the shoulder can melt into one surface.</p>
+
+<h2>What you actually want</h2>
+<p>An even remesh that treats the garment as a garment:</p>
+<ol>
+  <li><strong>Isotropic remeshing</strong> towards a target edge length: split edges that are too long, collapse ones that are too short, flip edges so most corners meet six triangles, smooth, and project every vertex back onto the original surface. It's the standard approach from the research literature (Botsch and Kobbelt's), and it gives even triangles at any density.</li>
+  <li><strong>UV seams, hems and sharp creases as constraints.</strong> Edges along them may be split and shortened but never crossed or flipped, so no triangle ever straddles a seam and the pattern pieces keep their outlines.</li>
+  <li><strong>Attributes copied back at the end</strong>, not dragged through every edit: each new corner looks up the original triangle under it, in its own UV island, and interpolates the UVs, normals and colours there. The textures then land exactly where they were.</li>
+  <li><strong>Garment rules:</strong> keep thick cloth closed (front and back matching), keep layers on their own side of the panel they're sewn to, and leave small hard parts (buttons, rivets, pulls) exactly as they are.</li>
+  <li><strong>Smaller triangles where the cloth curves.</strong> At the same face count, sizing triangles by curvature keeps folds without wasting polygons on flat panels.</li>
+</ol>
+
+<h2>How to check the result</h2>
+<ul>
+  <li>Put a UV checker on it: squares should stay square and continuous right up to each seam.</li>
+  <li>Look at the wireframe: even sizes, few slivers (triangles with an angle under about 30°).</li>
+  <li>Measure how far it strays from the original. On a whole garment, under 1% of its size is good.</li>
+  <li>Check the shading at folds under a raking light, and that layered pieces haven't sunk through the panel under them.</li>
+  <li>Count what's left. If topstitching is still there, it may be most of your faces: <a href="/guides/clo3d-garment-game-ready/">bake it into the textures instead</a>.</li>
+</ul>
+
+<div class="fit"><span class="hud">Where R3mesher fits</span>
+<p><a href="/r3mesher/">R3mesher</a> does exactly this for CLO3D, GLB and OBJ garments: ask for a ratio, a face count or an edge length, get an even triangle or quad mesh with the UV seams, layers, shells and trims intact. It reports the quality numbers above for every job. It's in beta and not downloadable yet.</p></div>
+    </article>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><h2>More guides</h2></div>
+      <div class="g-list">
+        <a class="other glass" href="/guides/clo3d-garment-game-ready/"><span class="hud">Guide // R3mesher</span><b>Game-ready CLO3D garments for Unreal and Unity</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-quad-mesh/"><span class="hud">Guide // R3mesher</span><b>Quad meshes from CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/3d-visual-merchandising-clo3d/"><span class="hud">Guide // Sc3ne</span><b>3D visual merchandising with CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/step-iges-stl-dxf/"><span class="hud">Guide // Cad3t</span><b>STEP, IGES, STL, DXF, OBJ or glTF: which to export</b><span class="go hud">Read →</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="glass bar hud"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
+    <div class="meta hud">
+      <span>© 2026 <a href="/">postapocapitalism</a>. Est. later.</span>
+      <span class="links"><a href="/sc3ne/">Sc3ne</a><a href="/r3mesher/">R3mesher</a><a href="/cad3t/">Cad3t</a><a href="/guides/">Guides</a></span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLO3D quad mesh: how to get quads from a CLO3D garment | postapocapitalism</title>
+<meta name="description" content="CLO3D exports triangles. The ways to get quads (pairing, auto-retopology, manual retopology, a grid on the sewing pattern), what each costs, and which file formats can even store them.">
+<link rel="canonical" href="https://postapocapitalism.org/guides/clo3d-quad-mesh/">
+<meta name="theme-color" content="#7a2e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="postapocapitalism">
+<meta property="og:title" content="Quad meshes from CLO3D garments: the options, and why the sewing pattern is the key">
+<meta property="og:description" content="CLO3D exports triangles. The ways to get quads (pairing, auto-retopology, manual retopology, a grid on the sewing pattern), what each costs, and which file formats can even store them.">
+<meta property="og:url" content="https://postapocapitalism.org/guides/clo3d-quad-mesh/">
+<meta property="og:image" content="https://postapocapitalism.org/og/guide-clo3d-quad-mesh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-11-29">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/product.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://postapocapitalism.org/guides/clo3d-quad-mesh/#article",
+      "headline": "Quad meshes from CLO3D garments: the options, and why the sewing pattern is the key",
+      "description": "CLO3D exports triangles. The ways to get quads (pairing, auto-retopology, manual retopology, a grid on the sewing pattern), what each costs, and which file formats can even store them.",
+      "url": "https://postapocapitalism.org/guides/clo3d-quad-mesh/",
+      "mainEntityOfPage": "https://postapocapitalism.org/guides/clo3d-quad-mesh/",
+      "image": "https://postapocapitalism.org/og/guide-clo3d-quad-mesh.png",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "inLanguage": "en",
+      "author": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "publisher": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "about": {
+        "@id": "https://postapocapitalism.org/r3mesher/#software"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://postapocapitalism.org/#org",
+      "name": "postapocapitalism",
+      "url": "https://postapocapitalism.org/",
+      "logo": "https://postapocapitalism.org/logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "postapocapitalism",
+          "item": "https://postapocapitalism.org/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://postapocapitalism.org/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Quad meshes from CLO3D garments",
+          "item": "https://postapocapitalism.org/guides/clo3d-quad-mesh/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<div class="sun" aria-hidden="true"></div>
+
+<div class="wrap nav">
+  <div class="glass">
+    <a href="/" class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
+      <span class="wm">postapocapitalism</span>
+    </a>
+    <nav class="hud" aria-label="Site">
+      <a href="/sc3ne/">Sc3ne</a>
+      <a href="/r3mesher/">R3mesher</a>
+      <a href="/cad3t/">Cad3t</a>
+      <a href="/guides/" aria-current="page">Guides</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <header class="g-hero">
+    <div class="wrap">
+      <div class="crumbs hud"><a href="/guides/">Guides</a><span>//</span><a href="/r3mesher/">R3mesher</a></div>
+      <h1>Quad meshes from CLO3D garments: the options, and why the sewing pattern is the key</h1>
+      <p class="p-lede">CLO3D exports triangles, because cloth is simulated on triangles. If you need quads, for subdivision, sculpting, editing or animation, these are the options and what each one costs.</p>
+      <div class="g-meta hud"><span>6 min read</span><span>Updated <time datetime="2026-11-29">29 Nov 2026</time></span></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article class="sheet glass">
+<div class="answer"><span class="hud">Short answer</span><p>Auto-retopology gives nice quads but loses CLO's UVs; pairing triangles keeps the UVs but gives messy flow. Because CLO's UVs <strong>are the flat sewing pattern</strong>, laying a square grid on each pattern piece gives quads that follow the fabric's grain and keep their UVs. Export quads as <strong>OBJ or FBX</strong>: glTF can't store them.</p></div>
+
+<h2>Why you'd want quads at all</h2>
+<ul>
+  <li><strong>Subdivision</strong> (Catmull-Clark, Blender's Subdivision Surface, Maya's smooth) works best on quads.</li>
+  <li><strong>Sculpting</strong> in ZBrush or Blender, and editing with edge loops in Maya or Blender.</li>
+  <li><strong>Rigging and animation:</strong> loops that run around a sleeve or a waistband bend more cleanly.</li>
+  <li><strong>Clean wireframes</strong> for portfolios and reviews.</li>
+</ul>
+<p>For rendering or a game engine, triangles are fine: everything becomes triangles on the graphics card anyway.</p>
+
+<h2>First: the file format</h2>
+<p><strong>glTF and GLB can't store quads.</strong> That's in the format: a glTF mesh is triangles, lines or points. A "quad" GLB is triangle pairs. To hand quads to another tool, use <strong>OBJ</strong> or <strong>FBX</strong>, which Blender, Maya, Marvelous Designer and CLO all open.</p>
+
+<h2>Option 1: pair the triangles</h2>
+<p>Join neighbouring triangles into quads (Blender: Face → Triangles to Quads). It keeps the UVs and the exact shape. But the quads are only as good as the triangles under them: CLO's triangles don't run in loops, so you get quads at random angles and leftover triangles, with no edge flow at all. Pair only where the result is convex and close to square, and never across a UV seam.</p>
+
+<h2>Option 2: auto-retopology</h2>
+<p>Quadriflow (in Blender), ZRemesher (in ZBrush) and Instant Meshes build a new quad mesh with good flow, guided by curvature. They don't keep the UVs. For a garment you'd then unwrap again and reproject every texture, and you lose the link between the UVs and the sewing pattern. Thin layers close together can also confuse them.</p>
+
+<h2>Option 3: retopologise by hand</h2>
+<p>The best loops and the most control, and the slowest by far. Worth it for a hero garment that will be animated; not for a collection of fifty.</p>
+
+<h2>Option 4: a grid on the sewing pattern</h2>
+<p>Here's the part specific to CLO. Its UVs are the flat 2D pattern pieces you drew, so the UV axes line up with the pattern, and with the fabric grain it was laid out on. Lay a square grid on each piece in UV space, turned to the piece's long straight edges, cut it at the outline, and map it back onto the 3D garment:</p>
+<ul>
+  <li>the quads follow the grain, the way the fabric is actually cut;</li>
+  <li>interior quads are square and every interior vertex meets four edges;</li>
+  <li>the UVs come for free, because the grid was made in UV space.</li>
+</ul>
+<p>What it doesn't give you: loops that continue across a seam (each piece has its own grid, so two grids meet at different points along it), denser quads in tight folds (the grid is even), and clean cells at the outline (cut cells become odd quads or triangles). Pieces with stretched or overlapping UVs need to fall back to pairing.</p>
+
+<div class="fit"><span class="hud">Where R3mesher fits</span>
+<p><a href="/r3mesher/">R3mesher</a> makes all-quad or mostly-quad garments. Where a piece's UVs are its flat pattern, it lays the grid described above; elsewhere it pairs triangles, best quads first, and relaxes them on the original surface. Output is OBJ with materials and textures. It's in beta and not downloadable yet.</p></div>
+    </article>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><h2>More guides</h2></div>
+      <div class="g-list">
+        <a class="other glass" href="/guides/reduce-polygons-clo3d-garment/"><span class="hud">Guide // R3mesher</span><b>Reduce a CLO3D garment&#x27;s polygons, keep the texture</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-garment-game-ready/"><span class="hud">Guide // R3mesher</span><b>Game-ready CLO3D garments for Unreal and Unity</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/3d-visual-merchandising-clo3d/"><span class="hud">Guide // Sc3ne</span><b>3D visual merchandising with CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/step-iges-stl-dxf/"><span class="hud">Guide // Cad3t</span><b>STEP, IGES, STL, DXF, OBJ or glTF: which to export</b><span class="go hud">Read →</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="glass bar hud"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
+    <div class="meta hud">
+      <span>© 2026 <a href="/">postapocapitalism</a>. Est. later.</span>
+      <span class="links"><a href="/sc3ne/">Sc3ne</a><a href="/r3mesher/">R3mesher</a><a href="/cad3t/">Cad3t</a><a href="/guides/">Guides</a></span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

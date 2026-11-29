@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEP vs IGES vs STL vs DXF vs OBJ vs glTF: which CAD file format to use | postapocapitalism</title>
+<meta name="description" content="Which file to send where: STEP and IGES for other CAD and CAM, STL for printing, DXF for laser, waterjet and routers, OBJ and glTF for rendering and engines. What each stores and what goes wrong.">
+<link rel="canonical" href="https://postapocapitalism.org/guides/step-iges-stl-dxf/">
+<meta name="theme-color" content="#7a2e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="postapocapitalism">
+<meta property="og:title" content="STEP, IGES, STL, DXF, OBJ or glTF: which file to export from CAD">
+<meta property="og:description" content="Which file to send where: STEP and IGES for other CAD and CAM, STL for printing, DXF for laser, waterjet and routers, OBJ and glTF for rendering and engines. What each stores and what goes wrong.">
+<meta property="og:url" content="https://postapocapitalism.org/guides/step-iges-stl-dxf/">
+<meta property="og:image" content="https://postapocapitalism.org/og/guide-step-iges-stl-dxf.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-11-29">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Inter+Tight:wght@300;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/product.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://postapocapitalism.org/guides/step-iges-stl-dxf/#article",
+      "headline": "STEP, IGES, STL, DXF, OBJ or glTF: which file to export from CAD",
+      "description": "Which file to send where: STEP and IGES for other CAD and CAM, STL for printing, DXF for laser, waterjet and routers, OBJ and glTF for rendering and engines. What each stores and what goes wrong.",
+      "url": "https://postapocapitalism.org/guides/step-iges-stl-dxf/",
+      "mainEntityOfPage": "https://postapocapitalism.org/guides/step-iges-stl-dxf/",
+      "image": "https://postapocapitalism.org/og/guide-step-iges-stl-dxf.png",
+      "datePublished": "2026-11-29",
+      "dateModified": "2026-11-29",
+      "inLanguage": "en",
+      "author": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "publisher": {
+        "@id": "https://postapocapitalism.org/#org"
+      },
+      "about": {
+        "@id": "https://postapocapitalism.org/cad3t/#software"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://postapocapitalism.org/#org",
+      "name": "postapocapitalism",
+      "url": "https://postapocapitalism.org/",
+      "logo": "https://postapocapitalism.org/logo.png"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "postapocapitalism",
+          "item": "https://postapocapitalism.org/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Guides",
+          "item": "https://postapocapitalism.org/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "STEP, IGES, STL, DXF, OBJ or glTF: which to export",
+          "item": "https://postapocapitalism.org/guides/step-iges-stl-dxf/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<div class="sky" aria-hidden="true"></div>
+<div class="edge t" aria-hidden="true"></div><div class="edge b" aria-hidden="true"></div>
+<div class="sun" aria-hidden="true"></div>
+
+<div class="wrap nav">
+  <div class="glass">
+    <a href="/" class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="currentColor"/></svg>
+      <span class="wm">postapocapitalism</span>
+    </a>
+    <nav class="hud" aria-label="Site">
+      <a href="/sc3ne/">Sc3ne</a>
+      <a href="/r3mesher/">R3mesher</a>
+      <a href="/cad3t/">Cad3t</a>
+      <a href="/guides/" aria-current="page">Guides</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <header class="g-hero">
+    <div class="wrap">
+      <div class="crumbs hud"><a href="/guides/">Guides</a><span>//</span><a href="/cad3t/">Cad3t</a></div>
+      <h1>STEP, IGES, STL, DXF, OBJ or glTF: which file to export from CAD</h1>
+      <p class="p-lede">The right export depends on where the file is going, not on where it came from. What each format actually stores, when to use it, and what usually breaks.</p>
+      <div class="g-meta hud"><span>6 min read</span><span>Updated <time datetime="2026-11-29">29 Nov 2026</time></span></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article class="sheet glass">
+<div class="answer"><span class="hud">Short answer</span><p>Another CAD program or CAM for machining: <strong>STEP</strong>. A 3D printer: <strong>STL</strong> (or 3MF). A laser, waterjet or router cutting flat parts: <strong>DXF</strong>. Rendering, Blender, games or the web: <strong>glTF/GLB</strong> or <strong>OBJ</strong>. Use <strong>IGES</strong> only when the other side asks for surfaces in it.</p></div>
+
+<div class="scroll-x"><table class="tbl">
+  <thead><tr><th>Format</th><th>Stores</th><th>Send it to</th></tr></thead>
+  <tbody>
+    <tr><td>STEP</td><td>Exact solids and surfaces (B-rep), units, often colours</td><td>SolidWorks, Fusion, Inventor, FreeCAD, Rhino, CAM</td></tr>
+    <tr><td>IGES</td><td>Exact surfaces and curves, mostly loose</td><td>Rhino, Alias, older systems</td></tr>
+    <tr><td>STL</td><td>Triangles only, no units, no colour</td><td>3D printing slicers</td></tr>
+    <tr><td>DXF</td><td>2D lines, arcs and polylines (3D possible, rarely used)</td><td>Laser, waterjet, plasma, CNC routers, drawings</td></tr>
+    <tr><td>OBJ</td><td>Meshes (quads allowed), UVs, materials in an .mtl</td><td>Blender, Maya, renderers</td></tr>
+    <tr><td>glTF / GLB</td><td>Triangle meshes, PBR materials, textures, in metres</td><td>Game engines, web viewers, Blender</td></tr>
+  </tbody>
+</table></div>
+
+<h2>STEP: the default between CAD programs</h2>
+<p>STEP (ISO 10303) carries exact geometry: the true curved surfaces and the edges that bound them, not a mesh. Use it to send a part to another CAD program or to CAM for milling. <strong>AP214</strong> and the newer <strong>AP242</strong> also carry colours. Two things to know:</p>
+<ul>
+  <li><strong>Solids or surfaces.</strong> A part arrives as a solid only if its faces close up within the receiving program's tolerance. Otherwise it arrives as loose surfaces, and you "knit" or "sew" them into a solid on import (SolidWorks' Knit Surface, Fusion's Stitch).</li>
+  <li><strong>No history.</strong> STEP has the shape, not the feature tree. You can't change a fillet radius after import; you change the shape directly.</li>
+</ul>
+
+<h2>IGES: older, surfaces first</h2>
+<p>IGES dates from the early 1980s. It's good at exact surfaces and curves (it's still common for automotive and product surfacing in Rhino and Alias), but solids usually arrive as a pile of surfaces to knit. If the other side accepts STEP, send STEP.</p>
+
+<h2>STL: for printing, and nothing else</h2>
+<p>STL is a list of triangles. No units (a 100 mm part can arrive as 100 m or 100 inches), no colours, no curves: a circle is a polygon, and how many sides it gets is set by the export's tolerance. Export closed, watertight solids, choose the tolerance for your printer's resolution, and check the scale in the slicer. <strong>3MF</strong> is the newer printing format that carries units and colours, if your slicer takes it.</p>
+
+<h2>DXF: flat parts and drawings</h2>
+<p>DXF is the common language of 2D cutting: laser and waterjet cutters, plasma tables and CNC routers cutting sheet parts all take it. Export the part's outline and holes as closed polylines, on the right layers, in the units the shop expects (DXF's unit setting is often ignored, so tell them). It's also how drawings move between CAD programs.</p>
+
+<h2>OBJ and glTF: for pictures, not for making</h2>
+<p>Both are meshes: they're how a model gets into Blender, a renderer, a game engine or a web page, with its materials. <strong>glTF/GLB</strong> is the modern one: PBR materials and textures in one file, in metres, triangles only. <strong>OBJ</strong> is older and simpler, allows quads, and keeps materials in a separate .mtl file with textures beside it. Neither is for manufacturing: the curves are gone.</p>
+
+<h2>Quick checklist before you send a file</h2>
+<ul>
+  <li>Units agreed, and the model is the right size in them.</li>
+  <li>For STEP: is it a closed solid? If not, say so, so the other side knows to knit.</li>
+  <li>For STL: watertight, and a tolerance fine enough for the printer.</li>
+  <li>For DXF: closed outlines, nothing stray, layers named.</li>
+  <li>For OBJ: send the .mtl and every texture with it.</li>
+</ul>
+
+<div class="fit"><span class="hud">Where Cad3t fits</span>
+<p><a href="/cad3t/">Cad3t</a> exports all of these from one dialog: tell it where the file is going (CAD, printing, Blender, Unity, Unreal, web) and it picks the axes, units and mesh detail, and says what it picked. Its STEP is AP214 with exact NURBS faces: objects that close to 0.01 mm arrive as solids, others as surfaces to knit. It's in beta and not downloadable yet.</p></div>
+    </article>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="sec-head"><h2>More guides</h2></div>
+      <div class="g-list">
+        <a class="other glass" href="/guides/reduce-polygons-clo3d-garment/"><span class="hud">Guide // R3mesher</span><b>Reduce a CLO3D garment&#x27;s polygons, keep the texture</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-garment-game-ready/"><span class="hud">Guide // R3mesher</span><b>Game-ready CLO3D garments for Unreal and Unity</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/clo3d-quad-mesh/"><span class="hud">Guide // R3mesher</span><b>Quad meshes from CLO3D garments</b><span class="go hud">Read →</span></a>
+        <a class="other glass" href="/guides/3d-visual-merchandising-clo3d/"><span class="hud">Guide // Sc3ne</span><b>3D visual merchandising with CLO3D garments</b><span class="go hud">Read →</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="glass bar hud"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
+    <div class="meta hud">
+      <span>© 2026 <a href="/">postapocapitalism</a>. Est. later.</span>
+      <span class="links"><a href="/sc3ne/">Sc3ne</a><a href="/r3mesher/">R3mesher</a><a href="/cad3t/">Cad3t</a><a href="/guides/">Guides</a></span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
