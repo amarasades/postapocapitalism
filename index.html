@@ -323,6 +323,16 @@
   /* phones: room under the text for the pencil, reserved up front so the desk texture is drawn at the final height */
   @media (max-width: 900px) { .paper.desk, .paper.slab { padding-bottom: 104px; } }
 
+  /* ?ground=1/2/3: not a desk, the place the letter was found (GROUND script, texture set inline at the card's size) */
+  .paper.ground { position: relative; border-color: transparent; background-repeat: no-repeat; box-shadow: 0 34px 60px -26px rgba(30,10,2,.75); }
+  .paper.ground-1 { background-color: #b8966c; }
+  .paper.ground-2 { background-color: #1e1c1a; border-radius: 4px; box-shadow: 0 0 0 6px #121110, 0 0 0 7px rgba(255,255,255,.08), 0 40px 70px -26px rgba(20,5,0,.85); }
+  .paper.ground-3 { background-color: #3a3a3c; }
+  .paper.ground-2, .paper.ground-3 { color: #f4e9da; }
+  .paper.ground-2 p, .paper.ground-3 p { color: rgba(244,233,218,.82); }
+  .paper.ground-2 .lbl, .paper.ground-3 .lbl, .paper.ground-2 .num, .paper.ground-3 .num { color: rgba(244,233,218,.58); }
+  @media (max-width: 900px) { .paper.ground-2 { padding-bottom: 110px; } }
+
   /* ---------- log ---------- */
   .log { --r: 18px; }
   .log .row { display: grid; grid-template-columns: 60px 140px 1fr auto; gap: 16px; align-items: baseline; padding: 15px 18px; border-bottom: 1px dotted var(--ink-line); }
@@ -628,7 +638,7 @@
 
 <script>
 // LIVE desk (owner, Nov 27: "push this one on main"): 4 = light oak + green mat + lamp + props. ?desk=1–6 still compares, ?desk=0 = the old paper card
-window.DESK_N = (q => q.has("desk") ? +q.get("desk") : 4)(new URLSearchParams(location.search));
+window.DESK_N = (q => q.has("desk") ? +q.get("desk") : q.has("ground") ? 0 : 4)(new URLSearchParams(location.search));   // ?ground= (not a desk) turns the desk off
 (() => {
   const $ = id => document.getElementById(id);
   const NOW_YEAR = new Date().getFullYear();
@@ -2246,6 +2256,124 @@ window.DESK_N = (q => q.has("desk") ? +q.get("desk") : 4)(new URLSearchParams(lo
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card, { box: "border-box" });
 })();
 </script>
+<script>
+/* ---------- GROUND: where the letter was found, not a desk (Nov 29: the owner, tired of desks) ----------
+   ?ground=1 cracked dry earth (a drought bed: the heat of the forecast, found in the dirt), ?ground=2 a museum vitrine
+   (dark linen under a spotlight, glass sheen, a specimen label: the letter as an artefact), ?ground=3 asphalt (cracked
+   road, a worn lane line: the city after). no parameter = the paper card. per-pixel 2D canvas at the card's size
+   (no svg, CLAUDE.md §2b), lit from the upper left like the 3D sheet, regenerated when the card's width changes */
+(() => {
+  const k = +new URLSearchParams(location.search).get("ground"), card = document.querySelector(".paper");
+  if (!(k >= 1 && k <= 3) || !card || card.classList.contains("desk") || card.classList.contains("slab")) return;
+  card.classList.add("ground", "ground-" + k);
+  const rng = seed => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+  const hash = (i, j, c) => { let h = (i * 374761393 + j * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vn = (x, y, c) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash(i, j, c), b = hash(i + 1, j, c), d = hash(i, j + 1, c), e = hash(i + 1, j + 1, c); return 2 * (a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy) - 1; };
+  const fbm = (x, y, o, c) => { let s = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { s += a * vn(x * f, y * f, c + i); a *= .5; f *= 2.03; } return s; };
+  // voronoi: distance to the nearest cell border, the border's direction, the cell id
+  const vor = (x, y, cs, c, out) => {
+    const gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, ax = 0, ay = 0, bx = 0, by = 0, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = gx + i, cy = gy + j, px = (cx + .1 + .8 * hash(cx, cy, c)) * cs, py = (cy + .1 + .8 * hash(cx, cy, c + 7)) * cs, d = (px - x) ** 2 + (py - y) ** 2;
+      if (d < d1) { d2 = d1; bx = ax; by = ay; d1 = d; ax = px; ay = py; id = hash(cx, cy, c + 3); } else if (d < d2) { d2 = d; bx = px; by = py; }
+    }
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    out.e = (d2 - d1) / (2 * L); out.nx = dx / L; out.ny = dy / L; out.id = id; out.cx = ax; out.cy = ay;
+  };
+  const rr = (x, X, Y, W, H, R) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); };
+
+  const draw = () => {
+    const W = card.clientWidth, H = card.clientHeight; if (W < 50 || H < 50) return;
+    // where the text sits: the ground goes calm there so it stays readable (1 inside, fading out over 40px)
+    const tb = card.children[1].getBoundingClientRect(), cb = card.getBoundingClientRect(), T0 = tb.left - cb.left - 20, T1 = tb.right - cb.left + 20, U0 = tb.top - cb.top - 20, U1 = tb.bottom - cb.top + 20;
+    const quiet = (X, Y) => { const dx = Math.max(T0 - X, 0, X - T1), dy = Math.max(U0 - Y, 0, Y - U1); return Math.max(0, 1 - Math.hypot(dx, dy) / 40); };
+    const s = Math.min(devicePixelRatio || 1, 2), cw = Math.round(W * s), ch = Math.round(H * s), long = W >= H;
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch; const x = c.getContext("2d");
+    const img = x.createImageData(cw, ch), d = img.data, v = {}, v2 = {};
+    const mk = card.querySelector(".mark").getBoundingClientRect(), cr = card.getBoundingClientRect();
+    const mx = (mk.left + mk.width / 2 - cr.left) / W, my = (mk.top + mk.height / 2 - cr.top) / H;   // the spotlight sits on the letter
+    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+      const X = i / s, Y = j / s, lx = X / W, ly = Y / H; let r, g, b;
+      if (k === 1) {
+        // a drought bed: mud plates curled up at their edges, deep cracks, finer hairline cracks inside the plates
+        const wx = X + fbm(X / 60, Y / 60, 3, 11) * 14, wy = Y + fbm(X / 60 + 7, Y / 60, 3, 21) * 14;
+        vor(wx, wy, 96, 1, v); vor(wx * 1.0 + 300, wy, 30, 2, v2);
+        const w = 1 + 1.2 * (vn(X / 30, Y / 30, 5) * .5 + .5), q = quiet(X, Y);
+        const tone = (v.id - .5) * .12 + fbm(X / 140, Y / 140, 3, 31) * .1, grit = (hash(i, j, 9) - .5) * .09 + vn(X / 2.2, Y / 2.2, 41) * .05;
+        let L;
+        if (v.e < w) L = 1 - (.7 - .25 * (v.e / w)) * (1 - .85 * q);                                  // inside the crack: shadowed earth
+        else {
+          const rim = Math.exp(-(v.e - w) / 5);                                   // the plate's edge curls up
+          const tilt = -(v.nx * -.6 + v.ny * -.8);                                // slope faces away from the cell: lit if that's toward the light
+          L = 1 + (.3 * rim * tilt + .12 * rim) * (1 - .7 * q);
+          const fine = Math.max(0, .9 - v2.e) * Math.max(0, vn(X / 50, Y / 50, 61) - .1) * 1.3;   // hairlines, only in some plates
+          L -= .28 * Math.min(1, fine) * (1 - .8 * q);
+          L += .05 * (v.e > 18 ? 1 : v.e / 18);
+        }
+        L *= 1 + tone + grit;
+        r = 201 * L; g = 168 * L; b = 128 * L;
+      } else if (k === 2) {
+        // charcoal linen: a fine plain weave with slubs, under a spotlight
+        const tx = long ? X : Y, ty = long ? Y : X;
+        const slub = fbm(tx / 40, ty / 1.6, 2, 3) * .5 + fbm(tx / 1.6, ty / 40, 2, 5) * .5;
+        const wv = Math.sin(tx * 2.6) * Math.sin(ty * 2.6), th = .5 + .5 * Math.sin((tx + ty) * 1.3 + vn(tx / 4, ty / 4, 7) * 2);
+        const n = wv * .07 + slub * .14 + (th - .5) * .05 + (hash(i, j, 3) - .5) * .06;
+        const dx = (lx - mx) * W / 420, dy = (ly - my) * H / 360, spot = .55 + 1.05 * Math.exp(-(dx * dx + dy * dy) * 1.6);
+        const L = spot * (1 + n);
+        r = 44 * L; g = 41 * L; b = 38 * L;
+      } else {
+        // asphalt: dark binder, aggregate stones (some pale), worn smooth, two cracks, a faded lane line
+        const st = vor(X, Y, 2.6, 4, v), stone = v.e > .45 ? 1 : 0, pale = v.id > .93 ? 1 : 0;
+        const big = fbm(X / 220, Y / 220, 3, 15) * .12 + fbm(X / 26, Y / 26, 2, 17) * .07;
+        let L = stone ? (pale ? 1.45 + v.id * .3 : .8 + v.id * .35) : .66;
+        L *= 1 + big + (hash(i, j, 5) - .5) * .12;
+        if (stone) L *= 1 + .18 * (-(X - v.cx) * .6 - (Y - v.cy) * .8) / 3;      // each stone catches the light on its upper left
+        // the lane line runs along the long side, low on desktop, right on phones
+        const u = long ? Y / H : X / W, line = Math.abs(u - (long ? .86 : .955)) < (long ? 12 / H : 12 / W) ? 1 : 0;
+        const wear = fbm(X / 14, Y / 14, 4, 23) * .7 + vn(X / 60, Y / 60, 25) * .5 + (hash(i, j, 27) - .5) * .25;
+        let R2 = 58 * L, G2 = 58 * L, B2 = 60 * L;
+        if (line && wear > -.35 && !(stone && pale)) { const a = Math.min(1, (wear + .35) * 1.8) * .78; R2 += (214 - R2) * a; G2 += (182 - G2) * a; B2 += (92 - B2) * a; }
+        r = R2; g = G2; b = B2;
+      }
+      // light from the upper left, a soft falloff to the far corner
+      const Lg = 1.08 - .12 * Math.hypot(lx * .8, ly * 1.1) - .06 * Math.pow(Math.max(Math.abs(lx - .5) * 2, Math.abs(ly - .5) * 2), 6);
+      const o = 4 * (j * cw + i); d[o] = r * Lg; d[o + 1] = g * Lg; d[o + 2] = b * Lg; d[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    if (k === 3) {
+      // two cracks in the road, filled dark, with a lighter crumbled lip
+      const R = rng(41);
+      for (let n = 0; n < 2; n++) {
+        let px = (n ? .02 : .0) * cw, py = (n ? .12 : .78) * ch, a = n ? .5 : -.15; const pts = [[px, py]];
+        for (let t = 0; t < 60; t++) { a += (R() - .5) * .9; px += Math.cos(a) * 9 * s; py += Math.sin(a) * 9 * s * .6; pts.push([px, py]); if (px < 0 || px > cw * (long ? .3 : 1) || py < 0 || py > ch * (long ? 1 : .32)) break; }
+        for (const [col, w, ox] of [["rgba(255,250,240,.10)", 4.5, 1], ["rgba(8,8,8,.85)", 2.2, 0]]) {
+          x.strokeStyle = col; x.lineWidth = w * s; x.lineJoin = "round"; x.beginPath(); pts.forEach(([a1, b1], q) => q ? x.lineTo(a1 - ox * s, b1 - ox * s) : x.moveTo(a1 - ox * s, b1 - ox * s)); x.stroke();
+        }
+      }
+    }
+    if (k === 2) {
+      // the vitrine's glass: one faint diagonal sheen across the top left, and the case's inner edge in shadow
+      const g = x.createLinearGradient(0, 0, cw * .6, ch); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.18, "rgba(255,255,255,.07)"); g.addColorStop(.26, "rgba(255,255,255,0)"); g.addColorStop(.31, "rgba(255,255,255,.035)"); g.addColorStop(.35, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, cw, ch);
+      x.save(); x.shadowColor = "rgba(0,0,0,.8)"; x.shadowBlur = 26 * s; x.lineWidth = 30 * s; x.strokeStyle = "#000"; x.globalCompositeOperation = "source-atop"; x.strokeRect(-15 * s, -15 * s, cw + 30 * s, ch + 30 * s); x.restore();
+      // the specimen label, bottom right: a small card on the linen, with its own shadow
+      const lw = 216 * s, lh = 64 * s, lxp = cw - lw - (long ? 34 : 20) * s, lyp = ch - lh - (long ? 30 : 22) * s;
+      x.save(); x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 6 * s; x.shadowOffsetX = 2 * s; x.shadowOffsetY = 3 * s;
+      x.fillStyle = "#e9e2d4"; x.fillRect(lxp, lyp, lw, lh); x.restore();
+      x.fillStyle = "#2a1d14"; x.textBaseline = "top";
+      x.font = `600 ${12 * s}px "Inter Tight", system-ui, sans-serif`; x.fillText("Transmission 02", lxp + 12 * s, lyp + 11 * s);
+      x.fillStyle = "rgba(42,29,20,.75)"; x.font = `500 ${10 * s}px "Inter Tight", system-ui, sans-serif`;
+      x.fillText("Paper, pecked ink. Sent from 2133.", lxp + 12 * s, lyp + 29 * s); x.fillText("Recovered 2026. Partial.", lxp + 12 * s, lyp + 43 * s);
+    }
+    card.style.backgroundImage = `url(${c.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
+  };
+  let lastW = 0, T = 0;
+  const go = () => { const w = card.clientWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; draw(); };
+  go(); document.fonts?.ready.then(() => { lastW = 0; go(); });
+  if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card);
+})();
+</script>
 <script type="module">
 /* ---------- PENCIL: something that screams desk (owner, Nov 26) ----------
    on every ?desk= variant: a real 3D pencil (three.js) lying on the desk under the text, lit like the 3D sheet (same
@@ -2850,7 +2978,7 @@ if (mark) {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 6; sun.shadow.bias = -.003; sun.shadow.normalBias = .05;
     Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -3, near: 1, far: 14 }); scene.add(sun);
     // the letter's surface behind the sheet: invisible except for the shadow falling on it
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 } })[+new URLSearchParams(location.search).get("ground")] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
     floor.position.z = -.45; floor.receiveShadow = true; scene.add(floor);
 
     const { flat, tris, snaps, creases, spreadRef, vw } = await folded, N = flat.length / 2, T = tris.length / 3;
