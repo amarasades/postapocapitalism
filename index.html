@@ -326,12 +326,13 @@
   /* ?ground=1/2/3: not a desk, the place the letter was found (GROUND script, texture set inline at the card's size) */
   .paper.ground { position: relative; border-color: transparent; background-repeat: no-repeat; box-shadow: 0 34px 60px -26px rgba(30,10,2,.75); }
   .paper.ground-1 { background-color: #b8966c; }
-  .paper.ground-2 { background-color: #1e1c1a; border-radius: 4px; box-shadow: 0 0 0 6px #121110, 0 0 0 7px rgba(255,255,255,.08), 0 40px 70px -26px rgba(20,5,0,.85); }
+  .paper.ground-2 { background-color: #1e1c1a; border-radius: 2px; box-shadow: 0 40px 70px -26px rgba(20,5,0,.85); }
+  .paper.ground-2 .num { display: none; }   /* the museum label says it; "02" and "RECOVERED" would be the third and fourth time */
   .paper.ground-3 { background-color: #3a3a3c; }
   .paper.ground-2, .paper.ground-3 { color: #f4e9da; }
   .paper.ground-2 p, .paper.ground-3 p { color: rgba(244,233,218,.82); }
   .paper.ground-2 .lbl, .paper.ground-3 .lbl, .paper.ground-2 .num, .paper.ground-3 .num { color: rgba(244,233,218,.58); }
-  @media (max-width: 900px) { .paper.ground-2 { padding-bottom: 110px; } }
+  @media (max-width: 900px) { .paper.ground-2 { padding-bottom: 118px; } }
 
   /* ---------- log ---------- */
   .log { --r: 18px; }
@@ -638,7 +639,16 @@
 
 <script>
 // LIVE desk (owner, Nov 27: "push this one on main"): 4 = light oak + green mat + lamp + props. ?desk=1–6 still compares, ?desk=0 = the old paper card
-window.DESK_N = (q => q.has("desk") ? +q.get("desk") : q.has("ground") ? 0 : 4)(new URLSearchParams(location.search));   // ?ground= (not a desk) turns the desk off
+// which surface the letter lies on. ?desk=N / ?ground=N force one. ?ground=random (owner, Nov 29: "users get a different
+// one every time they refresh", once the set is approved) picks desk 4, earth, vitrine or asphalt, never the same twice
+// in a row. to make the rotation the default, change ROTATE to true
+(q => {
+  const ROTATE = false, pick = () => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+    let n; do n = Math.floor(Math.random() * 4); while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
+  const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" || (!g && ROTATE) ? pick() : +g || 0;
+  window.GROUND_N = n > 0 && n <= 3 ? n : 0;
+  window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
+})(new URLSearchParams(location.search));
 (() => {
   const $ = id => document.getElementById(id);
   const NOW_YEAR = new Date().getFullYear();
@@ -2263,7 +2273,7 @@ window.DESK_N = (q => q.has("desk") ? +q.get("desk") : q.has("ground") ? 0 : 4)(
    road, a worn lane line: the city after). no parameter = the paper card. per-pixel 2D canvas at the card's size
    (no svg, CLAUDE.md §2b), lit from the upper left like the 3D sheet, regenerated when the card's width changes */
 (() => {
-  const k = +new URLSearchParams(location.search).get("ground"), card = document.querySelector(".paper");
+  const k = window.GROUND_N, card = document.querySelector(".paper");
   if (!(k >= 1 && k <= 3) || !card || card.classList.contains("desk") || card.classList.contains("slab")) return;
   card.classList.add("ground", "ground-" + k);
   const rng = seed => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
@@ -2286,54 +2296,81 @@ window.DESK_N = (q => q.has("desk") ? +q.get("desk") : q.has("ground") ? 0 : 4)(
   const draw = () => {
     const W = card.clientWidth, H = card.clientHeight; if (W < 50 || H < 50) return;
     // where the text sits: the ground goes calm there so it stays readable (1 inside, fading out over 40px)
-    const tb = card.children[1].getBoundingClientRect(), cb = card.getBoundingClientRect(), T0 = tb.left - cb.left - 20, T1 = tb.right - cb.left + 20, U0 = tb.top - cb.top - 20, U1 = tb.bottom - cb.top + 20;
+    const tb = card.querySelector(".mark + div").getBoundingClientRect(), cb = card.getBoundingClientRect(), T0 = tb.left - cb.left - 20, T1 = tb.right - cb.left + 20, U0 = tb.top - cb.top - 20, U1 = tb.bottom - cb.top + 20;
     const quiet = (X, Y) => { const dx = Math.max(T0 - X, 0, X - T1), dy = Math.max(U0 - Y, 0, Y - U1); return Math.max(0, 1 - Math.hypot(dx, dy) / 40); };
     const s = Math.min(devicePixelRatio || 1, 2), cw = Math.round(W * s), ch = Math.round(H * s), long = W >= H;
     const c = document.createElement("canvas"); c.width = cw; c.height = ch; const x = c.getContext("2d");
     const img = x.createImageData(cw, ch), d = img.data, v = {}, v2 = {};
     const mk = card.querySelector(".mark").getBoundingClientRect(), cr = card.getBoundingClientRect();
-    const mx = (mk.left + mk.width / 2 - cr.left) / W, my = (mk.top + mk.height / 2 - cr.top) / H;   // the spotlight sits on the letter
+    // the spotlight sits on the letter (the open sheet is 4 of the mark's 5.2 units wide, 3.1 of 4.2 tall); the label goes under it
+    const SX = mk.left + mk.width / 2 - cr.left, SY = mk.top + mk.height / 2 - cr.top, SR = mk.width * .5;
+    const LBX = mk.left - cr.left + mk.width * (1 - 4 / 5.2) / 2, LBY = mk.top - cr.top + mk.height * (.5 + 1.55 / 4.2) + 26;
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const X = i / s, Y = j / s, lx = X / W, ly = Y / H; let r, g, b;
       if (k === 1) {
-        // a drought bed: mud plates curled up at their edges, deep cracks, finer hairline cracks inside the plates
-        const wx = X + fbm(X / 60, Y / 60, 3, 11) * 14, wy = Y + fbm(X / 60 + 7, Y / 60, 3, 21) * 14;
-        vor(wx, wy, 96, 1, v); vor(wx * 1.0 + 300, wy, 30, 2, v2);
-        const w = 1 + 1.2 * (vn(X / 30, Y / 30, 5) * .5 + .5), q = quiet(X, Y);
-        const tone = (v.id - .5) * .12 + fbm(X / 140, Y / 140, 3, 31) * .1, grit = (hash(i, j, 9) - .5) * .09 + vn(X / 2.2, Y / 2.2, 41) * .05;
+        // a drought bed. big plates (primary cracks, wide, varying along their length) split by finer secondary cracks
+        // that only run through some plates. each crack has a lit wall and a shadowed wall and a dark floor; the plates
+        // curl up at their edges with a pale lip; the surface is silt with grit and the odd pebble
+        const q = quiet(X, Y), wx = X + fbm(X / 90, Y / 90, 3, 11) * 20, wy = Y + fbm(X / 90 + 7, Y / 90, 3, 21) * 20;
+        vor(wx, wy, 150, 1, v); vor(wx + 500, wy + 300, 54, 2, v2);
+        const w1 = (1.1 + 3.4 * Math.pow(Math.max(0, vn(wx / 38, wy / 38, 5) * .5 + .5), 1.4)) * (1 - .55 * q);
+        const split = vn(v.cx / 80, v.cy / 80, 63) > -.15, w2 = split ? (.5 + 1.3 * Math.max(0, vn(wx / 22, wy / 22, 6) * .5 + .5)) * (1 - .6 * q) : 0;
+        const patch = fbm(X / 260, Y / 200, 3, 31) * .5 + .5, tone = (v.id - .5) * .1 + (v2.id - .5) * .04;
+        let cr = 206 - 22 * patch, cg = 171 - 12 * patch, cb = 128 + 6 * patch;   // ochre silt, greyer in patches
+        const L2x = -.6, L2y = -.8;
         let L;
-        if (v.e < w) L = 1 - (.7 - .25 * (v.e / w)) * (1 - .85 * q);                                  // inside the crack: shadowed earth
+        const crack = (e, w, nx, ny, deep) => {   // inside a crack: floor dark, the wall facing the light lit
+          const t = e / w, face = Math.max(0, nx * L2x + ny * L2y);
+          return (1 - deep) + deep * (.2 + .55 * t * face + .12 * t);
+        };
+        if (v.e < w1) L = crack(v.e, w1, v.nx, v.ny, .9 * (1 - .75 * q));
+        else if (w2 && v2.e < w2 && v.e > w1 + 1) L = crack(v2.e, w2, v2.nx, v2.ny, .65 * (1 - .75 * q));
         else {
-          const rim = Math.exp(-(v.e - w) / 5);                                   // the plate's edge curls up
-          const tilt = -(v.nx * -.6 + v.ny * -.8);                                // slope faces away from the cell: lit if that's toward the light
-          L = 1 + (.3 * rim * tilt + .12 * rim) * (1 - .7 * q);
-          const fine = Math.max(0, .9 - v2.e) * Math.max(0, vn(X / 50, Y / 50, 61) - .1) * 1.3;   // hairlines, only in some plates
-          L -= .28 * Math.min(1, fine) * (1 - .8 * q);
-          L += .05 * (v.e > 18 ? 1 : v.e / 18);
+          const e = Math.min(v.e - w1, w2 ? v2.e - w2 : 99), nx = v.e - w1 < (w2 ? v2.e - w2 : 99) ? v.nx : v2.nx, ny = v.e - w1 < (w2 ? v2.e - w2 : 99) ? v.ny : v2.ny;
+          const rim = Math.exp(-e / 7), lip = Math.exp(-e / 1.4);
+          L = 1 + (.24 * rim * (nx * L2x + ny * L2y) + .08 * rim + .1 * lip) * (1 - .7 * q);
+          // the far side of a crack sits in the shadow of the plate across it
+          const back = Math.max(0, -(nx * L2x + ny * L2y)) * Math.exp(-e / 3) * .18 * (1 - .7 * q); L -= back;
         }
+        const grit = (hash(i, j, 9) - .5) * .1 + vn(X / 1.6, Y / 1.6, 41) * .045 + vn(X / 7, Y / 7, 43) * .03;
         L *= 1 + tone + grit;
-        r = 201 * L; g = 168 * L; b = 128 * L;
+        if (hash(Math.floor(X / 2), Math.floor(Y / 2), 71) > .9985) L *= .72;   // a pebble
+        r = cr * L; g = cg * L; b = cb * L;
       } else if (k === 2) {
-        // charcoal linen: a fine plain weave with slubs, under a spotlight
+        // charcoal linen under a museum spot: a tight warm pool on the letter, falling off fast into near black
         const tx = long ? X : Y, ty = long ? Y : X;
         const slub = fbm(tx / 40, ty / 1.6, 2, 3) * .5 + fbm(tx / 1.6, ty / 40, 2, 5) * .5;
         const wv = Math.sin(tx * 2.6) * Math.sin(ty * 2.6), th = .5 + .5 * Math.sin((tx + ty) * 1.3 + vn(tx / 4, ty / 4, 7) * 2);
-        const n = wv * .07 + slub * .14 + (th - .5) * .05 + (hash(i, j, 3) - .5) * .06;
-        const dx = (lx - mx) * W / 420, dy = (ly - my) * H / 360, spot = .55 + 1.05 * Math.exp(-(dx * dx + dy * dy) * 1.6);
+        const n = wv * .08 + slub * .14 + (th - .5) * .05 + (hash(i, j, 3) - .5) * .06;
+        const dx = (X - SX) / SR, dy = (Y - SY) / (SR * .82), d2 = dx * dx + dy * dy;
+        const spot = .42 + 2.1 * Math.exp(-d2 * 1.25) + .25 * Math.exp(-d2 * .25), warm = Math.exp(-d2 * 1.1);
         const L = spot * (1 + n);
-        r = 44 * L; g = 41 * L; b = 38 * L;
+        r = (40 + 10 * warm) * L; g = (38 + 5 * warm) * L; b = (36 - 2 * warm) * L;
       } else {
-        // asphalt: dark binder, aggregate stones (some pale), worn smooth, two cracks, a faded lane line
-        const st = vor(X, Y, 2.6, 4, v), stone = v.e > .45 ? 1 : 0, pale = v.id > .93 ? 1 : 0;
-        const big = fbm(X / 220, Y / 220, 3, 15) * .12 + fbm(X / 26, Y / 26, 2, 17) * .07;
-        let L = stone ? (pale ? 1.45 + v.id * .3 : .8 + v.id * .35) : .66;
-        L *= 1 + big + (hash(i, j, 5) - .5) * .12;
-        if (stone) L *= 1 + .18 * (-(X - v.cx) * .6 - (Y - v.cy) * .8) / 3;      // each stone catches the light on its upper left
-        // the lane line runs along the long side, low on desktop, right on phones
-        const u = long ? Y / H : X / W, line = Math.abs(u - (long ? .86 : .955)) < (long ? 12 / H : 12 / W) ? 1 : 0;
-        const wear = fbm(X / 14, Y / 14, 4, 23) * .7 + vn(X / 60, Y / 60, 25) * .5 + (hash(i, j, 27) - .5) * .25;
-        let R2 = 58 * L, G2 = 58 * L, B2 = 60 * L;
-        if (line && wear > -.35 && !(stone && pale)) { const a = Math.min(1, (wear + .35) * 1.8) * .78; R2 += (214 - R2) * a; G2 += (182 - G2) * a; B2 += (92 - B2) * a; }
+        // aged asphalt: grey, not black. two sizes of crushed stone packed tight, each lit on its upper left and
+        // polished flat on top by traffic, dark binder in the gaps, sand in between; a worn lane line whose paint
+        // stays on the stone tops and is gone from the pits
+        const q = quiet(X, Y);
+        // stones don't fill their cells: each is a rounded, warped core sitting in binder, so it reads as aggregate,
+        // not crazy paving
+        const wx = X + vn(X / 2.5, Y / 2.5, 81) * 1.3, wy = Y + vn(X / 2.5 + 9, Y / 2.5, 83) * 1.3;
+        vor(wx + 77, wy + 33, 7, 6, v2); vor(wx, wy, 3, 4, v);
+        let L, pit = 0;
+        const bigS = v2.id > .38 && v2.e > 1.3 + .7 * vn(X / 2, Y / 2, 8);
+        if (bigS) { const rr2 = ((X - v2.cx) ** 2 + (Y - v2.cy) ** 2) / 9, tl = -((X - v2.cx) * .6 + (Y - v2.cy) * .8) / 3.5;
+          L = (.74 + v2.id * .38) * (1 + .2 * Math.max(-1, Math.min(1, tl))) * (1 + .08 * Math.exp(-rr2)); if (v2.id > .95) L *= 1.35; }
+        else if (v.e > .75 + .3 * vn(X, Y, 85)) { const tl = -((X - v.cx) * .6 + (Y - v.cy) * .8) / 1.6; L = (.68 + v.id * .32) * (1 + .14 * Math.max(-1, Math.min(1, tl))); }
+        else { L = .5 + (hash(i, j, 13) > .82 ? .22 : 0) + hash(i, j, 14) * .08; pit = 1; }   // binder, with grains of sand
+        L *= 1 + fbm(X / 260, Y / 260, 3, 15) * .14 + fbm(X / 30, Y / 30, 2, 17) * .05;
+        L = 1 + (L - 1) * (1 - .45 * q);                                                  // calmer under the text
+        let R2 = 86 * L, G2 = 86 * L, B2 = 88 * L;
+        const u = long ? Y / H : X / W, line = Math.abs(u - (long ? .86 : .955)) < (long ? 11 / H : 11 / W);
+        if (line) {
+          const wear = fbm(X / 18, Y / 18, 4, 23) * .8 + vn(X / 70, Y / 70, 25) * .6;
+          const a = pit ? Math.max(0, Math.min(1, (wear + .05) * 2.2)) * .85 : Math.max(0, Math.min(1, (wear + .55) * 2)) * .92;
+          const pr = 214 * Math.min(1.15, .55 + .5 * L), pg = 184 * Math.min(1.15, .55 + .5 * L), pb = 96 * Math.min(1.15, .55 + .5 * L);
+          R2 += (pr - R2) * a; G2 += (pg - G2) * a; B2 += (pb - B2) * a;
+        }
         r = R2; g = G2; b = B2;
       }
       // light from the upper left, a soft falloff to the far corner
@@ -2342,29 +2379,42 @@ window.DESK_N = (q => q.has("desk") ? +q.get("desk") : q.has("ground") ? 0 : 4)(
     }
     x.putImageData(img, 0, 0);
     if (k === 3) {
-      // two cracks in the road, filled dark, with a lighter crumbled lip
+      // tar-sealed cracks: the crack itself wanders, the black sealant band over it is wide, smooth and a bit glossy
       const R = rng(41);
-      for (let n = 0; n < 2; n++) {
-        let px = (n ? .02 : .0) * cw, py = (n ? .12 : .78) * ch, a = n ? .5 : -.15; const pts = [[px, py]];
-        for (let t = 0; t < 60; t++) { a += (R() - .5) * .9; px += Math.cos(a) * 9 * s; py += Math.sin(a) * 9 * s * .6; pts.push([px, py]); if (px < 0 || px > cw * (long ? .3 : 1) || py < 0 || py > ch * (long ? 1 : .32)) break; }
-        for (const [col, w, ox] of [["rgba(255,250,240,.10)", 4.5, 1], ["rgba(8,8,8,.85)", 2.2, 0]]) {
-          x.strokeStyle = col; x.lineWidth = w * s; x.lineJoin = "round"; x.beginPath(); pts.forEach(([a1, b1], q) => q ? x.lineTo(a1 - ox * s, b1 - ox * s) : x.moveTo(a1 - ox * s, b1 - ox * s)); x.stroke();
-        }
+      for (let n = 0; n < 3; n++) {
+        let px = [0, .0, .62][n] * cw, py = [.78, .1, .0][n] * ch, a = [-.12, .45, 1.75][n]; const pts = [[px, py]];
+        const lim = n === 2 ? (long ? [.55, 1, .25] : [1, .28, .2]) : (long ? [.3, 1] : [1, .3]);
+        for (let t = 0; t < 90; t++) { a += (R() - .5) * .5; px += Math.cos(a) * 7 * s; py += Math.sin(a) * 7 * s * .7; pts.push([px, py]); if (px < 0 || px > cw * lim[0] || py < 0 || py > ch * lim[1]) break; }
+        if (n === 2 && !long) continue;
+        const path = new Path2D(); pts.forEach(([a1, b1], i2) => i2 ? path.lineTo(a1, b1) : path.moveTo(a1, b1));
+        x.lineJoin = x.lineCap = "round";
+        // sealant is squeegeed flat: a thin feathered overspray, then the band; no highlight (that read as a cable)
+        x.strokeStyle = "rgba(26,26,28,.45)"; x.lineWidth = (n === 2 ? 9 : 13) * s; x.stroke(path);
+        x.strokeStyle = "rgba(30,30,32,.93)"; x.lineWidth = (n === 2 ? 5 : 8) * s; x.stroke(path);
       }
     }
     if (k === 2) {
-      // the vitrine's glass: one faint diagonal sheen across the top left, and the case's inner edge in shadow
-      const g = x.createLinearGradient(0, 0, cw * .6, ch); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.18, "rgba(255,255,255,.07)"); g.addColorStop(.26, "rgba(255,255,255,0)"); g.addColorStop(.31, "rgba(255,255,255,.035)"); g.addColorStop(.35, "rgba(255,255,255,0)");
+      // the case: glass over the linen (a soft window reflection, a crisp line where the glass meets the frame),
+      // then a blackened-bronze frame round it with its bevel lit from the upper left
+      const g = x.createLinearGradient(0, 0, cw * .7, ch); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.12, "rgba(255,255,255,.055)"); g.addColorStop(.24, "rgba(255,255,255,.02)"); g.addColorStop(.27, "rgba(255,255,255,0)");
       x.fillStyle = g; x.fillRect(0, 0, cw, ch);
-      x.save(); x.shadowColor = "rgba(0,0,0,.8)"; x.shadowBlur = 26 * s; x.lineWidth = 30 * s; x.strokeStyle = "#000"; x.globalCompositeOperation = "source-atop"; x.strokeRect(-15 * s, -15 * s, cw + 30 * s, ch + 30 * s); x.restore();
-      // the specimen label, bottom right: a small card on the linen, with its own shadow
-      const lw = 216 * s, lh = 64 * s, lxp = cw - lw - (long ? 34 : 20) * s, lyp = ch - lh - (long ? 30 : 22) * s;
-      x.save(); x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 6 * s; x.shadowOffsetX = 2 * s; x.shadowOffsetY = 3 * s;
-      x.fillStyle = "#e9e2d4"; x.fillRect(lxp, lyp, lw, lh); x.restore();
-      x.fillStyle = "#2a1d14"; x.textBaseline = "top";
-      x.font = `600 ${12 * s}px "Inter Tight", system-ui, sans-serif`; x.fillText("Transmission 02", lxp + 12 * s, lyp + 11 * s);
-      x.fillStyle = "rgba(42,29,20,.75)"; x.font = `500 ${10 * s}px "Inter Tight", system-ui, sans-serif`;
-      x.fillText("Paper, pecked ink. Sent from 2133.", lxp + 12 * s, lyp + 29 * s); x.fillText("Recovered 2026. Partial.", lxp + 12 * s, lyp + 43 * s);
+      const F = 10 * s;
+      x.save(); x.shadowColor = "rgba(0,0,0,.85)"; x.shadowBlur = 18 * s; x.lineWidth = 2 * F; x.strokeStyle = "#000"; x.strokeRect(0, 0, cw, ch); x.restore();
+      const fg = x.createLinearGradient(0, 0, cw, ch); fg.addColorStop(0, "#4a4036"); fg.addColorStop(.5, "#231e19"); fg.addColorStop(1, "#14110e");
+      x.save(); x.beginPath(); x.rect(0, 0, cw, ch); x.rect(F, F, cw - 2 * F, ch - 2 * F); x.clip("evenodd"); x.fillStyle = fg; x.fillRect(0, 0, cw, ch);
+      x.strokeStyle = "rgba(255,235,205,.22)"; x.lineWidth = 1 * s; x.strokeRect(.5 * s, .5 * s, cw - s, ch - s);
+      x.strokeStyle = "rgba(0,0,0,.6)"; x.strokeRect(F - .5 * s, F - .5 * s, cw - 2 * F + s, ch - 2 * F + s); x.restore();
+      x.strokeStyle = "rgba(255,255,255,.16)"; x.lineWidth = 1 * s; x.beginPath(); x.moveTo(F + 2 * s, F + 1.5 * s); x.lineTo(cw - F - 2 * s, F + 1.5 * s); x.stroke();
+      // the object label beside the letter, as a museum does it: what it is, what it's made of, when, where from
+      const lw = 228 * s, lh = 72 * s;
+      let lxp = Math.max(F + 14 * s, LBX * s), lyp = LBY * s;
+      if (!long || lyp + lh > ch - F - 12 * s) {   /* phones: the text is right under the letter, so the label takes the bottom corner */ lxp = cw - lw - F - (long ? 24 : 14) * s; lyp = ch - lh - F - (long ? 20 : 14) * s; }
+      x.save(); x.shadowColor = "rgba(0,0,0,.7)"; x.shadowBlur = 5 * s; x.shadowOffsetX = 1.5 * s; x.shadowOffsetY = 2.5 * s;
+      x.fillStyle = "#ebe5d8"; x.fillRect(lxp, lyp, lw, lh); x.restore();
+      x.textBaseline = "top"; x.fillStyle = "rgba(42,29,20,.55)"; x.font = `500 ${8.5 * s}px "Chakra Petch", monospace`; x.fillText("OBJ. 2133.0002", lxp + 12 * s, lyp + 10 * s);
+      x.fillStyle = "#2a1d14"; x.font = `600 ${12.5 * s}px "Inter Tight", system-ui, sans-serif`; x.fillText("Letter, crumpled", lxp + 12 * s, lyp + 24 * s);
+      x.fillStyle = "rgba(42,29,20,.78)"; x.font = `500 ${10 * s}px "Inter Tight", system-ui, sans-serif`;
+      x.fillText("Paper, pecked ink. Sender unknown.", lxp + 12 * s, lyp + 41 * s); x.fillText("Written 2133. Found 2026.", lxp + 12 * s, lyp + 54 * s);
     }
     card.style.backgroundImage = `url(${c.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };
@@ -2978,7 +3028,7 @@ if (mark) {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 6; sun.shadow.bias = -.003; sun.shadow.normalBias = .05;
     Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -3, near: 1, far: 14 }); scene.add(sun);
     // the letter's surface behind the sheet: invisible except for the shadow falling on it
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 } })[+new URLSearchParams(location.search).get("ground")] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 } })[window.GROUND_N] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
     floor.position.z = -.45; floor.receiveShadow = true; scene.add(floor);
 
     const { flat, tris, snaps, creases, spreadRef, vw } = await folded, N = flat.length / 2, T = tris.length / 3;
