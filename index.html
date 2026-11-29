@@ -2320,23 +2320,44 @@
       V.cF = [[V.P[0], V.P[3]], [V.P[2], V.P[3]], at(V.P[2], V.P[3], Kf), at(V.P[0], V.P[3], Kf)]; }
     // the asphalt's saw-cut patch (desktop only, bottom left, clear of the text)
     const patch = long ? [W * .03, H * .66, Math.min(W * .27, T0 - 30), H * .97] : null, inPatch = (X, Y) => patch && X > patch[0] && X < patch[2] && Y > patch[1] && Y < patch[3];
+    // asphalt cracks, after how roads actually fail: a transverse (cold) crack straight across the road that cuts the lane
+    // line, a longitudinal one in the wheel path beside the line, both stopping at the patch (it's newer), and alligator
+    // (fatigue) cracking in the wheel path next to the patch. Paths go into two masks (the break, a band round it); the
+    // pixel pass turns them into ravelled, dirt-filled breaks with grains missing along their edges.
+    let CK = null, HL = null, ALG = null;
+    if (k === 3) {
+      const R = rng(41), nearPatch = (px, py) => patch && px > patch[0] - 6 && px < patch[2] + 6 && py > patch[1] - 6 && py < patch[3] + 6;
+      const rg = document.createRange(), tw = document.createTreeWalker(card.querySelector(".mark + div"), NodeFilter.SHOW_TEXT); let tx0 = 1e9, tx1 = -1e9, ty0 = 1e9, ty1 = -1e9, tn;
+      while ((tn = tw.nextNode())) { if (!tn.textContent.trim()) continue; rg.selectNodeContents(tn); for (const q2 of rg.getClientRects()) if (q2.width > 2) { tx0 = Math.min(tx0, q2.left - cr.left); tx1 = Math.max(tx1, q2.right - cr.left); ty0 = Math.min(ty0, q2.top - cr.top); ty1 = Math.max(ty1, q2.bottom - cr.top); } }
+      const blocked = (px, py) => (px > tx0 - 14 && px < tx1 + 14 && py > ty0 - 14 && py < ty1 + 14) || nearPatch(px, py), paths = [];
+      const run = (px, py, a0, len, w0, depth) => { let a = a0; const pts = [[px, py, w0]];
+        for (let t = 0; t < len; t++) { a += (a0 - a) * .16 + (R() - .5) * .42; px += Math.cos(a) * 2.2; py += Math.sin(a) * 2.2;
+          if (px < -6 || py < -6 || px > W + 6 || py > H + 6 || blocked(px, py)) break;
+          pts.push([px, py, w0 * (.55 + .6 * (vn(t / 13, depth * 3.7 + len * .01, 51) * .5 + .5)) * (1 - .4 * t / len)]);
+          if (depth < 1 && t > 12 && R() < .01) run(px, py, a + (R() < .5 ? 1 : -1) * (.6 + R() * .4), 10 + R() * 18, w0 * .45, depth + 1); }
+        paths.push(pts); };
+      if (long) { run(W * .955, -4, 1.6, H / 2.2 + 8, 4.2, 0); run(W + 4, H * .945, Math.PI + .015, W / 2.2, 3.2, 0); ALG = [W * .38, H * .87, 95, 58]; }
+      else { run(-4, H * .03, .04, W / 2.2 + 8, 3.6, 0); run(W * .89, H + 4, -Math.PI / 2 - .01, H / 2.2, 3, 0); ALG = [W * .8, H * .08, 60, 36]; }
+      const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
+      CK = mask(g => paths.forEach(p => { for (let n = 1; n < p.length; n++) { g.lineWidth = p[n][2]; g.beginPath(); g.moveTo(p[n - 1][0], p[n - 1][1]); g.lineTo(p[n][0], p[n][1]); g.stroke(); } }));
+      HL = mask(g => paths.forEach(p => { g.lineWidth = 11; g.beginPath(); p.forEach(([a1, b1], n) => n ? g.lineTo(a1, b1) : g.moveTo(a1, b1)); g.stroke(); }));
+    }
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const X = i / s, Y = j / s, lx = X / W, ly = Y / H; let r, g, b;
       if (k === 1) {
-        // a drought bed: mud plates curled up at their edges, deep cracks, finer hairline cracks inside the plates
+        // a drought bed: mud plates curled up at their edges, deep cracks with a darker parting down the middle (no hairlines inside the plates: owner)
         // (round 1's cracks: the owner found them more convincing than round 2's)
         const wx = X + fbm(X / 60, Y / 60, 3, 11) * 14, wy = Y + fbm(X / 60 + 7, Y / 60, 3, 21) * 14;
-        vor(wx, wy, 96, 1, v); vor(wx * 1.0 + 300, wy, 30, 2, v2);
-        const w = 1 + 1.2 * (vn(X / 30, Y / 30, 5) * .5 + .5), q = quiet(X, Y);
+        vor(wx, wy, 96, 1, v);
+        const w = 1.3 + 1.3 * (vn(X / 30, Y / 30, 5) * .5 + .5), q = quiet(X, Y);
         const tone = (v.id - .5) * .12 + fbm(X / 140, Y / 140, 3, 31) * .1, grit = (hash(i, j, 9) - .5) * .09 + vn(X / 2.2, Y / 2.2, 41) * .05;
         let L;
-        if (v.e < w) L = 1 - (.7 - .25 * (v.e / w)) * (1 - .85 * q);                                  // inside the crack: shadowed earth
+        if (v.e < w) { L = 1 - (.7 - .25 * (v.e / w)) * (1 - .85 * q);                                // inside the crack: shadowed earth
+          const core = Math.max(0, 1 - v.e / (.3 + .22 * w)); L -= .27 * Math.min(1, core * 1.6) * (1 - .85 * q); }   // and a thin darker line down its middle: the ground has parted, deep
         else {
           const rim = Math.exp(-(v.e - w) / 5);                                   // the plate's edge curls up
           const tilt = -(v.nx * -.6 + v.ny * -.8);                                // slope faces away from the cell: lit if that's toward the light
           L = 1 + (.3 * rim * tilt + .12 * rim) * (1 - .7 * q);
-          const fine = Math.max(0, .9 - v2.e) * Math.max(0, vn(X / 50, Y / 50, 61) - .1) * 1.3;   // hairlines, only in some plates
-          L -= .28 * Math.min(1, fine) * (1 - .8 * q);
           L += .05 * (v.e > 18 ? 1 : v.e / 18);
         }
         L *= 1 + tone + grit;
@@ -2347,24 +2368,53 @@
         const L = 1 + m + gr + .16 * Math.exp(-((lx - .2) ** 2 * 3 + (ly - .1) ** 2 * 5));
         r = 62 * L; g = 60 * L; b = 58 * L;
       } else {
-        // asphalt, after reference photos of worn roads: a fine dense grain (not tiles), a few exposed stones that are
-        // lighter and softly lit, cloudy wear, a smoother darker saw-cut patch; paint, cracks and sealant are drawn after
-        const q = quiet(X, Y);
-        let L = 1 + (hash(i, j, 13) - .5) * .2 + vn(X / 1.2, Y / 1.2, 31) * .14 + vn(X / 3.2, Y / 3.2, 33) * .09;
-        const ox = vn(X / 4, Y / 4, 35) * 1.2, oy = vn(X / 4 + 5, Y / 4, 37) * 1.2;
-        vor(X + ox, Y + oy, 4.6, 4, v);
-        if (v.id > .74) { const rad = .9 + (v.id - .74) * 7, rr = Math.hypot(X + ox - v.cx, Y + oy - v.cy);
-          if (rr < rad) { const t = 1 - rr / rad, tl = -((X + ox - v.cx) * .6 + (Y + oy - v.cy) * .8) / rad; L += (.22 + .5 * (v.id - .74)) * Math.min(1, t * 2.5) * (1 + .5 * tl); } }
-        L *= 1 + fbm(X / 40, Y / 40, 3, 15) * .1 + fbm(X / 320, Y / 260, 3, 17) * .14;
-        if (inPatch(X, Y)) L = .8 + (L - 1) * .55;                                      // newer, smoother, darker repair
-        L = 1 + (L - 1) * (1 - .4 * q);
+        // asphalt at the letter's scale (the sheet is ~175 mm, so the aggregate is a few px, not dust): dark binder full
+        // of grey stones, each lit from the upper left with a shade on its far side, fines between them, cloudy wear and
+        // a polished wheel path; the patch is newer, darker and closed (its stones still coated)
+        const q = quiet(X, Y), o4 = 4 * (j * cw + i), inP = inPatch(X, Y);
+        const ox = vn(X / 5, Y / 5, 35) * 1.6, oy = vn(X / 5 + 5, Y / 5, 37) * 1.6;
+        let L = .78 + (hash(i, j, 13) - .5) * .14 + vn(X / 1.1, Y / 1.1, 31) * .07;              // binder + sand
+        vor(X + ox, Y + oy, 6.2, 4, v);
+        const sr = (.3 + .16 * v.id) * 6.2 * (1 + .22 * vn(X / 2.2, Y / 2.2, 45)), dx = X + ox - v.cx, dy = Y + oy - v.cy, rr = Math.hypot(dx, dy);
+        if (v.id > (inP ? .5 : .32) && rr < sr) {                                                  // a stone, most still coated in binder, a few worn bare
+          const t = rr / sr, lit = -(dx * .6 + dy * .8) / sr, hv2 = hash(Math.round(v.cx), Math.round(v.cy), 47), tone = hv2 * hv2;
+          L = (.9 + tone * .42 + .14 * lit * t) * (inP ? .78 : 1) - .14 * Math.max(0, t - .75) / .25 * (lit < 0 ? 1 : .3);
+        } else if (rr < sr * 1.3 && v.id > .32) L -= .08 * (dx * .6 + dy * .8 > 0 ? 1 : .3);       // the stone's shadow in the binder
+        vor(X * 1.3 + 50, Y * 1.3, 2.3, 6, v2); if (v2.id > .7 && v2.e > .55) L += .14 * (v2.id - .5);   // fines
+        if (hash(i >> 1, j >> 1, 49) < .035) L *= .7;                                               // voids
+        L *= 1 + fbm(X / 46, Y / 46, 3, 15) * .12 + fbm(X / 300, Y / 240, 3, 17) * .16;
+        const wp = long ? Y / H : X / W; L *= 1 + .07 * Math.exp(-(((wp - (long ? .45 : .52)) / .12) ** 2)) * (vn(long ? X / 200 : Y / 200, 1, 19) * .5 + .7);   // polished wheel path
+        if (inP) L = .7 + (L - .78) * .7 + fbm(X / 30, Y / 30, 2, 27) * .04;
+        // the patch's seam: a saw cut filled and overbanded with crack sealant, a flat smear of tar whose edge wanders
+        let tar = 0, seam = 0;
+        if (patch) { const db = Math.min(Math.abs(X - patch[0]), Math.abs(X - patch[2]), Math.abs(Y - patch[1]), Math.abs(Y - patch[3])),
+          onEdge = X > patch[0] - 14 && X < patch[2] + 14 && Y > patch[1] - 14 && Y < patch[3] + 14;
+          if (onEdge && db < 18) { const hw = 5 + 4 * vn((X + Y) / 26, 1, 57) + 2.2 * vn(X / 6, Y / 6, 59) + 1.2 * vn(X / 2, Y / 2, 85); tar = Math.max(0, Math.min(1, (hw - db) * .6)) * (.72 + .28 * (vn(X / 4, Y / 4, 87) * .5 + .5));
+            seam = Math.max(0, 1 - db / .9) * (vn(X / 18, Y / 18, 61) > .25 ? 1 : .35); } }
+        // cracks: the break itself (jagged where grains have come out), dirt round it, missing grains along the edges
+        let crk = 0, pit = 0, dirt = 0;
+        if (CK) { const cv = CK[o4] / 255, hv = HL[o4] / 255, jag = vn(X / 1.4, Y / 1.4, 63) * .5 + vn(X / 4, Y / 4, 65) * .3;
+          crk = Math.max(0, Math.min(1, (cv + jag * .55 * hv - .45) * 3)); dirt = hv;
+          if (hv > .4 && !crk && vn(X / 2, Y / 2, 67) > .32) pit = 1; }
+        if (ALG && !inP) { const zx = (X - ALG[0]) / ALG[2], zy = (Y - ALG[1]) / ALG[3], z = 1 - Math.hypot(zx, zy) + fbm(X / 26, Y / 26, 2, 69) * .5;
+          if (z > 0) { const wx2 = X + vn(X / 9, Y / 9, 71) * 3, wy2 = Y + vn(X / 9 + 3, Y / 9, 73) * 3; vor(wx2, wy2, 19, 8, v2);
+            const cwid = Math.min(1, z * 2) * (1.3 + .5 * vn(X / 6, Y / 6, 75)) + vn(X / 1.4, Y / 1.4, 77) * .45;
+            if (v2.e < cwid) crk = Math.max(crk, Math.min(1, (cwid - v2.e) * 1.4)); else if (v2.e < cwid + 2 && vn(X / 2, Y / 2, 79) > .35) pit = 1;
+            dirt = Math.max(dirt, Math.min(1, z * 1.5) * .6); } }
+        L *= 1 - .1 * dirt;
         let R2 = 84 * L, G2 = 84 * L, B2 = 86 * L;
-        // the lane line: crisp edges, the paint worn through in patches and pitted where the grain shows
+        // the lane line: crisp edges, worn through in patches, lifted where the road has cracked
         const u = long ? Y : X, uc = long ? H * .86 : W * .955, half = 10 + vn(long ? X / 9 : Y / 9, 3, 39) * .5;
-        if (Math.abs(u - uc) < half && !inPatch(X, Y)) {
-          const wear = fbm(X / 30, Y / 30, 4, 23) + vn(X / 120, Y / 120, 25) * .5, pit = hash(i, j, 41) < .1 || vn(X / 1.5, Y / 1.5, 43) > .55;
-          if (wear > -.32 && !pit) { const a = Math.min(1, (wear + .32) * 5) * .94, sh = 1 + (L - 1) * .35; R2 += (226 * sh - R2) * a; G2 += (194 * sh - G2) * a; B2 += (98 * sh - B2) * a; }
+        if (Math.abs(u - uc) < half && !inP && !pit) {
+          const wear = fbm(X / 30, Y / 30, 4, 23) + vn(X / 120, Y / 120, 25) * .5, pp = hash(i, j, 41) < .08 || vn(X / 1.5, Y / 1.5, 43) > .58;
+          if (wear > -.32 && !pp) { const a2 = Math.min(1, (wear + .32) * 5) * .94, sh = 1 + (L - .9) * .3; R2 += (226 * sh - R2) * a2; G2 += (194 * sh - G2) * a2; B2 += (98 * sh - B2) * a2; }
         }
+        if (pit) { R2 *= .62; G2 *= .62; B2 *= .62; }
+        if (tar) { const tl = 38 + 6 * vn(X / 7, Y / 7, 81) + 4 * Math.max(0, L - 1); R2 += (tl - R2) * tar * .92; G2 += (tl - G2) * tar * .92; B2 += (tl + 1 - B2) * tar * .92; }
+        if (seam) { R2 *= 1 - .45 * seam; G2 *= 1 - .45 * seam; B2 *= 1 - .45 * seam; }
+        if (crk) { const cl = 26 + 10 * (vn(X / 3, Y / 3, 83) * .5 + .5); R2 += (cl - R2) * crk; G2 += (cl - G2) * crk; B2 += (cl - B2) * crk; }
+        // calm behind the text
+        R2 = 84 + (R2 - 84) * (1 - .3 * q); G2 = 84 + (G2 - 84) * (1 - .3 * q); B2 = 86 + (B2 - 86) * (1 - .3 * q);
         r = R2; g = G2; b = B2;
       }
       // light from the upper left, a soft falloff to the far corner
@@ -2372,30 +2422,6 @@
       const o = 4 * (j * cw + i); d[o] = r * Lg; d[o + 1] = g * Lg; d[o + 2] = b * Lg; d[o + 3] = 255;
     }
     x.putImageData(img, 0, 0);
-    if (k === 3) {
-      // the saw cut round the patch, then cracks: one long crack along the road, alligator cracking round the patch,
-      // each a jagged run that varies in width with a slightly crumbled lighter lip; they stop before the text
-      const R = rng(41), blocked = (px, py) => px > T0 - 10 && px < T1 + 10 && py > U0 - 10 && py < U1 + 10;
-      if (patch) { /* a tar-sealed seam, not a ruled box: wobbly, its width swelling and thinning, soft on the outside */
-        const [a0, b0, a1, b1] = patch, Rs = rng(77), pts = [], step = 5, edge = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / step);
-          for (let i = 0; i < n; i++) { const t = i / n; pts.push([ax + (bx - ax) * t + (Rs() - .5) * 1.4, ay + (by - ay) * t + (Rs() - .5) * 1.4]); } };
-        edge(a0, b0, a1, b0); edge(a1, b0, a1, b1); edge(a1, b1, a0, b1); edge(a0, b1, a0, b0);
-        x.lineCap = "round"; x.lineJoin = "round";
-        for (const [lw, c] of [[7, "rgba(20,20,21,.18)"], [3.4, "rgba(22,22,23,.55)"]]) for (let i = 0; i < pts.length; i++) { const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
-          x.strokeStyle = c; x.lineWidth = lw * (.6 + .8 * vn(p0[0] * .03, p0[1] * .03, 9)) * s; x.beginPath(); x.moveTo(p0[0] * s, p0[1] * s); x.lineTo(p1[0] * s, p1[1] * s); x.stroke(); } }
-      const crack = (px, py, a, len, w0, depth) => {
-        const pts = [[px, py]];
-        for (let t = 0; t < len; t++) { a += (R() - .5) * .8; px += Math.cos(a) * 3.2; py += Math.sin(a) * 3.2; if (px < 0 || py < 0 || px > W || py > H || blocked(px, py)) break; pts.push([px, py]);
-          if (depth < 2 && R() < .035) crack(px, py, a + (R() < .5 ? 1 : -1) * (.7 + R() * .8), len * .35, w0 * .6, depth + 1); }
-        for (let p = 1; p < pts.length; p++) { const f = 1 - p / pts.length * .6, w = w0 * f * (.6 + .8 * R());
-          x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,.07)"; x.lineWidth = (w + 1.6) * s; x.beginPath(); x.moveTo((pts[p - 1][0] - .6) * s, (pts[p - 1][1] - .8) * s); x.lineTo((pts[p][0] - .6) * s, (pts[p][1] - .8) * s); x.stroke();
-          x.strokeStyle = "rgba(16,16,17,.14)"; x.lineWidth = (w + 2.5) * s; x.beginPath(); x.moveTo(pts[p - 1][0] * s, pts[p - 1][1] * s); x.lineTo(pts[p][0] * s, pts[p][1] * s); x.stroke();
-          x.strokeStyle = "rgba(14,14,15,.92)"; x.lineWidth = w * s; x.beginPath(); x.moveTo(pts[p - 1][0] * s, pts[p - 1][1] * s); x.lineTo(pts[p][0] * s, pts[p][1] * s); x.stroke(); }
-      };
-      if (long) { crack(0, H * .7, -.08, 150, 2.4, 0); crack(W * .02, H * .2, .3, 60, 1.6, 0); }
-      else { crack(W * .05, 0, 1.45, 60, 2.2, 0); }
-      if (patch) for (let n = 0; n < 9; n++) crack(patch[2] + R() * 6, patch[1] + R() * (patch[3] - patch[1]), (R() - .5) * 1.6, 16, 1.3, 1);
-    }
     if (k === 2) {
       // the plinth (white, matt): its shadow on the floor, its front face (in shade), its top; then the bed inside the
       // case under a spot
@@ -2445,11 +2471,16 @@
         g.addColorStop(0, "rgba(200,232,222,.10)"); g.addColorStop(.5, "rgba(255,255,255,.06)"); g.addColorStop(1, "rgba(200,232,222,.04)"); y.fillStyle = g; y.fill();
         y.strokeStyle = "rgba(110,180,160,.6)"; y.lineWidth = 1.6; y.beginPath(); y.moveTo(...b); y.lineTo(...a); y.stroke(); }
       post(2); post(3);
-      // the label on the plinth's front face
-      const fh = cF[3][1] - cF[0][1], Lh = Math.min(46, fh - 8), Lw = (y.font = `500 ${8.6 * Lh / 46}px "Inter Tight", system-ui, sans-serif`, y.measureText("Paper, pecked ink. Sender unknown.").width + 18 * Lh / 46), lx2 = cF[1][0] - Lw - 22, ly2 = cF[0][1] + (fh - Lh) / 2;
-      if (Lh > 26) { y.save(); y.shadowColor = "rgba(0,0,0,.35)"; y.shadowBlur = 3; y.shadowOffsetX = 1; y.shadowOffsetY = 2; y.fillStyle = "#f3efe6"; y.fillRect(lx2, ly2, Lw, Lh); y.restore();
-        const f = Lh / 46; y.textBaseline = "top"; y.fillStyle = "#2a1d14"; y.font = `600 ${11 * f}px "Inter Tight", system-ui, sans-serif`; y.fillText("Letter, crumpled", lx2 + 9 * f, ly2 + 7 * f);
-        y.fillStyle = "rgba(42,29,20,.78)"; y.font = `500 ${8.6 * f}px "Inter Tight", system-ui, sans-serif`; y.fillText("Paper, pecked ink. Sender unknown.", lx2 + 9 * f, ly2 + 21 * f); y.fillText("Written 2133. Found 2026.", lx2 + 9 * f, ly2 + 32 * f); }
+      // the label lies ON the lid, small, near its front-right corner (how museums label a case you look down into);
+      // it floats a case-height above the bed, so its soft shadow falls on the bed further down and to the right
+      { const f = long ? 1 : .82, Lh = 27 * f, l1 = "Letter, crumpled", l2 = "Paper, pecked ink. Found 2026.";
+        y.font = `500 ${6.4 * f}px "Inter Tight", system-ui, sans-serif`; const Lw = Math.max(y.measureText(l2).width, (y.font = `600 ${8 * f}px "Inter Tight", system-ui, sans-serif`, y.measureText(l1).width)) + 13 * f;
+        const lx2 = cT[2][0] - Lw - 14 * f, ly2 = cT[2][1] - Lh - 6 * f;
+        y.save(); y.filter = "none"; y.fillStyle = "rgba(0,0,0,.28)"; y.shadowColor = "rgba(0,0,0,.4)"; y.shadowBlur = 6 * f; y.fillRect(lx2 + 7 * f, ly2 + 11 * f, Lw, Lh); y.restore();
+        y.save(); y.shadowColor = "rgba(0,0,0,.25)"; y.shadowBlur = 1.5; y.shadowOffsetY = .8; y.fillStyle = "#f4f1ea"; y.fillRect(lx2, ly2, Lw, Lh); y.restore();
+        const sh = y.createLinearGradient(lx2, ly2, lx2 + Lw, ly2 + Lh); sh.addColorStop(0, "rgba(255,255,255,.25)"); sh.addColorStop(.4, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.05)"); y.fillStyle = sh; y.fillRect(lx2, ly2, Lw, Lh);
+        y.textBaseline = "top"; y.fillStyle = "#2a1d14"; y.font = `600 ${8 * f}px "Inter Tight", system-ui, sans-serif`; y.fillText(l1, lx2 + 6.5 * f, ly2 + 5 * f);
+        y.fillStyle = "rgba(42,29,20,.75)"; y.font = `500 ${6.4 * f}px "Inter Tight", system-ui, sans-serif`; y.fillText(l2, lx2 + 6.5 * f, ly2 + 15.5 * f); }
       y.restore();
     }
   };
