@@ -2357,8 +2357,8 @@
       // the upper arm, over the shade: the aluminium twin rods and their spring run from the elbow onto the housing and
       // pivot on a bolt through its centre (drawn on this canvas so the arm lies on top of the cone, as it does)
       { const [ox2, oy2] = off(4); x.save(); x.globalAlpha = .45; x.filter = `blur(${Math.max(1, 2 * k)}px)`; x.translate(ox2 * .3, oy2 * .3);
-        twin(x, E, g.N, gap * .9, rw * .95); x.restore(); }
-      twin(x, E, g.N, gap * .9, rw * .95); coil(x, E, g.N, .16, .5, gap * .9, rw * .95);
+        twin(x, E, g.N, gap, rw); x.restore(); }
+      twin(x, E, g.N, gap, rw); coil(x, E, g.N, .32, .78, gap, rw);   // owner: the two links read the same (same gauge, same spring span)
       elbow();
       knob(x, g.N.x, g.N.y, 8 * k); disc(x, g.N.x, g.N.y, 2.4 * k, rg(x, g.N.x - .5, g.N.y - .5, 2.4 * k, [[0, "#cfcac2"], [1, "#4a4744"]]));
       lc._g = g;
@@ -2442,8 +2442,10 @@
     // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
     // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
     const pxmm = M.w * (4 / 5.2) / 175, cmpx = pxmm * 10;
+    if (one) { const n2 = card.querySelector(".num"); if (n2) { n2.style.left = "4%"; n2.style.top = "8%"; } }
     if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, r, cmpx);   // A-size proportions
-    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40), cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2) - M.w * .1; mat(x, cx0, M.y + M.h * .5 + 18, mw, mw * .72, -.03, r, cmpx); }
+    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40) * .95, mh = mw * .72, cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2) - M.w * .1; const cy0 = H - mh / 2 + mh * .045; mat(x, cx0, cy0, mw, mh, -.03, r, cmpx);
+      const n2 = card.querySelector(".num"); if (n2) { n2.style.left = Math.round(cx0 - mw / 2 + cmpx * 2.4) + "px"; n2.style.top = Math.round(cy0 - mh / 2 + cmpx * 2.4) + "px"; } }   // "02" stays on the mat when it moves   // owner, Dec 2: 5% smaller, pushed down to poke past the desk's front edge
     // the X-Acto, as long as the pencil (140 mm)
     if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
     else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
