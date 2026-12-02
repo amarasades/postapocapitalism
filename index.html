@@ -2170,11 +2170,18 @@
       x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = .6; body(); x.stroke();
     });
   };
-  const paperclip = (x, px, py, a) => {
-    const p = new Path2D("M 7 -0.8 L -9 -0.8 A 1.6 1.6 0 0 0 -9 2.4 L 11 2.4 A 3 3 0 0 0 11 -3.6 L -12 -3.6 A 4.2 4.2 0 0 0 -12 4.8 L 5 4.8");   // a real Gem clip: three bends, the inner loop inside the outer
-    const draw = (sc) => at(x, px, py, a, () => { x.scale(1.8, 1.8); x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });   // owner, Dec 2: 1.5x, then 20% more
-    shadowed(x, px, py, 1.5, () => { x.strokeStyle = "rgba(0,0,0,.9)"; x.lineWidth = 1.3; draw(); });
-    x.strokeStyle = "#b9bcc0"; x.lineWidth = 1.3; draw(); x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = .45; draw();
+  // a Gem clip at the letter's scale (round 6, owner: the phone clip was bigger than the desktop one; tighter loops;
+  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long on every screen. the wire is drawn as a
+  // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
+  const paperclip = (x, px, py, a, mm) => {
+    const p = new Path2D("M 6 -0.6 L -9 -0.6 A 1.25 1.25 0 0 0 -9 1.9 L 11 1.9 A 2.4 2.4 0 0 0 11 -2.9 L -12 -2.9 A 3.65 3.65 0 0 0 -12 4.4 L 5 4.4");
+    const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire
+    const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
+    shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
+    x.strokeStyle = "#26282b"; draw(w);
+    x.strokeStyle = "#8d9298"; draw(w * .72);
+    x.strokeStyle = "rgba(20,22,25,.55)"; draw(w * .22, w * .16, w * .16);
+    x.strokeStyle = "rgba(255,255,255,.92)"; draw(w * .2, -w * .17, -w * .17);
   };
 
   // a metal rod seen from above: a round bar, lit along one side
@@ -2189,11 +2196,11 @@
      the light"): the clamp and the arms are on canvas.lampbase UNDER the letter and the text, the shade is on
      canvas.lamp OVER them, the pool of light on canvas.lamplight over the mat. The clamp is fixed; you drag the head
      (shade or arms): the two arms are a real two-link arm of fixed lengths, so the elbow follows. The head's spot is
-     saved in localStorage (pac-lamp4-1 phone layout, pac-lamp4-2 two-column) as an offset from the post in lamp radii. ---------- */
+     saved in localStorage (pac-lamp6-1 phone layout, pac-lamp6-2 two-column) as an offset from the post in lamp radii. ---------- */
   const LAMP = (() => {
     let Lay = null, lc = null, bc = null, gc = null, lift = 0, liftTo = 0, drag = null, raf = 0, moved = false, PAD = 0, SO = null, G0 = null;
     const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-    const key = () => "pac-lamp4-" + (Lay.one ? 1 : 2);
+    const key = () => "pac-lamp6-" + (Lay.one ? 1 : 2);
     const off = h => [h * .3, h * .4];   // the light is up and to the left
     // what shadows can land on: the desk, plus the mat where it hangs off it
     const desk = x => { x.beginPath(); x.rect(0, 0, W, H); if (MATR) { const { cx, cy, w, h, a } = MATR, c = Math.cos(a), s = Math.sin(a);
@@ -2223,20 +2230,28 @@
     const knob = (x, cx, cy, r) => { disc(x, cx, cy, r, rg(x, cx, cy, r, [[0, "#8d8881"], [.45, "#3a3835"], [1, "#121110"]]));
       x.strokeStyle = "rgba(255,245,230,.22)"; x.lineWidth = 1; x.beginPath(); x.arc(cx, cy, r - .8, Math.PI * 1.05, Math.PI * 1.6); x.stroke(); };
 
-    // geometry, in card pixels. k scales the first lamp (the same on phones, a bit bigger on wide screens)
+    // geometry, in card pixels (round 6, owner: one set of proportions everywhere, "don't just squish it"): R is the
+    // shade, k = R / 82 scales every other part (clamp, rods, joints) the same on phones and desktops. phones put the
+    // clamp at the desk's right end to give the arms room. the arm joins the shade at its BACK (owner: "the arm goes to
+    // the upper part", it read as joined at the bulb): N is the neck behind the cone; the arms are two equal links
+    // solved to reach N, the shade swivels so its mouth faces between "away from the clamp" and "at the letter"
     const geo = () => {
-      const k = Lay.one ? 1 : 1.25, R = Lay.R * k, sx0 = Lay.sx, sy0 = -R * .05, cx = Math.min(W - 28 * k, Lay.cx + (Lay.one ? 0 : R * .4));
-      const P = { x: cx, y: 8 * k }, E0 = { x: cx + (sx0 - cx) * .55 + R * .1, y: R * 1.05 }, l1 = Math.hypot(E0.x - P.x, E0.y - P.y), l2 = Math.hypot(sx0 - E0.x, sy0 - E0.y);
-      const sgn = Math.sign((sx0 - P.x) * (E0.y - P.y) - (sy0 - P.y) * (E0.x - P.x)) || 1;
-      let vx = SO ? SO.x * R : sx0 - P.x, vy = SO ? SO.y * R : sy0 - P.y, d = Math.hypot(vx, vy) || 1;
-      const dn = Math.min((l1 + l2) * .985, Math.max(Math.abs(l1 - l2) + R * .6, d)); vx *= dn / d; vy *= dn / d; d = dn;
-      const S = { x: P.x + vx, y: P.y + vy }, ux = vx / d, uy = vy / d, a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-      // the elbow bends to the same side as the first lamp's
-      let E = { x: P.x + ux * a - uy * h, y: P.y + uy * a + ux * h };
-      if (Math.sign(vx * (E.y - P.y) - vy * (E.x - P.x)) !== sgn) E = { x: P.x + ux * a + uy * h, y: P.y + uy * a - ux * h };
-      // the light lands below the shade (the first lamp's pool), pulled toward the letter
-      const M = Lay.M, tx = M.x + M.w / 2, ty = M.y + M.h / 2; let dx = tx - S.x, dy = ty - S.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-      return { k, R, cx, P, E, S, dx, dy, N: { x: S.x - (S.x - E.x) / (Math.hypot(S.x - E.x, S.y - E.y) || 1) * R * .55, y: S.y - (S.y - E.y) / (Math.hypot(S.x - E.x, S.y - E.y) || 1) * R * .55 } };
+      const R = Lay.R * 1.25, k = R / 82, M = Lay.M, tx = M.x + M.w / 2, ty = M.y + M.h / 2;
+      const cx = Lay.one ? W - 30 * k : Math.min(W - 28 * k, Lay.cx + R * .4), P = { x: cx, y: 8 * k };
+      const S0 = { x: Lay.sx, y: -R * .05 };
+      let S = SO ? { x: P.x + SO.x * R, y: P.y + SO.y * R } : S0;
+      const aim = S => { const ax = S.x - P.x, ay = S.y - P.y, al = Math.hypot(ax, ay) || 1, bx = tx - S.x, by = ty - S.y, bl = Math.hypot(bx, by) || 1;
+        let dx = ax / al * .15 + bx / bl * .85, dy = ay / al * .15 + by / bl * .85; const dl = Math.hypot(dx, dy) || 1; return [dx / dl, dy / dl]; };
+      // the links are sized from the home pose so the arm sits nearly open there (a deep bend threw the elbow across the shade)
+      const [hx, hy] = aim(S0), l = Math.hypot(S0.x - hx * R * 1.2 - P.x, S0.y - hy * R * 1.2 - P.y) * .56;
+      let [dx, dy] = aim(S), N = { x: S.x - dx * R * 1.2, y: S.y - dy * R * 1.2 };
+      let vx = N.x - P.x, vy = N.y - P.y, d = Math.hypot(vx, vy) || 1;
+      const dn = Math.min(2 * l * .985, Math.max(R * .9, d));
+      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x + dx * R * 1.2, y: N.y + dy * R * 1.2 }; }
+      const ux = vx / d, uy = vy / d, h = Math.sqrt(Math.max(0, l * l - d * d / 4));
+      const Ea = { x: P.x + ux * d / 2 - uy * h, y: P.y + uy * d / 2 + ux * h }, Eb = { x: P.x + ux * d / 2 + uy * h, y: P.y + uy * d / 2 - ux * h };
+      const E = Ea.y >= Eb.y ? Ea : Eb;   // the elbow drops toward the front of the desk, like the first lamp's
+      return { k, R, cx, P, E, S, N, dx, dy };
     };
 
     const draw = () => {
@@ -2249,7 +2264,7 @@
 
       // ---- the pool of light (under the letter, over the mat)
       let x = prep(gc); x.save(); desk(x); x.clip();
-      const pl = { x: S.x + R * .15 + g.dx * R * .4, y: S.y + R * 1.4 + g.dy * R * .3 }, pr = R * 4;
+      const pl = { x: S.x + g.dx * R * 2, y: S.y + g.dy * R * 2 + R * .3 }, pr = R * 3.8;
       let gr = x.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, pr); gr.addColorStop(0, "rgba(255,232,190,.46)"); gr.addColorStop(.4, "rgba(255,220,170,.22)"); gr.addColorStop(1, "rgba(255,214,160,0)");
       x.fillStyle = gr; x.fillRect(pl.x - pr, pl.y - pr, pr * 2, pr * 2); x.restore();
 
@@ -2257,7 +2272,7 @@
       x = prep(bc);
       const gap = Math.max(3, 5.5 * k), rw = Math.max(3, 4.6 * k);
       shLine(x, P, 10, E, hE, 16 * k, 3 + hE * .03, .28); shLine(x, E, hE, g.N, hS, 14 * k, 3 + hE * .03, .28);
-      const kc = 1;   // owner: the clamp the same size as the first lamp's, on every screen
+      const kc = k;   // round 6: the clamp scales with the lamp, the same proportions on every screen
       x.save(); desk(x); x.clip(); x.filter = "blur(4px)"; x.fillStyle = "rgba(20,8,0,.45)"; x.fillRect(cx - 24 * kc + 4, 4, 48 * kc, 22 * kc); x.restore();
       // the C-clamp over the desk's back edge: a cast body, the jaw's lip on the desk, the screw and its knob hanging below
       // the desk (past the card, over the sky), the desk's edge seen through the throat
@@ -2291,28 +2306,51 @@
 
       // ---- the shade (over the letter)
       x = prep(lc);
-      x.save(); desk(x); x.clip(); x.translate(-1e4, 0); const [ox, oy] = off(hS); x.shadowColor = "rgba(20,8,0,.4)"; x.shadowBlur = (12 + hS * .06) * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2;
-      disc(x, S.x, S.y, R, "#000"); x.restore();
-      // the neck where the arm meets the shade
-      bar(x, g.N, { x: S.x + (S.x - g.N.x) * .2, y: S.y + (S.y - g.N.y) * .2 }, R * .26, [[0, "#151413"], [.35, "#6f6b65"], [.55, "#2c2a28"], [1, "#0e0d0c"]]);
+      // round 6 (owner: the cone of these lamps doesn't look like a dome from above; perforations for the heat; the arm
+      // joins at the back): the shade is a cone tipped toward the letter, seen from above. a narrow back cap (the bulb
+      // housing, where the neck and the arm join) widening to the round mouth at the front; the mouth's far lip shows as
+      // an ellipse with the warm light spilling past it. satin black enamel, shaded round the cone's axis from the upper
+      // left; three rows of vent holes round the back, each with the bulb's glow showing through
+      const an = Math.atan2(g.dy, g.dx), cs = Math.cos(an), sn = Math.sin(an);
+      const L2 = (u, v) => ({ x: S.x + u * cs - v * sn, y: S.y + u * sn + v * cs });   // shade-local (u along the aim) to card
+      const lu = -.6 * cs - .8 * sn, lv = .6 * sn - .8 * cs;   // the light (from the upper left) in shade-local axes
+      const cone = () => { x.save(); x.translate(S.x, S.y); x.rotate(an); x.beginPath(); x.ellipse(R * .3, 0, R * .42, R, 0, -Math.PI / 2, Math.PI / 2); x.arc(-R * .62, 0, R * .36, Math.PI / 2, Math.PI * 1.5); x.closePath(); x.restore(); };
+      // its shadow on the desk (and the letter)
+      x.save(); desk(x); x.clip(); x.translate(-1e4, 0); const [ox, oy] = off(hS); x.shadowColor = "rgba(20,8,0,.42)"; x.shadowBlur = (12 + hS * .06) * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2;
+      x.fillStyle = "#000"; cone(); x.fill(); x.restore();
+      // warm light spilling past the mouth
+      const Mo = L2(R * .55, 0); let sp = x.createRadialGradient(Mo.x, Mo.y, R * .3, Mo.x, Mo.y, R * 1.45); sp.addColorStop(0, "rgba(255,222,165,.55)"); sp.addColorStop(1, "rgba(255,214,150,0)");
+      x.fillStyle = sp; x.beginPath(); x.arc(Mo.x, Mo.y, R * 1.45, 0, 7); x.fill();
+      // the neck: from the arm's last joint to the back cap
+      const Bk = L2(-R * .62, 0); bar(x, g.N, Bk, R * .2, [[0, "#151413"], [.3, "#7a756e"], [.5, "#3a3835"], [1, "#0e0d0c"]]);
+      // the mouth's lip, seen past the cone where it dips toward the desk: bright warm inside edge
+      x.save(); x.translate(S.x, S.y); x.rotate(an);
+      let gm = x.createLinearGradient(R * .3, 0, R * .72, 0); gm.addColorStop(0, "rgba(255,236,196,0)"); gm.addColorStop(1, "rgba(255,236,196,.95)");
+      x.fillStyle = gm; x.beginPath(); x.ellipse(R * .33, 0, R * .42, R * .985, 0, -Math.PI / 2, Math.PI / 2); x.fill();
+      x.restore();
+      // the cone's body
+      x.save(); cone(); x.clip(); x.translate(S.x, S.y); x.rotate(an);
+      const sgn = lv < 0 ? 1 : -1;   // which side of the axis faces the light
+      let gb = x.createLinearGradient(0, -R * sgn, 0, R * sgn); [[0, "#34312e"], [.2, "#77716a"], [.34, "#3b3835"], [.62, "#1a1918"], [1, "#0a0a09"]].forEach(([o, c]) => gb.addColorStop(o, c));
+      x.fillStyle = gb; x.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);
+      gb = x.createLinearGradient(-R, 0, R * .75, 0); gb.addColorStop(0, `rgba(255,250,240,${lu < 0 ? .1 : .02})`); gb.addColorStop(.55, "rgba(0,0,0,0)"); gb.addColorStop(1, "rgba(0,0,0,.35)");
+      x.fillStyle = gb; x.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);   // the front dips away from the light
+      // the rolled bead round the mouth
+      x.lineWidth = Math.max(1, R * .03); x.strokeStyle = "rgba(255,250,240,.14)"; x.beginPath(); x.ellipse(R * .24, 0, R * .42, R * .94, 0, -Math.PI / 2, Math.PI / 2); x.stroke();
+      // the vent holes: rows round the back of the cone, foreshortened toward its sides, the bulb glowing through
+      const hw = u => R * .36 + (u + R * .62) / (R * .92) * R * .64;
+      for (let row = 0; row < 3; row++) { const u = -R * .42 + row * R * .13, half = hw(u) * .82, n = 7 + row * 2;
+        for (let i = 0; i < n; i++) { const t = -1.15 + 2.3 * i / (n - 1), v = half * Math.sin(t), fu = Math.cos(t), rr = R * .026;
+          x.fillStyle = "#050404"; x.beginPath(); x.ellipse(u, v, rr * (.55 + .45 * fu), rr, 0, 0, 7); x.fill();
+          x.fillStyle = `rgba(255,190,110,${.35 + .3 * fu})`; x.beginPath(); x.ellipse(u + rr * .2, v, rr * .45 * fu, rr * .55, 0, 0, 7); x.fill();
+          x.fillStyle = "rgba(255,250,240,.18)"; x.beginPath(); x.ellipse(u - rr * .5, v - rr * .5 * sgn, rr * .5, rr * .25, 0, 0, 7); x.fill(); } }
+      x.restore();
+      // the back cap over the bulb, the pivot where the neck meets it, the switch
+      // the socket housing: a short flat-topped cylinder, no point highlight (a bright spot on a black ball read as an eye)
+      const capR = R * .24; disc(x, Bk.x, Bk.y, capR, rg(x, Bk.x - capR * .3, Bk.y - capR * .3, capR * 1.3, [[0, "#3b3834"], [.7, "#252321"], [1, "#121110"]]));
+      x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 1; x.beginPath(); x.arc(Bk.x, Bk.y, capR, 0, 7); x.stroke();
+      x.strokeStyle = "rgba(255,245,230,.18)"; x.lineWidth = .9; x.beginPath(); x.arc(Bk.x, Bk.y, capR - 1.2, Math.PI * 1.05, Math.PI * 1.6); x.stroke();
       knob(x, g.N.x, g.N.y, 7 * k);
-      // warm light spilling from under the lip, strongest toward the letter
-      const lx = S.x + g.dx * R * .35, ly = S.y + R * .35 + g.dy * R * .25;
-      let sp = x.createRadialGradient(lx, ly, R * .6, lx, ly, R * 1.55); sp.addColorStop(0, "rgba(255,218,160,.5)"); sp.addColorStop(1, "rgba(255,214,150,0)");
-      x.fillStyle = sp; x.beginPath(); x.arc(lx, ly, R * 1.55, 0, 7); x.fill();
-      // the dome (round 5, owner: no line round the lip, "make the top more realistic"): black enamel lit from the upper
-      // left. a deep radial body, a broad soft sheen where it faces the light, the far side falling into shadow, a faint
-      // warm bounce from the desk on the lower rim (a glow, not a line), the pressed seam where the dome meets its neck
-      disc(x, S.x, S.y, R, rg(x, S.x, S.y, R * 1.02, [[0, "#5d5953"], [.35, "#2e2c2a"], [.8, "#161514"], [1, "#0b0b0a"]], -.38, -.42));
-      gr = x.createRadialGradient(S.x - R * .45, S.y - R * .48, 0, S.x - R * .45, S.y - R * .48, R * .75); gr.addColorStop(0, "rgba(255,250,240,.26)"); gr.addColorStop(.5, "rgba(255,250,240,.08)"); gr.addColorStop(1, "rgba(255,250,240,0)");
-      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R, 0, 7); x.fill();
-      gr = x.createRadialGradient(S.x + R * .35, S.y + R * .55, R * .4, S.x + R * .35, S.y + R * .55, R * 1.05); gr.addColorStop(0, "rgba(255,200,140,.1)"); gr.addColorStop(1, "rgba(255,200,140,0)");
-      x.save(); x.beginPath(); x.arc(S.x, S.y, R, 0, 7); x.clip(); x.fillStyle = gr; x.fillRect(S.x - R, S.y - R, R * 2, R * 2);
-      gr = x.createRadialGradient(S.x, S.y, R * .86, S.x, S.y, R); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.35)"); x.fillStyle = gr; x.fillRect(S.x - R, S.y - R, R * 2, R * 2); x.restore();
-      gr = x.createRadialGradient(S.x, S.y, R * .58, S.x, S.y, R * .68); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.45, "rgba(0,0,0,.28)"); gr.addColorStop(.55, "rgba(255,250,240,.06)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R * .68, 0, 7); x.fill();   // the seam, pressed in, soft
-      knob(x, S.x, S.y, R * .16);
-      disc(x, S.x + R * .16, S.y - R * .02, R * .07, "#26241f"); disc(x, S.x + R * .15, S.y - R * .04, R * .03, "rgba(255,255,255,.25)");   // the switch
       lc._g = g;
     };
     const tick = () => { raf = 0; lift += (liftTo - lift) * .22; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
@@ -2398,8 +2436,8 @@
     else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40), cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2) - M.w * .1; mat(x, cx0, M.y + M.h * .5 + 18, mw, mw * .72, -.03, r, cmpx); }
     // the X-Acto, as long as the pencil (140 mm)
     if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
-    else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3); paperclip(x, T.x + 74, T.y - 30, -.5); }
-    if (one) { paperclip(x, W - 40, M.b + 34, .4); }
+    else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
+    if (one) { paperclip(x, W - 40, M.b + 34, .4, pxmm); }
     if (!cv) { cv = c; card.prepend(c); }
     LAMP.layout(L);
   };
