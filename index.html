@@ -2171,11 +2171,11 @@
     });
   };
   // a Gem clip at the letter's scale (round 6, owner: the phone clip was bigger than the desktop one; tighter loops;
-  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the wires touch, 0.84 mm apart (owner: "they need to be touching") on every screen. the wire is drawn as a
+  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the outer size of round 11 (wires 1.8 mm apart) with a wire thick enough that they touch (owner) on every screen. the wire is drawn as a
   // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
   const paperclip = (x, px, py, a, mm) => {
-    const p = new Path2D("M 6 -0.42 L -9 -0.42 A 0.42 0.42 0 0 0 -9 0.42 L 11 0.42 A 0.84 0.84 0 0 0 11 -1.26 L -12 -1.26 A 1.26 1.26 0 0 0 -12 1.26 L 5 1.26");
-    const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire
+    const p = new Path2D("M 6 -0.9 L -9 -0.9 A 0.9 0.9 0 0 0 -9 0.9 L 11 0.9 A 1.8 1.8 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
+    const sc = mm, w = 1.7;   // owner: keep the round-11 outer size, the wires touching inside it (wire as thick as the spacing)
     const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
     shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
     x.strokeStyle = "#33373c"; draw(w * 1.15);
@@ -2235,6 +2235,7 @@
     // clamp at the desk's right end to give the arms room. the arm joins the shade at its BACK (owner: "the arm goes to
     // the upper part", it read as joined at the bulb): N is the neck behind the cone; the arms are two equal links
     // solved to reach N, the shade swivels so its mouth faces between "away from the clamp" and "at the letter"
+    let BEND = 0;   // which side the elbow bends to, kept between frames
     const geo = () => {
       const R = Lay.R * 1.25, k = R / 82, M = Lay.M, tx = M.x + M.w / 2, ty = M.y + M.h / 2;
       const cx = Lay.one ? W - 30 * k : Math.min(W - 28 * k, Lay.cx + R * .4), P = { x: cx, y: 8 * k };
@@ -2252,7 +2253,11 @@
       if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x + dx * R * .3, y: N.y + dy * R * .3 }; }
       const ux = vx / d, uy = vy / d, h = Math.sqrt(Math.max(0, l * l - d * d / 4));
       const Ea = { x: P.x + ux * d / 2 - uy * h, y: P.y + uy * d / 2 + ux * h }, Eb = { x: P.x + ux * d / 2 + uy * h, y: P.y + uy * d / 2 - ux * h };
-      const E = Ea.y >= Eb.y ? Ea : Eb;   // the elbow drops toward the front of the desk, like the first lamp's
+      // the elbow keeps the side it bends to (owner: it flipped when the arm swung past straight down or sideways); it
+      // starts dropping toward the front of the desk like the first lamp's, and only changes side by passing through straight
+      const side = (Q) => Math.sign(vx * (Q.y - P.y) - vy * (Q.x - P.x)) || 1;
+      if (!BEND) BEND = side(Ea.y >= Eb.y ? Ea : Eb);
+      const E = side(Ea) === BEND ? Ea : Eb;
       return { k, R, cx, P, E, S, N, dx, dy };
     };
 
@@ -2270,10 +2275,9 @@
       let gr = x.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, pr); gr.addColorStop(0, "rgba(255,232,190,.46)"); gr.addColorStop(.4, "rgba(255,220,170,.22)"); gr.addColorStop(1, "rgba(255,214,160,0)");
       x.fillStyle = gr; x.fillRect(pl.x - pr, pl.y - pr, pr * 2, pr * 2); x.restore();
 
-      // ---- the clamp and the arms (under the letter)
+      // ---- the clamp (under the letter); the arms are drawn over it on the lamp canvas (owner: the arm goes over the letter)
       x = prep(bc);
       const gap = Math.max(3, 5.5 * k), rw = Math.max(3, 4.6 * k);
-      shLine(x, P, 10, E, hE, 16 * k, 3 + hE * .03, .28); shLine(x, E, hE, g.N, hS, 14 * k, 3 + hE * .03, .28);
       const kc = k;   // round 6: the clamp scales with the lamp, the same proportions on every screen
       x.save(); desk(x); x.clip(); x.filter = "blur(4px)"; x.fillStyle = "rgba(20,8,0,.45)"; x.fillRect(cx - 24 * kc + 4, 4, 48 * kc, 22 * kc); x.restore();
       // the C-clamp over the desk's back edge: a cast body, the jaw's lip on the desk, the screw and its knob hanging below
@@ -2300,14 +2304,11 @@
       x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(c0, 1.2, cw, .8);
       x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(c0 + 5 * kc, 14 * kc, cw - 10 * kc, 1);   // the casting's parting line
       // the post and its pivot, the lower arm with its spring, the elbow, the upper arm with its spring
-      knob(x, P.x, P.y, 12 * k);
-      twin(x, P, E, gap, rw); coil(x, P, E, .22, .68, gap, rw);
-      knob(x, P.x, P.y, 6 * k); disc(x, P.x, P.y, 2 * k, "#0c0b0a");
       const elbow = () => { knob(x, E.x, E.y, 9 * k); disc(x, E.x - .5, E.y - .5, 3 * k, rg(x, E.x, E.y, 3 * k, [[0, "#cfcac2"], [1, "#4a4744"]])); };
-      elbow();
 
       // ---- the shade (over the letter)
       x = prep(lc);
+      shLine(x, P, 10, E, hE, 16 * k, 3 + hE * .03, .28); shLine(x, E, hE, g.N, hS, 14 * k, 3 + hE * .03, .28);   // the arms' shadows, on the desk and the letter
       // round 7 (owner's reference photo: a matte black anglepoise shade straight from above): the shade reads as a
       // round matte cone, its mouth a near-circle (a little foreshortened along the aim), the flat-topped socket housing
       // sitting toward the back of it, the short cylinder wall of the housing showing on the side toward the mouth, and
@@ -2354,6 +2355,10 @@
         const ge = x.createLinearGradient(Hu + lu * hr, lv * hr, Hu - lu * hr, -lv * hr); ge.addColorStop(0, "rgba(255,250,240,.3)"); ge.addColorStop(.45, "rgba(255,250,240,0)"); ge.addColorStop(.55, "rgba(0,0,0,0)"); ge.addColorStop(1, "rgba(0,0,0,.5)");
         x.strokeStyle = ge; x.lineWidth = Math.max(1, R * .016); x.beginPath(); x.arc(Hu, 0, hr - x.lineWidth / 2, 0, 7); x.stroke();
       });
+      // the lower arm, from the clamp's post to the elbow
+      knob(x, P.x, P.y, 12 * k);
+      twin(x, P, E, gap, rw); coil(x, P, E, .22, .68, gap, rw);
+      knob(x, P.x, P.y, 6 * k); disc(x, P.x, P.y, 2 * k, "#0c0b0a");
       // the upper arm, over the shade: the aluminium twin rods and their spring run from the elbow onto the housing and
       // pivot on a bolt through its centre (drawn on this canvas so the arm lies on top of the cone, as it does)
       { const [ox2, oy2] = off(4); x.save(); x.globalAlpha = .45; x.filter = `blur(${Math.max(1, 2 * k)}px)`; x.translate(ox2 * .3, oy2 * .3);
