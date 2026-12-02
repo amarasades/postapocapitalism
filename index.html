@@ -2243,14 +2243,13 @@
       const aim = S => { const ax = S.x - P.x, ay = S.y - P.y, al = Math.hypot(ax, ay) || 1, bx = tx - S.x, by = ty - S.y, bl = Math.hypot(bx, by) || 1;
         let dx = ax / al * .15 + bx / bl * .85, dy = ay / al * .15 + by / bl * .85; const dl = Math.hypot(dx, dy) || 1; return [dx / dl, dy / dl]; };
       // the links are sized from the home pose so the arm sits nearly open there (a deep bend threw the elbow across the shade)
-      // the hinge sits on the housing's side that faces the clamp (owner's reference: the arm comes in from the side), so
-      // the upper arm meets the shade instead of hiding under it; the mouth still aims by aim()
-      const neck = S => { const ax = P.x - S.x, ay = P.y - S.y, al = Math.hypot(ax, ay) || 1; return [ax / al, ay / al]; };
-      const [hx, hy] = neck(S0), l = Math.hypot(S0.x + hx * R - P.x, S0.y + hy * R - P.y) * .56;
-      let [dx, dy] = aim(S), [nx, ny] = neck(S), N = { x: S.x + nx * R, y: S.y + ny * R };
+      // round 8 (owner: no black strap; the aluminium spring arm itself runs to the centre of the housing): N, the
+      // arm's last pivot, is the housing's centre, .3R behind the shade's middle along the aim
+      const [hx, hy] = aim(S0), l = Math.hypot(S0.x - hx * R * .3 - P.x, S0.y - hy * R * .3 - P.y) * .56;
+      let [dx, dy] = aim(S), N = { x: S.x - dx * R * .3, y: S.y - dy * R * .3 };
       let vx = N.x - P.x, vy = N.y - P.y, d = Math.hypot(vx, vy) || 1;
       const dn = Math.min(2 * l * .985, Math.max(R * .9, d));
-      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x - nx * R, y: N.y - ny * R }; [dx, dy] = aim(S); }
+      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x + dx * R * .3, y: N.y + dy * R * .3 }; }
       const ux = vx / d, uy = vy / d, h = Math.sqrt(Math.max(0, l * l - d * d / 4));
       const Ea = { x: P.x + ux * d / 2 - uy * h, y: P.y + uy * d / 2 + ux * h }, Eb = { x: P.x + ux * d / 2 + uy * h, y: P.y + uy * d / 2 - ux * h };
       const E = Ea.y >= Eb.y ? Ea : Eb;   // the elbow drops toward the front of the desk, like the first lamp's
@@ -2303,9 +2302,9 @@
       // the post and its pivot, the lower arm with its spring, the elbow, the upper arm with its spring
       knob(x, P.x, P.y, 12 * k);
       twin(x, P, E, gap, rw); coil(x, P, E, .22, .68, gap, rw);
-      twin(x, E, g.N, gap * .9, rw * .95); coil(x, E, g.N, .16, .5, gap * .9, rw * .95);
       knob(x, P.x, P.y, 6 * k); disc(x, P.x, P.y, 2 * k, "#0c0b0a");
-      knob(x, E.x, E.y, 9 * k); disc(x, E.x - .5, E.y - .5, 3 * k, rg(x, E.x, E.y, 3 * k, [[0, "#cfcac2"], [1, "#4a4744"]]));
+      const elbow = () => { knob(x, E.x, E.y, 9 * k); disc(x, E.x - .5, E.y - .5, 3 * k, rg(x, E.x, E.y, 3 * k, [[0, "#cfcac2"], [1, "#4a4744"]])); };
+      elbow();
 
       // ---- the shade (over the letter)
       x = prep(lc);
@@ -2355,14 +2354,13 @@
         const ge = x.createLinearGradient(Hu + lu * hr, lv * hr, Hu - lu * hr, -lv * hr); ge.addColorStop(0, "rgba(255,250,240,.3)"); ge.addColorStop(.45, "rgba(255,250,240,0)"); ge.addColorStop(.55, "rgba(0,0,0,0)"); ge.addColorStop(1, "rgba(0,0,0,.5)");
         x.strokeStyle = ge; x.lineWidth = Math.max(1, R * .016); x.beginPath(); x.arc(Hu, 0, hr - x.lineWidth / 2, 0, 7); x.stroke();
       });
-      // the hinge: a flat strap from the housing's back to the arm's last joint, with a knuckle and a bolt
-      const Hc = L2(Hu, 0), hd = Math.hypot(g.N.x - Hc.x, g.N.y - Hc.y) || 1, hux = (g.N.x - Hc.x) / hd, huy = (g.N.y - Hc.y) / hd, Hb = { x: Hc.x + hux * hr * .8, y: Hc.y + huy * hr * .8 };
-      bar(x, Hb, g.N, R * .15, [[0, "#0c0c0b"], [.3, "#3a3835"], [.55, "#1d1c1a"], [1, "#0a0a09"]]);
-      { const Kn = { x: Hc.x + hux * hr * .98, y: Hc.y + huy * hr * .98 }; x.save(); x.translate(Kn.x, Kn.y); x.rotate(Math.atan2(huy, hux) + Math.PI / 2);
-        x.fillStyle = (() => { const q = x.createLinearGradient(0, -R * .07, 0, R * .07); q.addColorStop(0, "#0b0b0a"); q.addColorStop(.4, "#45423e"); q.addColorStop(1, "#0b0b0a"); return q; })();
-        x.fillRect(-R * .13, -R * .06, R * .26, R * .12); x.restore(); }
-      disc(x, g.N.x, g.N.y, R * .075, rg(x, g.N.x - R * .02, g.N.y - R * .02, R * .09, [[0, "#6a6660"], [.5, "#2a2826"], [1, "#0c0b0a"]]));
-      disc(x, g.N.x, g.N.y, R * .03, "#111");
+      // the upper arm, over the shade: the aluminium twin rods and their spring run from the elbow onto the housing and
+      // pivot on a bolt through its centre (drawn on this canvas so the arm lies on top of the cone, as it does)
+      { const [ox2, oy2] = off(4); x.save(); x.globalAlpha = .45; x.filter = `blur(${Math.max(1, 2 * k)}px)`; x.translate(ox2 * .3, oy2 * .3);
+        twin(x, E, g.N, gap * .9, rw * .95); x.restore(); }
+      twin(x, E, g.N, gap * .9, rw * .95); coil(x, E, g.N, .16, .5, gap * .9, rw * .95);
+      elbow();
+      knob(x, g.N.x, g.N.y, 8 * k); disc(x, g.N.x, g.N.y, 2.4 * k, rg(x, g.N.x - .5, g.N.y - .5, 2.4 * k, [[0, "#cfcac2"], [1, "#4a4744"]]));
       lc._g = g;
     };
     const tick = () => { raf = 0; lift += (liftTo - lift) * .22; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
