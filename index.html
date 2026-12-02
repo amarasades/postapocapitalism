@@ -2442,10 +2442,8 @@
     // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
     // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
     const pxmm = M.w * (4 / 5.2) / 175, cmpx = pxmm * 10;
-    if (one) { const n2 = card.querySelector(".num"); if (n2) { n2.style.left = "4%"; n2.style.top = "8%"; } }
     if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, r, cmpx);   // A-size proportions
-    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40) * .95, mh = mw * .72, cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2) - M.w * .1; const cy0 = H - mh / 2 + mh * .045; mat(x, cx0, cy0, mw, mh, -.03, r, cmpx);
-      const n2 = card.querySelector(".num"); if (n2) { n2.style.left = Math.round(cx0 - mw / 2 + cmpx * 2.4) + "px"; n2.style.top = Math.round(cy0 - mh / 2 + cmpx * 2.4) + "px"; } }   // "02" stays on the mat when it moves   // owner, Dec 2: 5% smaller, pushed down to poke past the desk's front edge
+    else { const mw = M.w * 1.22, mh = Math.max(M.h * 1.15, H * .98); mat(x, M.x + M.w / 2 - M.w * .1, H - mh / 2 + 34, mw, mh, -.03, r, cmpx); }   // owner, Dec 2: the size and spot of the first live mat (Nov 27), "chef's kiss"
     // the X-Acto, as long as the pencil (140 mm)
     if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
     else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
