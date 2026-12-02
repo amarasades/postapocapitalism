@@ -2174,8 +2174,8 @@
   // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the outer size of round 11 (wires 1.8 mm apart) with a wire thick enough that they touch (owner) on every screen. the wire is drawn as a
   // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
   const paperclip = (x, px, py, a, mm) => {
-    const p = new Path2D("M 6 -0.42 L -9 -0.42 A 0.42 0.42 0 0 0 -9 0.42 L 11 0.42 A 1.56 1.56 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
-    const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire; round-11 outer size, the inner tongue's two legs touching (owner)
+    const p = new Path2D("M 6 -1.75 L -9 -1.75 A 1.75 1.75 0 0 0 -9 1.75 L 11 1.75 A 2.225 2.225 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
+    const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire; round-11 outer size; the inner loop's legs run just inside the outer wires, nearly touching them (owner: tighter to the outer edge)
     const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
     shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
     x.strokeStyle = "#33373c"; draw(w * 1.15);
@@ -2235,7 +2235,7 @@
     // clamp at the desk's right end to give the arms room. the arm joins the shade at its BACK (owner: "the arm goes to
     // the upper part", it read as joined at the bulb): N is the neck behind the cone; the arms are two equal links
     // solved to reach N, the shade swivels so its mouth faces between "away from the clamp" and "at the letter"
-    let BEND = 0;   // which side the elbow bends to, kept between frames
+    let LTH = null;   // the head's last angle round the clamp, so a stop holds until the pointer comes back
     const geo = () => {
       const R = Lay.R * 1.25, k = R / 82, M = Lay.M, tx = M.x + M.w / 2, ty = M.y + M.h / 2;
       const cx = Lay.one ? W - 30 * k : Math.min(W - 28 * k, Lay.cx + R * .4), P = { x: cx, y: 8 * k };
@@ -2249,15 +2249,23 @@
       const [hx, hy] = aim(S0), l = Math.hypot(S0.x - hx * R * .3 - P.x, S0.y - hy * R * .3 - P.y) * .56;
       let [dx, dy] = aim(S), N = { x: S.x - dx * R * .3, y: S.y - dy * R * .3 };
       let vx = N.x - P.x, vy = N.y - P.y, d = Math.hypot(vx, vy) || 1;
-      const dn = Math.min(2 * l * .985, Math.max(R * .9, d));
-      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x + dx * R * .3, y: N.y + dy * R * .3 }; }
+      // owner, Dec 2: the head swings round the desk side of the clamp but stops about 90 degrees each way from straight
+      // down (level with the clamp, so the cable isn't wrenched over the back edge): past a stop the lamp stays put and
+      // the pointer just carries on. passing straight down, the arm opens right out and the elbow rolls over to the
+      // other side through full stretch, instead of jumping across
+      const norm = t => { while (t <= -Math.PI / 2) t += Math.PI * 2; while (t > Math.PI * 1.5) t -= Math.PI * 2; return t; };
+      const th0 = norm(Math.atan2(S0.y - hy * R * .3 - P.y, S0.x - hx * R * .3 - P.x)), lo = Math.min(-.2, th0 - .05), hi = Math.max(Math.PI + .2, th0 + .05);
+      let th = norm(Math.atan2(vy, vx));
+      if (th < lo || th > hi) th = LTH === null ? Math.min(hi, Math.max(lo, th)) : (Math.abs(LTH - lo) < Math.abs(LTH - hi) ? lo : hi);   // held at the stop it reached
+      else if (LTH !== null && (Math.abs(LTH - lo) < .02 || Math.abs(LTH - hi) < .02) && Math.abs(th - LTH) > 1.2) th = LTH;   // the pointer came round the back: wait for it
+      LTH = th;
+      let dn = Math.min(2 * l * .985, Math.max(R * .9, d));
+      { const tw = 1 - Math.abs(th - Math.PI / 2) / .5; if (tw > 0) { const sm = tw * tw * (3 - 2 * tw); dn += (2 * l * .9995 - dn) * sm; } }
+      vx = Math.cos(th) * dn; vy = Math.sin(th) * dn; d = dn; N = { x: P.x + vx, y: P.y + vy };
+      S = { x: N.x + dx * R * .3, y: N.y + dy * R * .3 }; [dx, dy] = aim(S);
       const ux = vx / d, uy = vy / d, h = Math.sqrt(Math.max(0, l * l - d * d / 4));
       const Ea = { x: P.x + ux * d / 2 - uy * h, y: P.y + uy * d / 2 + ux * h }, Eb = { x: P.x + ux * d / 2 + uy * h, y: P.y + uy * d / 2 - ux * h };
-      // the elbow keeps the side it bends to (owner: it flipped when the arm swung past straight down or sideways); it
-      // starts dropping toward the front of the desk like the first lamp's, and only changes side by passing through straight
-      const side = (Q) => Math.sign(vx * (Q.y - P.y) - vy * (Q.x - P.x)) || 1;
-      if (!BEND) BEND = side(Ea.y >= Eb.y ? Ea : Eb);
-      const E = side(Ea) === BEND ? Ea : Eb;
+      const E = Ea.y >= Eb.y ? Ea : Eb;   // the elbow drops toward the front of the desk; it swaps sides only at full stretch, straight down
       return { k, R, cx, P, E, S, N, dx, dy };
     };
 
