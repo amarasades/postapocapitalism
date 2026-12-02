@@ -38,6 +38,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
 
 .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--light); box-shadow: 0 0 8px var(--light); margin-right: 9px; position: relative; top: -.12em; }
 .dot.live { animation: pulse 1.8s ease-in-out infinite; }
+.dot.dev { background: rgba(255, 243, 224, .5); box-shadow: inset 0 0 0 1px var(--ink-line); }   /* coming soon / in development: dim and steady */
 .dot.live::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--light); animation: ripple 1.8s ease-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 @keyframes ripple { from { transform: scale(1); opacity: .8; } to { transform: scale(3.2); opacity: 0; } }
@@ -113,6 +114,8 @@ h2 { font-weight: 800; font-size: clamp(40px, 6vw, 76px); line-height: .88; lett
 .faq details p { margin-top: 10px; color: var(--ink-soft); max-width: 780px; }
 
 .others { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.others.o3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .others.o3 { grid-template-columns: 1fr; } }
 .other { display: block; padding: 18px 20px 20px; text-decoration: none; }
 .other .hud { color: var(--ink-dim); display: block; margin-bottom: 8px; }
 .other b { display: block; font-size: 30px; letter-spacing: -.035em; line-height: 1; margin-bottom: 8px; }
@@ -137,7 +140,7 @@ footer .links { display: flex; gap: 18px; flex-wrap: wrap; }
   .steps li span { grid-column: 2; }
 }
 @media (max-width: 640px) {
-  .nav nav a { padding: 7px 7px; }
+  .nav nav a { padding: 7px 5px; }   /* five products + Guides have to fit a 390px nav */
   .brand .wm { display: none; }
   .sun { right: -6vw; top: 12vh; }
   .p-hero { padding-top: 48px; }
@@ -187,6 +190,7 @@ footer .links { display: flex; gap: 18px; flex-wrap: wrap; }
 /* ---------- screenshots ---------- */
 .shot { --r: 18px; margin-top: 28px; padding: 10px; }
 .shot img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.budget svg { display: block; width: 100%; height: auto; padding: 8px 4px 0; }   /* 3ngine: the sample-budget illustration in place of a screenshot */
 .shot figcaption, .fig figcaption { padding: 10px 6px 2px; color: var(--ink-soft); font-size: 14px; }
 .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .gallery .shot { margin-top: 0; }

@@ -7,7 +7,8 @@ const FORMSPREE_ID = "";
 (() => {
   if (!FORMSPREE_ID) return;
   const URL_ = "https://formspree.io/f/" + FORMSPREE_ID;
-  const PRODUCTS = [["sc3ne", "Sc3ne"], ["r3mesher", "R3mesher"], ["cad3t", "Cad3t"], ["touch-d3ck", "Touch D3ck"]];
+  const PRODUCTS = [["sc3ne", "Sc3ne"], ["r3mesher", "R3mesher"], ["cad3t", "Cad3t"], ["3ngine", "3ngine"], ["touch-d3ck", "Touch D3ck"]];
+  const SOON = { "3ngine": 1, "touch-d3ck": 1 };   // not in beta yet: their lede says "coming soon" instead
   const NAME = Object.fromEntries(PRODUCTS);
 
   document.documentElement.classList.add("wl-on");
@@ -23,7 +24,7 @@ const FORMSPREE_ID = "";
     const q = new URLSearchParams(location.search).get("p");
     const pre = (host.dataset.product || q || "").split(",").map(s => s.trim()).filter(s => NAME[s]);
     const lede = host.dataset.product
-      ? `${NAME[host.dataset.product]} is in beta. Leave your email and we'll write once, when you can download it.`
+      ? `${NAME[host.dataset.product]} ${SOON[host.dataset.product] ? "is coming soon" : "is in beta"}. Leave your email and we'll write once, when you can download it.`
       : "Leave your email and we'll write once, when the ones you pick can be downloaded.";
     host.innerHTML = `
       <form class="wl glass" novalidate>
