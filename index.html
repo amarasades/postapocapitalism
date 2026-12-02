@@ -2171,17 +2171,17 @@
     });
   };
   // a Gem clip at the letter's scale (round 6, owner: the phone clip was bigger than the desktop one; tighter loops;
-  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long on every screen. the wire is drawn as a
+  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the wires sit 1.8 mm apart (owner: tighter) on every screen. the wire is drawn as a
   // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
   const paperclip = (x, px, py, a, mm) => {
-    const p = new Path2D("M 6 -0.6 L -9 -0.6 A 1.25 1.25 0 0 0 -9 1.9 L 11 1.9 A 2.4 2.4 0 0 0 11 -2.9 L -12 -2.9 A 3.65 3.65 0 0 0 -12 4.4 L 5 4.4");
+    const p = new Path2D("M 6 -0.9 L -9 -0.9 A 0.9 0.9 0 0 0 -9 0.9 L 11 0.9 A 1.8 1.8 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
     const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire
     const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
     shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
-    x.strokeStyle = "#26282b"; draw(w);
-    x.strokeStyle = "#8d9298"; draw(w * .72);
-    x.strokeStyle = "rgba(20,22,25,.55)"; draw(w * .22, w * .16, w * .16);
-    x.strokeStyle = "rgba(255,255,255,.92)"; draw(w * .2, -w * .17, -w * .17);
+    x.strokeStyle = "#33373c"; draw(w * 1.15);
+    x.strokeStyle = "#a9afb6"; draw(w * .72);
+    x.strokeStyle = "rgba(40,44,50,.55)"; draw(w * .2, w * .2, w * .2);
+    x.strokeStyle = "#ffffff"; draw(w * .24, -w * .15, -w * .15);   // round 9 (owner): lighter lights, so it reads as steel
   };
 
   // a metal rod seen from above: a round bar, lit along one side
@@ -2446,7 +2446,7 @@
     else { const mw = M.w * 1.22, mh = Math.max(M.h * 1.15, H * .98); mat(x, M.x + M.w / 2 - M.w * .1, H - mh / 2 + 34, mw, mh, -.03, r, cmpx); }   // owner, Dec 2: the size and spot of the first live mat (Nov 27), "chef's kiss"
     // the X-Acto, as long as the pencil (140 mm)
     if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
-    else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
+    else { knife(x, M.x + M.w * .153, M.b + 15, .3, pxmm * 140); /* owner: tilted like the first live mat's knife, not parallel to the pencil, clear of the open letter */ paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
     if (one) { paperclip(x, W - 40, M.b + 34, .4, pxmm); }
     if (!cv) { cv = c; card.prepend(c); }
     LAMP.layout(L);
