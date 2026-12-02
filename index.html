@@ -2174,8 +2174,8 @@
   // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the outer size of round 11 (wires 1.8 mm apart) with a wire thick enough that they touch (owner) on every screen. the wire is drawn as a
   // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
   const paperclip = (x, px, py, a, mm) => {
-    const p = new Path2D("M 6 -0.9 L -9 -0.9 A 0.9 0.9 0 0 0 -9 0.9 L 11 0.9 A 1.8 1.8 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
-    const sc = mm, w = 1.7;   // owner: keep the round-11 outer size, the wires touching inside it (wire as thick as the spacing)
+    const p = new Path2D("M 6 -0.42 L -9 -0.42 A 0.42 0.42 0 0 0 -9 0.42 L 11 0.42 A 1.56 1.56 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
+    const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire; round-11 outer size, the inner tongue's two legs touching (owner)
     const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
     shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
     x.strokeStyle = "#33373c"; draw(w * 1.15);
@@ -2284,11 +2284,19 @@
       // the desk (past the card, over the sky), the desk's edge seen through the throat
       // owner: the part of the clamp above the desk edge as long as the part on the desk (22 each)
       const cw = 48 * kc, c0 = cx - cw / 2, CAST = [[0, "#0e0e0e"], [.18, "#2a2928"], [.5, "#3d3b39"], [.64, "#6a6661"], [.78, "#2c2b29"], [1, "#0f0f0f"]];
-      box(x, cx - 4.5 * kc, -54 * kc, 9 * kc, 34 * kc, [[0, "#2e2c2a"], [.35, "#d6d1c8"], [.55, "#8e8a83"], [1, "#22211f"]]);   // the screw
-      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = .7; for (let t = -52 * kc; t < -22 * kc; t += 2.2 * kc) { x.beginPath(); x.moveTo(cx - 4.5 * kc, t); x.lineTo(cx + 4.5 * kc, t + 1.2 * kc); x.stroke(); }   // its thread
+      // the screw (owner, Dec 2: shorter, wound in tighter, a deeper, finer thread): a rolled thread seen from above, each
+      // turn a slanted crest lit on its upper edge with a dark root below it, the shank's round shading over all of it
+      { const sx = cx - 5 * kc, sw = 10 * kc, y0 = -40 * kc, y1 = -20 * kc, pitch = 1.45 * kc;
+        box(x, sx, y0, sw, y1 - y0, [[0, "#232220"], [.3, "#b9b4ab"], [.5, "#77736d"], [1, "#1b1a19"]]);
+        x.save(); x.beginPath(); x.rect(sx, y0, sw, y1 - y0); x.clip();
+        for (let t = y0 - pitch; t < y1 + pitch; t += pitch) {
+          x.strokeStyle = "rgba(10,10,10,.75)"; x.lineWidth = .55 * kc; x.beginPath(); x.moveTo(sx, t + .35 * kc); x.lineTo(sx + sw, t + .35 * kc + .8 * kc); x.stroke();
+          x.strokeStyle = "rgba(255,250,240,.55)"; x.lineWidth = .35 * kc; x.beginPath(); x.moveTo(sx, t - .2 * kc); x.lineTo(sx + sw, t - .2 * kc + .8 * kc); x.stroke(); }
+        let gs = x.createLinearGradient(sx, 0, sx + sw, 0); gs.addColorStop(0, "rgba(0,0,0,.55)"); gs.addColorStop(.3, "rgba(0,0,0,0)"); gs.addColorStop(.55, "rgba(0,0,0,0)"); gs.addColorStop(1, "rgba(0,0,0,.6)");
+        x.fillStyle = gs; x.fillRect(sx, y0, sw, y1 - y0); x.restore(); }
       // the wing/T-handle on the screw: a bar across with rounded ends
-      bar(x, { x: cx - 17 * kc, y: -58 * kc }, { x: cx + 17 * kc, y: -58 * kc }, 7 * kc, [[0, "#151413"], [.3, "#6f6b65"], [.5, "#2e2c2a"], [1, "#0e0d0c"]]);
-      knob(x, cx, -58 * kc, 7 * kc);
+      bar(x, { x: cx - 17 * kc, y: -44 * kc }, { x: cx + 17 * kc, y: -44 * kc }, 7 * kc, [[0, "#151413"], [.3, "#6f6b65"], [.5, "#2e2c2a"], [1, "#0e0d0c"]]);
+      knob(x, cx, -44 * kc, 7 * kc);
       // the cast body (owner: "better shading"): a rounded block, lit from the upper left: the top face's gradient both
       // ways, bevelled edges (light on the lit sides, dark on the far ones), occlusion where it sits on the desk
       x.save(); x.filter = "blur(3px)"; x.fillStyle = "rgba(10,5,0,.5)"; x.fillRect(c0 + 2, 2, cw + 3, 22 * kc + 3); x.restore();
