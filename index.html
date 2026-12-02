@@ -2079,7 +2079,11 @@
   // 30/45/60° guides from one corner only, a small printed spec line, and years of use: knife scores, most of them along
   // the grid where a ruler lay, clustered where the work happens, each a dark slit with a lighter healed lip, plus graphite
   // smudges. the edge shows its thickness (light on the lit side, dark on the far side).
-  const mat = (x, cx, cy, w, h, a, r) => {
+  const mat = (x, cx, cy, w, h, a, r, cm) => {
+    // round 3 (owner: "a grid should be complete, not cut off", "real proportions"): the mat is sized from whole squares,
+    // the same margin on all four sides, cm = 10 mm at the letter's scale (the pencil's too)
+    const m0 = Math.max(13, cm * 1.25), nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));
+    w = nx * cm + 2 * m0; h = ny * cm + 2 * m0;
     const [c, ink] = MAT; MATR = { cx, cy, w, h, a };
     const rad = 7;
     shadowed(x, cx, cy, 4, () => at(x, cx, cy, a, () => { x.fillStyle = `rgb(${c})`; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, rad); x.fill(); }));
@@ -2090,8 +2094,7 @@
         return [c[0] * k, c[1] * k, c[2] * k]; }), -w / 2, -h / 2, w, h);
       let g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, "rgba(255,255,255,.07)"); g.addColorStop(.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.08)");
       x.fillStyle = g; x.fillRect(-w / 2, -h / 2, w, h);
-      const cm = Math.max(16, Math.min(24, w / 24)), m0 = cm * 1.35, X0 = -w / 2 + m0, Y0 = -h / 2 + m0, X1 = w / 2 - cm * .55, Y1 = h / 2 - cm * .55;
-      const nx = Math.floor((X1 - X0) / cm), ny = Math.floor((Y1 - Y0) / cm), XE = X0 + nx * cm, YE = Y0 + ny * cm;
+      const X0 = -w / 2 + m0, Y0 = -h / 2 + m0, XE = X0 + nx * cm, YE = Y0 + ny * cm, fs = Math.max(6, cm * .34), every = fs > cm * .5 ? 2 : 1;
       // the grid: hairlines every unit, heavier every 5, a solid frame round it
       for (let i = 0; i <= nx; i++) { const b = i % 5 === 0; x.fillStyle = `rgba(${ink},${b ? .34 : .16})`; x.fillRect(X0 + i * cm - (b ? .5 : .3), Y0, b ? 1 : .6, YE - Y0); }
       for (let j = 0; j <= ny; j++) { const b = j % 5 === 0; x.fillStyle = `rgba(${ink},${b ? .34 : .16})`; x.fillRect(X0, Y0 + j * cm - (b ? .5 : .3), XE - X0, b ? 1 : .6); }
@@ -2104,16 +2107,17 @@
         const lx = X0 + Math.cos(t) * Lg * .62, ly = YE - Math.sin(t) * Lg * .62; x.save(); x.translate(lx, ly); x.rotate(-t); x.fillText(deg + "°", 0, -cm * .28); x.restore(); }
       x.beginPath(); x.arc(X0, YE, Lg * .35, -Math.PI / 2, 0); x.stroke();
       x.restore();
-      // the ruler in the margin: top and left
-      x.fillStyle = `rgba(${ink},.5)`; x.font = `500 ${Math.round(cm * .3)}px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-      for (let i = 0; i <= nx * 2; i++) { const tx = X0 + i * cm / 2, big = i % 2 === 0, five = i % 10 === 0;
-        x.fillRect(tx - .35, Y0 - (five ? cm * .42 : big ? cm * .3 : cm * .18), .7, five ? cm * .42 : big ? cm * .3 : cm * .18);
-        if (big && i) x.fillText(String(i / 2), tx, Y0 - cm * .72); }
-      for (let j = 0; j <= ny * 2; j++) { const ty = Y0 + j * cm / 2, big = j % 2 === 0, five = j % 10 === 0;
-        x.fillRect(X0 - (five ? cm * .42 : big ? cm * .3 : cm * .18), ty - .35, five ? cm * .42 : big ? cm * .3 : cm * .18, .7);
-        if (big && j) { x.save(); x.translate(X0 - cm * .75, ty); x.rotate(-Math.PI / 2); x.fillText(String(j / 2), 0, 0); x.restore(); } }
-      x.font = `500 ${Math.round(cm * .26)}px "Chakra Petch", sans-serif`; x.textAlign = "right"; x.fillStyle = `rgba(${ink},.38)`;
-      x.fillText("SELF-HEALING  ·  3-PLY  ·  CM", XE, YE + cm * .32);
+      // the ruler in the margin, on all four sides (numbers along the top and the left)
+      x.fillStyle = `rgba(${ink},.5)`; x.font = `500 ${fs.toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      const tk = k => k % 10 === 0 ? cm * .42 : k % 2 === 0 ? cm * .3 : cm * .17;
+      for (let i = 0; i <= nx * 2; i++) { const tx = X0 + i * cm / 2, t = tk(i);
+        x.fillRect(tx - .35, Y0 - t, .7, t); x.fillRect(tx - .35, YE, .7, t);
+        if (i % 2 === 0 && i && (i / 2) % every === 0 && i < nx * 2) x.fillText(String(i / 2), tx, Y0 - m0 * .62); }
+      for (let j = 0; j <= ny * 2; j++) { const ty = Y0 + j * cm / 2, t = tk(j);
+        x.fillRect(X0 - t, ty - .35, t, .7); x.fillRect(XE, ty - .35, t, .7);
+        if (j % 2 === 0 && j && (j / 2) % every === 0 && j < ny * 2) { x.save(); x.translate(X0 - m0 * .62, ty); x.rotate(-Math.PI / 2); x.fillText(String(j / 2), 0, 0); x.restore(); } }
+      x.font = `500 ${Math.max(5.5, cm * .26).toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "right"; x.fillStyle = `rgba(${ink},.38)`;
+      x.fillText("SELF-HEALING  ·  3-PLY  ·  CM", XE, YE + m0 * .62);
       // use: knife scores, mostly along the grid (a ruler was there), clustered toward the middle; a few freehand, a few arcs
       const gauss = () => (r() + r() + r() - 1.5) / 1.5;
       const score = (ax, ay, bx, by, depth) => {
@@ -2138,41 +2142,44 @@
     });
   };
 
-  // a craft knife (owner, Dec 2: "a bit more realism"): a #11 blade (straight back, angled ground edge), a slotted
-  // collet that tapers to it, an aluminium barrel with a diamond-knurled grip and a smooth rounded back end
+  // the X-Acto (owner, Dec 2, round 3: "it's a razor", "make it like an X-Acto knife", the size of the pencil): drawn in
+  // real proportions, u = 1 mm (the whole knife is 140 mm, like the pencil): a #11 blade (straight back, long angled
+  // edge with a bright ground bevel, 6.4 mm wide), a slotted aluminium collet tapering from the barrel to the blade, a
+  // 9.5 mm barrel with a diamond-knurled grip and a rounded end
   const knife = (x, px, py, a, L) => {
-    const w = 8.4, bl = 21, col = 13, x0 = -L / 2 + bl, x1 = x0 + col, xe = L / 2, grip = [x1 + 3, x1 + (xe - x1) * .5];
-    const blade = () => { x.beginPath(); x.moveTo(x0 + 1, -2.4); x.lineTo(-L / 2, -2.4); x.lineTo(x0 - 6, 2.5); x.lineTo(x0 + 1, 2.5); x.closePath(); };
-    const body = () => { x.beginPath(); x.moveTo(x0, -w / 2 + 1.6); x.lineTo(x1, -w / 2 - .6); x.lineTo(xe - w / 2, -w / 2); x.arc(xe - w / 2, 0, w / 2, -Math.PI / 2, Math.PI / 2); x.lineTo(x1, w / 2 + .6); x.lineTo(x0, w / 2 - 1.6); x.closePath(); };
-    shadowed(x, px, py, 4, () => at(x, px, py, a, () => { x.fillStyle = "#000"; body(); x.fill(); blade(); x.fill(); }));
+    const u = L / 140, w = 9.5 * u, x0 = -L / 2 + 24 * u, x1 = x0 + 19 * u, xe = L / 2, grip = [x1 + 3 * u, x1 + 52 * u], bw = 3.2 * u;
+    const blade = () => { x.beginPath(); x.moveTo(x0 + u, -bw); x.lineTo(-L / 2, -bw); x.lineTo(-L / 2 + 17 * u, bw); x.lineTo(x0 + u, bw); x.closePath(); };
+    const body = () => { x.beginPath(); x.moveTo(x0, -3.4 * u); x.lineTo(x1, -w / 2); x.lineTo(xe - w / 2, -w / 2); x.arc(xe - w / 2, 0, w / 2, -Math.PI / 2, Math.PI / 2); x.lineTo(x1, w / 2); x.lineTo(x0, 3.4 * u); x.closePath(); };
+    shadowed(x, px, py, 2 + 4 * u, () => at(x, px, py, a, () => { x.fillStyle = "#000"; body(); x.fill(); blade(); x.fill(); }));
     at(x, px, py, a, () => {
-      const metal = (y0, y1, s) => { const g = x.createLinearGradient(0, y0, 0, y1); s.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
-      // blade
-      x.fillStyle = metal(-2.4, 2.5, [[0, "#8c9197"], [.35, "#e9edf1"], [.7, "#b4b9bf"], [1, "#70757b"]]); blade(); x.fill();
-      x.fillStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.moveTo(-L / 2 + .6, -2.2); x.lineTo(x0 - 6, 2.5); x.lineTo(x0 - 4.2, 2.5); x.lineTo(-L / 2 + 2.4, -2.2); x.closePath(); x.fill();   // the ground bevel along the edge
-      x.strokeStyle = "rgba(30,32,36,.45)"; x.lineWidth = .4; blade(); x.stroke();
-      // barrel + collet
+      const metal = (y0, y1, st) => { const g = x.createLinearGradient(0, y0, 0, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+      // the blade: polished steel, the ground edge brighter, a hairline where the bevel meets the flat
+      x.fillStyle = metal(-bw, bw, [[0, "#7d8288"], [.3, "#dfe3e7"], [.62, "#a9aeb4"], [1, "#6a6f75"]]); blade(); x.fill();
+      x.fillStyle = metal(-bw, bw, [[0, "rgba(255,255,255,.55)"], [1, "rgba(255,255,255,.95)"]]);
+      x.beginPath(); x.moveTo(-L / 2 + .3 * u, -bw + .3 * u); x.lineTo(-L / 2 + 17 * u, bw); x.lineTo(x0 + u, bw); x.lineTo(x0 + u, bw - 1.3 * u); x.lineTo(-L / 2 + 16.3 * u, bw - 1.3 * u); x.lineTo(-L / 2 + 2.6 * u, -bw + .3 * u); x.closePath(); x.fill();
+      x.strokeStyle = "rgba(60,64,70,.5)"; x.lineWidth = .4; x.beginPath(); x.moveTo(-L / 2 + 2.6 * u, -bw + .3 * u); x.lineTo(-L / 2 + 16.3 * u, bw - 1.3 * u); x.lineTo(x0 + u, bw - 1.3 * u); x.stroke();
+      x.strokeStyle = "rgba(25,28,32,.6)"; x.lineWidth = .5; blade(); x.stroke();
+      // collet + barrel: anodised-looking aluminium, lit from above
       x.save(); body(); x.clip();
-      x.fillStyle = metal(-w / 2, w / 2, [[0, "#3e4044"], [.18, "#a8acb2"], [.32, "#f4f6f8"], [.5, "#b9bdc2"], [.78, "#6d7177"], [1, "#2e3034"]]); x.fillRect(x0, -w, xe - x0 + 1, w * 2);
-      // collet: darker, a groove ring and two slots
-      x.fillStyle = "rgba(20,22,26,.25)"; x.fillRect(x0, -w, col, w * 2);
-      x.fillStyle = "rgba(10,10,12,.6)"; x.fillRect(x1 - .6, -w, 1.2, w * 2); x.fillRect(x0 + 2, -.5, col * .55, 1);
-      x.fillStyle = "rgba(255,255,255,.5)"; x.fillRect(x1 + .6, -w, .6, w * 2);
-      // knurl: two crossing sets of fine diagonals over the grip
+      x.fillStyle = metal(-w / 2, w / 2, [[0, "#3c3f43"], [.16, "#a3a8ae"], [.3, "#f3f5f7"], [.46, "#c1c5ca"], [.75, "#6c7076"], [1, "#2c2e32"]]); x.fillRect(x0, -w, xe - x0 + 1, w * 2);
+      // the collet's jaws: two slits from the nose, a groove where it screws in
+      x.fillStyle = "rgba(10,10,12,.55)"; x.fillRect(x0, -1.6 * u - .4, 8 * u, .8); x.fillRect(x0, 1.6 * u - .4, 8 * u, .8);
+      x.fillStyle = "rgba(20,22,26,.18)"; x.fillRect(x0, -w, 19 * u, w * 2);
+      x.fillStyle = "rgba(10,10,12,.65)"; x.fillRect(x1 - .7 * u, -w, 1.4 * u, w * 2); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(x1 + .7 * u, -w, .5 * u, w * 2);
+      // knurl over the grip
       x.save(); x.beginPath(); x.rect(grip[0], -w, grip[1] - grip[0], w * 2); x.clip();
-      for (const [s, col2] of [[1, "rgba(15,16,20,.38)"], [-1, "rgba(15,16,20,.38)"]]) { x.strokeStyle = col2; x.lineWidth = .45; x.beginPath();
-        for (let t = grip[0] - w; t < grip[1] + w; t += 1.5) { x.moveTo(t, -w / 2); x.lineTo(t + s * w, w / 2); } x.stroke(); }
-      x.fillStyle = "rgba(255,255,255,.22)"; x.fillRect(grip[0], -w / 2 + w * .26, grip[1] - grip[0], w * .12);
+      x.strokeStyle = "rgba(15,16,20,.42)"; x.lineWidth = Math.max(.4, .35 * u);
+      for (const sgn of [1, -1]) { x.beginPath(); for (let t = grip[0] - w; t < grip[1] + w; t += 1.4 * u) { x.moveTo(t, -w / 2); x.lineTo(t + sgn * w, w / 2); } x.stroke(); }
+      x.fillStyle = "rgba(255,255,255,.28)"; x.fillRect(grip[0], -w / 2 + w * .24, grip[1] - grip[0], w * .1);
       x.restore();
-      x.fillStyle = "rgba(10,10,12,.5)"; x.fillRect(grip[0] - .5, -w, .8, w * 2); x.fillRect(grip[1], -w, .8, w * 2);
+      x.fillStyle = "rgba(10,10,12,.45)"; x.fillRect(grip[0] - .4 * u, -w, .8 * u, w * 2); x.fillRect(grip[1], -w, .8 * u, w * 2);
       x.restore();
-      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = .5; body(); x.stroke();
+      x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = .6; body(); x.stroke();
     });
   };
-
   const paperclip = (x, px, py, a) => {
     const p = new Path2D("M -14 -3 L 10 -3 A 3 3 0 0 1 10 3 L -11 3 A 1.8 1.8 0 0 1 -11 -0.6 L 7 -0.6");
-    const draw = (sc) => at(x, px, py, a, () => { x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
+    const draw = (sc) => at(x, px, py, a, () => { x.scale(1.5, 1.5); x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });   // owner, Dec 2: 1.5x
     shadowed(x, px, py, 1.5, () => { x.strokeStyle = "rgba(0,0,0,.9)"; x.lineWidth = 1.3; draw(); });
     x.strokeStyle = "#b9bcc0"; x.lineWidth = 1.3; draw(); x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = .45; draw();
   };
@@ -2192,45 +2199,36 @@
   const LAMP = (() => {
     let Lay = null, lc = null, gc = null, B = null, side = 1, lift = 0, liftTo = 0, drag = null, raf = 0, moved = false, PAD = 0;
     const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-    const key = () => "pac-lamp2-" + (Lay.one ? 1 : 2);   // v2: the big lamp, so spots saved for the small one are dropped
-    const size = () => { const Rs = Lay.R * .95; return { Rs, Rb: Rs * .72, l: Rs * 2.35 }; };   // owner: big, like the old one
+    const key = () => "pac-lamp3-" + (Lay.one ? 1 : 2);   // v3: the base is fixed, only the head's spot is saved
+    const size = () => { const Rs = Lay.R * 1.6; return { Rs, Rb: Rs * .55, l: Rs * 2.1 }; };   // owner: "way bigger, even bigger than the original" (its shade was R)
     const clampB = (b, z) => ({ x: Math.min(W - z.Rb * .45, Math.max(z.Rb * .45, b.x)), y: Math.min(H - z.Rb * .45, Math.max(z.Rb * .45, b.y)) });
     // the parts, in card pixels: base B, elbow E, neck N, shade S, aim direction (dx, dy), its normal (nx, ny)
-    let prevS = null;   // the shade's last spot, so it glides instead of jumping while the lamp is dragged
+    // round 3 (owner, Dec 2: "you're gonna make the base stuck"): the base is fixed where the old clamp was, on the desk's
+    // top edge. you drag the HEAD: the shade goes where you put it (within the arms' reach), the arm folds to follow,
+    // and the shade always swivels to face the letter. its spot is saved as an offset from the base, in shade radii
+    let SO = null;   // the shade's offset from the base / Rs
     const geo = () => {
-      const z = size(), M = Lay.M, px = M.w * .15, py = M.h * .14;
-      const box = { x0: M.x + px, y0: M.y + py, x1: M.x + M.w - px, y1: M.y + M.h - py };   // roughly the open letter
-      const tx = (box.x0 + box.x1) / 2, ty = (box.y0 + box.y1) / 2, a0 = Math.atan2(ty - B.y, tx - B.x);
-      // the shade goes where it lights the letter without sitting on it: try reaches and swings around the straight
-      // line to the letter, score overlap with the letter, hanging off the desk, swinging away, and (mid-drag) jumping
-      const inBox = (x, y) => { const ox = Math.max(box.x0 - x, 0, x - box.x1), oy = Math.max(box.y0 - y, 0, y - box.y1);
-        return ox || oy ? -Math.hypot(ox, oy) : Math.min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y); };   // >0 inside
-      let best = null;
-      for (let i = -13; i <= 13; i++) for (const f of [1.1, 1.35, 1.6, 1.85, 2.1]) {
-        const a = a0 + i * .12, d = z.l * f, sx = B.x + Math.cos(a) * d, sy = B.y + Math.sin(a) * d;
-        // it may poke out over the desk's top edge (owner: "big and poking out of everything"), not off the sides or the front
-        const pen = Math.max(0, z.Rs + inBox(sx, sy)), hang = Math.max(0, z.Rs * .3 - Math.min(sx, W - sx, H - sy, sy + z.Rs * .9));
-        const sc = pen * 3 + hang * 2.5 + Math.hypot(sx - B.x - HOME.x, sy - B.y - HOME.y) * .22 + (prevS && drag ? Math.hypot(sx - prevS.x, sy - prevS.y) * .35 : 0);
-        if (!best || sc < best.sc) best = { sc, x: sx, y: sy };
-      }
-      const S = { x: best.x, y: best.y }; prevS = S;
+      const z = size(), M = Lay.M;
+      const tx = M.x + M.w / 2, ty = M.y + M.h / 2;
+      let ox = SO ? SO.x * z.Rs : HOME.x, oy = SO ? SO.y * z.Rs : HOME.y, d = Math.hypot(ox, oy) || 1;
+      const dn = Math.min(z.l * 1.95, Math.max(z.l * .55, d)); ox *= dn / d; oy *= dn / d;
+      const S = { x: Math.min(W + z.Rs * .3, Math.max(-z.Rs * .3, B.x + ox)), y: Math.min(H - z.Rs * .2, Math.max(-z.Rs * .9, B.y + oy)) };
       let dx = tx - S.x, dy = ty - S.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // the shade swivels to face the letter
       const nx = -dy, ny = dx, N = { x: S.x - dx * z.Rs * .98, y: S.y - dy * z.Rs * .98 };
       // two arms of fixed length: the closer the shade, the further the elbow sticks out (seen from above, foreshortened)
       const ux = N.x - B.x, uy = N.y - B.y, ul = Math.hypot(ux, uy) || 1, h = Math.sqrt(Math.max(0, z.l * z.l - ul * ul / 4)) * .55 + z.Rs * .15;
       const E = s => ({ x: B.x + ux * .45 - uy / ul * h * s, y: B.y + uy * .45 + ux / ul * h * s });
-      const room = p => Math.min(p.x, W - p.x, p.y, H - p.y) - (inBox(p.x, p.y) > 0 ? 40 : 0);
-      if (room(E(-side)) > room(E(side)) + 24) side = -side;
+      const room = p => Math.min(p.x, W - p.x, p.y, H - p.y);
+      if (!drag && room(E(-side)) > room(E(side)) + 24) side = -side;   // the elbow doesn't flip sides mid-drag
       return { ...z, S, E: E(side), N, dx, dy, nx, ny };
     };
     // where it used to be: the shade over the top-left of the letter, hanging over the desk's top edge, the base to its right
-    // on the edge. the shade keeps that offset from the base wherever the lamp is dragged, unless it would sit on the letter
     let HOME = { x: 0, y: 0 };
-    const defaults = () => { const z = size(); HOME = { x: Lay.sx - Lay.cx, y: Lay.sy - z.Rb * .55 };
-      return { x: Lay.cx, y: z.Rb * .55 }; };
+    const defaults = () => { const z = size(), by = z.Rb + 8, bx = Math.min(W - z.Rb * .6, Lay.sx + z.Rs * 2.6); HOME = { x: Lay.sx - bx, y: Lay.sy - by };
+      return { x: bx, y: by }; };
 
     // heights above the desk (px), for the shadows; lifting the lamp raises everything
-    const HT = g => { const up = lift * 26; return { base: 3 + up, turret: 12 + up, E: g.l * 1.25 + up, N: g.l * .85 + up, S: g.l * .7 + up }; };
+    const HT = g => { const up = lift * 26; return { base: 3, turret: 12 + up, E: g.l * 1.25 + up, N: g.l * .85 + up, S: g.l * .7 + up }; };
     const off = h => [h * .3, h * .4];   // the light is up and to the left
     // what the lamp's shadows, cable and light can land on: the desk, plus the mat where it hangs off it
     const desk = x => { x.beginPath(); x.rect(0, 0, W, H); if (MATR) { const { cx, cy, w, h, a } = MATR, c = Math.cos(a), s = Math.sin(a);
@@ -2247,10 +2245,18 @@
     const STEEL = [[0, "#3b3936"], [.3, "#e9e6e0"], [.55, "#8f8b84"], [1, "#2a2826"]];
     const twin = (x, a, b, gap, w) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L * gap, ny = (b.x - a.x) / L * gap;
       bar(x, { x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, w, STEEL); bar(x, { x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny }, w, STEEL); };
-    const coil = (x, a, b, f0, f1, r) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
+    // a tension spring inside the arm's frame: two cross pins between the rods, the coil between them (thinner than the
+    // gap between the rods), a hook at each end round its pin (owner: the springs weren't attached and were fatter than the arm)
+    const coil = (x, a, b, f0, f1, gap, rw) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), r = Math.max(1.6, (gap - rw / 2) * .62), pin = Math.max(1.6, rw * .32);
       x.save(); x.translate(a.x, a.y); x.rotate(an); x.lineCap = "round";
-      for (let t = L * f0; t < L * f1; t += 2.1) { x.strokeStyle = "rgba(40,36,30,.9)"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(t, -r); x.lineTo(t + 1.4, r); x.stroke();
-        x.strokeStyle = "rgba(255,250,240,.75)"; x.lineWidth = .5; x.beginPath(); x.moveTo(t - .3, -r + .6); x.lineTo(t + .6, -r * .1); x.stroke(); }
+      for (const f of [f0, f1]) { const t = L * f; bar(x, { x: t, y: -gap - rw / 2 }, { x: t, y: gap + rw / 2 }, pin * 2, STEEL);
+        disc(x, t, -gap, pin * .9, "#cfcac2"); disc(x, t, gap, pin * .9, "#cfcac2"); }
+      const t0 = L * f0 + r * 2.4, t1 = L * f1 - r * 2.4, step = Math.max(1.6, r * .7);
+      x.strokeStyle = "#3a352f"; x.lineWidth = Math.max(.8, r * .32);
+      x.beginPath(); x.arc(L * f0 + r * .9, 0, r * .9, Math.PI * .5, Math.PI * 1.5, true); x.moveTo(L * f0 + r * .9, -r * .9); x.lineTo(t0, -r); x.stroke();   // hooks
+      x.beginPath(); x.arc(L * f1 - r * .9, 0, r * .9, -Math.PI * .5, Math.PI * .5, true); x.moveTo(L * f1 - r * .9, r * .9); x.lineTo(t1, r); x.stroke();
+      for (let t = t0; t < t1; t += step) { x.strokeStyle = "#4a443c"; x.lineWidth = Math.max(.8, r * .34); x.beginPath(); x.moveTo(t, -r); x.lineTo(t + step * .6, r); x.stroke();
+        x.strokeStyle = "rgba(255,250,240,.8)"; x.lineWidth = Math.max(.4, r * .14); x.beginPath(); x.moveTo(t + step * .1, -r * .75); x.lineTo(t + step * .3, -r * .1); x.stroke(); }
       x.restore(); };
 
     const draw = () => {
@@ -2299,8 +2305,8 @@
       // the turret on the base, the lower arm (springs along it), the elbow, the upper arm, the neck
       disc(x, B.x, B.y, g.Rb * .34, brass(x, B.x, B.y, g.Rb * .34));
       const gap = Math.max(2.6, g.Rs * .085), rw = Math.max(2.6, g.Rs * .075);
-      twin(x, B, g.E, gap, rw); coil(x, B, g.E, .2, .62, gap * 1.15);
-      twin(x, g.E, g.N, gap * .9, rw); coil(x, g.E, g.N, .15, .45, gap);
+      twin(x, B, g.E, gap, rw); coil(x, B, g.E, .3, .72, gap, rw);
+      twin(x, g.E, g.N, gap * .9, rw); coil(x, g.E, g.N, .18, .5, gap * .9, rw);
       disc(x, B.x, B.y, g.Rb * .17, brass(x, B.x, B.y, g.Rb * .17));
       disc(x, g.E.x, g.E.y, gap * 2.4, brass(x, g.E.x, g.E.y, gap * 2.4));
       disc(x, g.E.x - .6, g.E.y - .6, gap * .8, "rgba(60,40,15,.8)");
@@ -2311,21 +2317,20 @@
       disc(x, g.N.x, g.N.y, gap * 1.9, brass(x, g.N.x, g.N.y, gap * 1.9));
       // the shade: an enamel cone tipped toward the letter. its mouth (the glowing inside, the bulb) shows past the dome on
       // the side it's aimed at; the dome is lit from the upper left, a rolled rim, a brass cap and vent holes on top
-      { const a = Math.atan2(g.dy, g.dx), O = { x: g.S.x + g.dx * g.Rs * .3, y: g.S.y + g.dy * g.Rs * .3 }, C = { x: g.S.x - g.dx * g.Rs * .1, y: g.S.y - g.dy * g.Rs * .1 }, Rd = g.Rs * .93;
+      { const a = Math.atan2(g.dy, g.dx), O = { x: g.S.x + g.dx * g.Rs * .22, y: g.S.y + g.dy * g.Rs * .22 }, C = { x: g.S.x - g.dx * g.Rs * .1, y: g.S.y - g.dy * g.Rs * .1 }, Rd = g.Rs * .93;
         x.save(); x.translate(O.x, O.y); x.rotate(a);
-        const mouth = () => { x.beginPath(); x.ellipse(0, 0, g.Rs * .62, g.Rs, 0, 0, 7); };
+        const mouth = () => { x.beginPath(); x.ellipse(0, 0, g.Rs * .5, g.Rs * .97, 0, 0, 7); };
         let gr = x.createRadialGradient(-g.Rs * .1, 0, 1, 0, 0, g.Rs); gr.addColorStop(0, "#fffdf2"); gr.addColorStop(.45, "#ffe8b4"); gr.addColorStop(1, "#d9b47a");
         x.fillStyle = gr; mouth(); x.fill();
         x.strokeStyle = "#efe6d6"; x.lineWidth = 2.2; mouth(); x.stroke();
-        x.strokeStyle = "rgba(120,90,50,.5)"; x.lineWidth = .8; x.beginPath(); x.ellipse(0, 0, g.Rs * .62 + 1.2, g.Rs + 1.2, 0, -1.2, 1.2); x.stroke();
+        x.strokeStyle = "rgba(120,90,50,.5)"; x.lineWidth = .8; x.beginPath(); x.ellipse(0, 0, g.Rs * .5 + 1.2, g.Rs * .97 + 1.2, 0, -1.2, 1.2); x.stroke();
         x.restore();
         disc(x, C.x, C.y, Rd, enamel(x, C.x, C.y, Rd, -Rd * .42, -Rd * .48));
         x.strokeStyle = "rgba(90,70,45,.45)"; x.lineWidth = 1.2; x.beginPath(); x.arc(C.x, C.y, Rd - .6, 0, 7); x.stroke();
         x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 1.5; x.beginPath(); x.arc(C.x, C.y, Rd - 2, Math.PI * 1.02, Math.PI * 1.62); x.stroke();
-        x.strokeStyle = "rgba(80,62,40,.28)"; x.lineWidth = 1; x.beginPath(); x.arc(C.x, C.y, Rd * .5, 0, 7); x.stroke();
-        x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = .8; x.beginPath(); x.arc(C.x, C.y, Rd * .5 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
-        disc(x, C.x, C.y, Rd * .2, brass(x, C.x, C.y, Rd * .2));
-        x.fillStyle = "rgba(40,28,12,.55)"; for (let i = 0; i < 6; i++) { const b = i / 6 * Math.PI * 2 + .3; x.beginPath(); x.arc(C.x + Math.cos(b) * Rd * .34, C.y + Math.sin(b) * Rd * .34, Math.max(1, Rd * .028), 0, 7); x.fill(); }   // vent holes
+        // the top is plain enamel (owner: the rings, cap and vent holes were "what is happening at the top"): one soft sheen
+        { const sh2 = x.createRadialGradient(C.x - Rd * .38, C.y - Rd * .42, 0, C.x - Rd * .38, C.y - Rd * .42, Rd * .5); sh2.addColorStop(0, "rgba(255,255,255,.75)"); sh2.addColorStop(1, "rgba(255,255,255,0)");
+          x.fillStyle = sh2; x.beginPath(); x.arc(C.x, C.y, Rd - 2, 0, 7); x.fill(); }
       }
       lc._g = g; lc._B = B;
     };
@@ -2336,21 +2341,21 @@
     const segD = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t); };
     const local = e => { const r = card.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const hit = p => { const g = lc && lc._g; if (!g || !B) return false; 
-      return Math.hypot(p.x - B.x, p.y - B.y) < g.Rb + 6 || Math.hypot(p.x - g.S.x, p.y - g.S.y) < g.Rs + 6 || segD(p, B, g.E) < 10 || segD(p, g.E, g.N) < 10; };
+      return Math.hypot(p.x - g.S.x, p.y - g.S.y) < g.Rs + 6 || segD(p, g.E, g.N) < 12 || (segD(p, B, g.E) < 12 && Math.hypot(p.x - B.x, p.y - B.y) > g.Rb); };   // the head and arms; the base doesn't move
     const root = document.documentElement;
     addEventListener("pointerdown", e => { if (!B || (e.pointerType === "mouse" && e.button !== 0)) return; const p = local(e); if (!hit(p)) { moved = false; return; }
-      drag = { id: e.pointerId, ox: B.x - p.x, oy: B.y - p.y, sx: e.clientX, sy: e.clientY }; moved = true; liftTo = 1; root.classList.add("lamp-drag"); kick();
+      const g = lc._g; drag = { id: e.pointerId, ox: g.S.x - p.x, oy: g.S.y - p.y }; moved = true; liftTo = 1; root.classList.add("lamp-drag"); kick();
       e.preventDefault(); e.stopPropagation(); }, { capture: true });
     // touch: claim the gesture before the page scrolls (native, or the iPhone scroller that listens on window)
     addEventListener("touchstart", e => { if (drag || (e.touches.length === 1 && B && hit(local(e.touches[0])))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
     addEventListener("touchmove", e => { if (drag) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
     addEventListener("pointermove", e => {
       if (drag && e.pointerId === drag.id) { const p = local(e);
-        B = clampB({ x: p.x + drag.ox, y: p.y + drag.oy }, size()); kick(); e.preventDefault(); e.stopPropagation(); return; }
+        const z = size(); SO = { x: (p.x + drag.ox - B.x) / z.Rs, y: (p.y + drag.oy - B.y) / z.Rs }; kick(); e.preventDefault(); e.stopPropagation(); return; }
       if (e.pointerType === "mouse" && !drag) root.classList.toggle("lamp-grab", hit(local(e)));
     }, { capture: true, passive: false });
     const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; liftTo = 0; root.classList.remove("lamp-drag"); kick();
-      store.set(key(), { x: B.x / W, y: B.y / H }); e.stopPropagation(); };
+      const g = lc._g; SO = { x: (g.S.x - B.x) / g.Rs, y: (g.S.y - B.y) / g.Rs }; store.set(key(), SO); e.stopPropagation(); };
     addEventListener("pointerup", up, { capture: true }); addEventListener("pointercancel", up, { capture: true });
     // the click that ends a drag must not open or close the letter underneath
     addEventListener("click", e => { if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
@@ -2363,7 +2368,7 @@
       const K2 = Math.min(2, devicePixelRatio || 1);
       for (const c of [lc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
         c.width = Math.round((W + 2 * PAD) * K2); c.height = Math.round((H + 2 * PAD) * K2); }
-      const s = store.get(key()), d0 = defaults(); B = clampB(s && isFinite(s.x) && isFinite(s.y) ? { x: s.x * W, y: s.y * H } : d0, z);
+      B = defaults(); const s = store.get(key()); SO = s && isFinite(s.x) && isFinite(s.y) ? s : null;
       draw();
     } };
   })();
@@ -2406,11 +2411,14 @@
     }
     const { M, T, one } = L;
     // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
-    if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, M.h * 1.14, -.035, r);
-    else { const mw = M.w * 1.22, mh = Math.max(M.h * 1.15, H * .98); mat(x, M.x + M.w / 2 - M.w * .1, H - mh / 2 + 34, mw, mh, -.03, r); }
-    if (one) knife(x, W * .76, M.b + 8, -.35, 110);
-    else { knife(x, M.x + M.w * .2, M.b - 6, .6, 118); paperclip(x, T.x + 30, T.y - 42, .3); paperclip(x, T.x + 58, T.y - 30, -.5); }
-    if (one) { paperclip(x, W - 34, M.b + 30, .4); }
+    // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
+    const pxmm = M.w * (4 / 5.2) / 175, cmpx = pxmm * 10;
+    if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, r, cmpx);   // A-size proportions
+    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40), cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2); mat(x, cx0, M.y + M.h * .5 + 18, mw, mw * .72, -.03, r, cmpx); }
+    // the X-Acto, as long as the pencil (140 mm)
+    if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
+    else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3); paperclip(x, T.x + 74, T.y - 30, -.5); }
+    if (one) { paperclip(x, W - 40, M.b + 34, .4); }
     if (!cv) { cv = c; card.prepend(c); }
     LAMP.layout(L);
   };
