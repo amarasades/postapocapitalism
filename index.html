@@ -308,8 +308,8 @@
   .paper.scene > .mark, .paper.scene > .mark + div, .paper.scene > canvas.pencil { position: relative; z-index: 3; }
   .paper.scene > canvas.pencil { position: absolute; }
   /* the LAMP: its pool of light over the mat, under the letter; the lamp itself over everything on the desk. draggable (hit-tested in script) */
-  .paper.scene > canvas.lamplight, .paper.scene > canvas.lamp { position: absolute; pointer-events: none; }
-  .paper.scene > canvas.lamplight { z-index: 2; }
+  .paper.scene > canvas.lamplight, .paper.scene > canvas.lampbase, .paper.scene > canvas.lamp { position: absolute; pointer-events: none; }
+  .paper.scene > canvas.lamplight, .paper.scene > canvas.lampbase { z-index: 2; }   /* owner: the letter above the clamp and arms, under the shade */
   .paper.scene > canvas.lamp { z-index: 4; }
   html.lamp-grab, html.lamp-grab * { cursor: grab !important; }
   html.lamp-drag, html.lamp-drag * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
@@ -2082,7 +2082,7 @@
   const mat = (x, cx, cy, w, h, a, r, cm) => {
     // round 3 (owner: "a grid should be complete, not cut off", "real proportions"): the mat is sized from whole squares,
     // the same margin on all four sides, cm = 10 mm at the letter's scale (the pencil's too)
-    const m0 = Math.max(13, cm * 1.25), nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));
+    const m0 = cm, nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));   // round 4: the margin is exactly one square
     w = nx * cm + 2 * m0; h = ny * cm + 2 * m0;
     const [c, ink] = MAT; MATR = { cx, cy, w, h, a };
     const rad = 7;
@@ -2094,30 +2094,21 @@
         return [c[0] * k, c[1] * k, c[2] * k]; }), -w / 2, -h / 2, w, h);
       let g = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, "rgba(255,255,255,.07)"); g.addColorStop(.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.08)");
       x.fillStyle = g; x.fillRect(-w / 2, -h / 2, w, h);
-      const X0 = -w / 2 + m0, Y0 = -h / 2 + m0, XE = X0 + nx * cm, YE = Y0 + ny * cm, fs = Math.max(6, cm * .34), every = fs > cm * .5 ? 2 : 1;
-      // the grid: hairlines every unit, heavier every 5, a solid frame round it
-      for (let i = 0; i <= nx; i++) { const b = i % 5 === 0; x.fillStyle = `rgba(${ink},${b ? .34 : .16})`; x.fillRect(X0 + i * cm - (b ? .5 : .3), Y0, b ? 1 : .6, YE - Y0); }
-      for (let j = 0; j <= ny; j++) { const b = j % 5 === 0; x.fillStyle = `rgba(${ink},${b ? .34 : .16})`; x.fillRect(X0, Y0 + j * cm - (b ? .5 : .3), XE - X0, b ? 1 : .6); }
-      // the angle guides, from the bottom-left corner of the grid only, labelled
-      x.save(); x.beginPath(); x.rect(X0, Y0, XE - X0, YE - Y0); x.clip(); x.strokeStyle = `rgba(${ink},.22)`; x.lineWidth = .7;
-      const Lg = Math.min(XE - X0, YE - Y0) * .92;
-      x.font = `500 ${Math.round(cm * .34)}px "Chakra Petch", sans-serif`; x.fillStyle = `rgba(${ink},.4)`; x.textAlign = "center"; x.textBaseline = "middle";
-      for (const deg of [30, 45, 60]) { const t = deg * Math.PI / 180, ex = X0 + Math.cos(t) * Lg, ey = YE - Math.sin(t) * Lg;
-        x.beginPath(); x.moveTo(X0, YE); x.lineTo(ex, ey); x.stroke();
-        const lx = X0 + Math.cos(t) * Lg * .62, ly = YE - Math.sin(t) * Lg * .62; x.save(); x.translate(lx, ly); x.rotate(-t); x.fillText(deg + "°", 0, -cm * .28); x.restore(); }
-      x.beginPath(); x.arc(X0, YE, Lg * .35, -Math.PI / 2, 0); x.stroke();
-      x.restore();
-      // the ruler in the margin, on all four sides (numbers along the top and the left)
-      x.fillStyle = `rgba(${ink},.5)`; x.font = `500 ${fs.toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-      const tk = k => k % 10 === 0 ? cm * .42 : k % 2 === 0 ? cm * .3 : cm * .17;
-      for (let i = 0; i <= nx * 2; i++) { const tx = X0 + i * cm / 2, t = tk(i);
-        x.fillRect(tx - .35, Y0 - t, .7, t); x.fillRect(tx - .35, YE, .7, t);
-        if (i % 2 === 0 && i && (i / 2) % every === 0 && i < nx * 2) x.fillText(String(i / 2), tx, Y0 - m0 * .62); }
-      for (let j = 0; j <= ny * 2; j++) { const ty = Y0 + j * cm / 2, t = tk(j);
-        x.fillRect(X0 - t, ty - .35, t, .7); x.fillRect(XE, ty - .35, t, .7);
-        if (j % 2 === 0 && j && (j / 2) % every === 0 && j < ny * 2) { x.save(); x.translate(X0 - m0 * .62, ty); x.rotate(-Math.PI / 2); x.fillText(String(j / 2), 0, 0); x.restore(); } }
+      const X0 = -w / 2 + m0, Y0 = -h / 2 + m0, XE = X0 + nx * cm, YE = Y0 + ny * cm, fs = Math.max(6, cm * .36), every = fs > cm * .55 ? 2 : 1;
+      // round 4 (owner: "the squares should be squares", no bigger 5-square blocks, no odd cells at the edges): one even
+      // grid of equal squares, every line the same; a one-square margin all round with a tick where each grid line meets
+      // it, the numbers along the top and the left in that margin
+      x.fillStyle = `rgba(${ink},.26)`;
+      for (let i = 0; i <= nx; i++) x.fillRect(X0 + i * cm - .35, Y0, .7, YE - Y0);
+      for (let j = 0; j <= ny; j++) x.fillRect(X0, Y0 + j * cm - .35, XE - X0, .7);
+      x.fillStyle = `rgba(${ink},.45)`; const tl = cm * .28;
+      for (let i = 0; i <= nx; i++) { x.fillRect(X0 + i * cm - .35, Y0 - tl, .7, tl); x.fillRect(X0 + i * cm - .35, YE, .7, tl); }
+      for (let j = 0; j <= ny; j++) { x.fillRect(X0 - tl, Y0 + j * cm - .35, tl, .7); x.fillRect(XE, Y0 + j * cm - .35, tl, .7); }
+      x.fillStyle = `rgba(${ink},.55)`; x.font = `500 ${fs.toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      for (let i = 0; i <= nx; i += every) x.fillText(String(i), X0 + i * cm, Y0 - m0 * .62);
+      for (let j = every; j <= ny; j += every) { x.save(); x.translate(X0 - m0 * .62, Y0 + j * cm); x.rotate(-Math.PI / 2); x.fillText(String(j), 0, 0); x.restore(); }
       x.font = `500 ${Math.max(5.5, cm * .26).toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "right"; x.fillStyle = `rgba(${ink},.38)`;
-      x.fillText("SELF-HEALING  ·  3-PLY  ·  CM", XE, YE + m0 * .62);
+      x.textBaseline = "middle"; x.fillText("SELF-HEALING  ·  CM", XE - cm * .2, YE + m0 * .6);
       // use: knife scores, mostly along the grid (a ruler was there), clustered toward the middle; a few freehand, a few arcs
       const gauss = () => (r() + r() + r() - 1.5) / 1.5;
       const score = (ax, ay, bx, by, depth) => {
@@ -2147,9 +2138,9 @@
   // edge with a bright ground bevel, 6.4 mm wide), a slotted aluminium collet tapering from the barrel to the blade, a
   // 9.5 mm barrel with a diamond-knurled grip and a rounded end
   const knife = (x, px, py, a, L) => {
-    const u = L / 140, w = 9.5 * u, x0 = -L / 2 + 24 * u, x1 = x0 + 19 * u, xe = L / 2, grip = [x1 + 3 * u, x1 + 52 * u], bw = 3.2 * u;
+    const u = L / 140, w = 7.4 * u, x0 = -L / 2 + 24 * u, x1 = x0 + 19 * u, xe = L / 2, grip = [x1 + 3 * u, x1 + 52 * u], bw = 3.2 * u;
     const blade = () => { x.beginPath(); x.moveTo(x0 + u, -bw); x.lineTo(-L / 2, -bw); x.lineTo(-L / 2 + 17 * u, bw); x.lineTo(x0 + u, bw); x.closePath(); };
-    const body = () => { x.beginPath(); x.moveTo(x0, -3.4 * u); x.lineTo(x1, -w / 2); x.lineTo(xe - w / 2, -w / 2); x.arc(xe - w / 2, 0, w / 2, -Math.PI / 2, Math.PI / 2); x.lineTo(x1, w / 2); x.lineTo(x0, 3.4 * u); x.closePath(); };
+    const body = () => { x.beginPath(); x.moveTo(x0, -3 * u); x.lineTo(x0 + 2 * u, -3.2 * u); x.lineTo(x1 - 1.5 * u, -w / 2 + .3 * u); x.lineTo(x1, -w / 2); x.lineTo(xe - .8 * u, -w / 2); x.lineTo(xe, -w / 2 + .8 * u); x.lineTo(xe, w / 2 - .8 * u); x.lineTo(xe - .8 * u, w / 2); x.lineTo(x1, w / 2); x.lineTo(x1 - 1.5 * u, w / 2 - .3 * u); x.lineTo(x0 + 2 * u, 3.2 * u); x.lineTo(x0, 3 * u); x.closePath(); };   // round 4: skinnier, flat-cut back end, crisp shoulders
     shadowed(x, px, py, 2 + 4 * u, () => at(x, px, py, a, () => { x.fillStyle = "#000"; body(); x.fill(); blade(); x.fill(); }));
     at(x, px, py, a, () => {
       const metal = (y0, y1, st) => { const g = x.createLinearGradient(0, y0, 0, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
@@ -2161,16 +2152,19 @@
       x.strokeStyle = "rgba(25,28,32,.6)"; x.lineWidth = .5; blade(); x.stroke();
       // collet + barrel: anodised-looking aluminium, lit from above
       x.save(); body(); x.clip();
-      x.fillStyle = metal(-w / 2, w / 2, [[0, "#3c3f43"], [.16, "#a3a8ae"], [.3, "#f3f5f7"], [.46, "#c1c5ca"], [.75, "#6c7076"], [1, "#2c2e32"]]); x.fillRect(x0, -w, xe - x0 + 1, w * 2);
+      x.fillStyle = metal(-w / 2, w / 2, [[0, "#1d1f22"], [.12, "#5b6066"], [.24, "#d9dde1"], [.3, "#ffffff"], [.36, "#b7bcc2"], [.52, "#4a4e54"], [.7, "#8b9096"], [.86, "#3a3d42"], [1, "#16171a"]]); x.fillRect(x0, -w, xe - x0 + 1, w * 2);
+      // brushed: fine streaks along the barrel, each its own length and brightness (deterministic)
+      for (let i = 0; i < 90; i++) { const hh = Math.sin(i * 12.9898) * 43758.5453, f = hh - Math.floor(hh), f2 = (Math.sin(i * 78.233) * 9631.1) % 1, yy = (f - .5) * w * .96, t0 = x0 + Math.abs(f2) * (xe - x0) * .8;
+        x.fillStyle = f > .5 ? `rgba(255,255,255,${.06 + .1 * Math.abs(f2)})` : `rgba(0,0,0,${.06 + .1 * Math.abs(f2)})`; x.fillRect(t0, yy, (xe - x0) * (.15 + .5 * Math.abs(f2)), .35); }
       // the collet's jaws: two slits from the nose, a groove where it screws in
       x.fillStyle = "rgba(10,10,12,.55)"; x.fillRect(x0, -1.6 * u - .4, 8 * u, .8); x.fillRect(x0, 1.6 * u - .4, 8 * u, .8);
       x.fillStyle = "rgba(20,22,26,.18)"; x.fillRect(x0, -w, 19 * u, w * 2);
-      x.fillStyle = "rgba(10,10,12,.65)"; x.fillRect(x1 - .7 * u, -w, 1.4 * u, w * 2); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(x1 + .7 * u, -w, .5 * u, w * 2);
+      x.fillStyle = "rgba(10,10,12,.75)"; x.fillRect(x1 - .5 * u, -w, 1 * u, w * 2); x.fillRect(xe - 3 * u, -w, .5 * u, w * 2); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(x1 + .7 * u, -w, .5 * u, w * 2);
       // knurl over the grip
       x.save(); x.beginPath(); x.rect(grip[0], -w, grip[1] - grip[0], w * 2); x.clip();
-      x.strokeStyle = "rgba(15,16,20,.42)"; x.lineWidth = Math.max(.4, .35 * u);
+      x.strokeStyle = "rgba(10,11,14,.55)"; x.lineWidth = Math.max(.45, .4 * u);
       for (const sgn of [1, -1]) { x.beginPath(); for (let t = grip[0] - w; t < grip[1] + w; t += 1.4 * u) { x.moveTo(t, -w / 2); x.lineTo(t + sgn * w, w / 2); } x.stroke(); }
-      x.fillStyle = "rgba(255,255,255,.28)"; x.fillRect(grip[0], -w / 2 + w * .24, grip[1] - grip[0], w * .1);
+      x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(grip[0], -w / 2 + w * .26, grip[1] - grip[0], w * .07);
       x.restore();
       x.fillStyle = "rgba(10,10,12,.45)"; x.fillRect(grip[0] - .4 * u, -w, .8 * u, w * 2); x.fillRect(grip[1], -w, .8 * u, w * 2);
       x.restore();
@@ -2190,185 +2184,161 @@
   const spring = (x, ax, ay, bx, by, off) => { const L = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax);
     at(x, ax, ay, a, () => { x.strokeStyle = "rgba(190,184,174,.85)"; x.lineWidth = 1.1; x.beginPath();
       for (let t = L * .18; t < L * .62; t += 2.2) { x.moveTo(t, off - 3.2); x.lineTo(t + 1.6, off + 3.2); } x.stroke(); }); };
-  /* ---------- LAMP (owner, Dec 2): a desk lamp standing on its own weighted base, on its own canvas ABOVE the mat and the
-     paper (the old clamp lamp was baked into the props, so its arm slid under the letter). Drag it with the mouse or a
-     finger anywhere on the desk: the arm re-aims the shade at the letter (stopping short of it so the PAC stays visible),
-     the shadows and the pool of light follow, and it stays where it was dropped (localStorage, one spot per layout).
-     Seen from straight above, lit from the upper left like the 3D sheet; the higher a part is, the further its shadow
-     falls. Picking it up lifts it (longer, softer shadows). ---------- */
+  /* ---------- LAMP, round 4 (owner, Dec 2): back to the FIRST lamp, the anglepoise clamped to the desk's top edge, made
+     more realistic, with the tension springs the owner liked (inside the arm frame, hooked to cross pins). the clamp
+     sticks out past the desk's back edge on every screen. Stacking (owner: "the letter should be above the base, under
+     the light"): the clamp and the arms are on canvas.lampbase UNDER the letter and the text, the shade is on
+     canvas.lamp OVER them, the pool of light on canvas.lamplight over the mat. The clamp is fixed; you drag the head
+     (shade or arms): the two arms are a real two-link arm of fixed lengths, so the elbow follows. The head's spot is
+     saved in localStorage (pac-lamp4-1 phone layout, pac-lamp4-2 two-column) as an offset from the post in lamp radii. ---------- */
   const LAMP = (() => {
-    let Lay = null, lc = null, gc = null, B = null, side = 1, lift = 0, liftTo = 0, drag = null, raf = 0, moved = false, PAD = 0;
+    let Lay = null, lc = null, bc = null, gc = null, lift = 0, liftTo = 0, drag = null, raf = 0, moved = false, PAD = 0, SO = null, G0 = null;
     const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-    const key = () => "pac-lamp3-" + (Lay.one ? 1 : 2);   // v3: the base is fixed, only the head's spot is saved
-    const size = () => { const Rs = Lay.R * 1.6; return { Rs, Rb: Rs * .55, l: Rs * 2.1 }; };   // owner: "way bigger, even bigger than the original" (its shade was R)
-    const clampB = (b, z) => ({ x: Math.min(W - z.Rb * .45, Math.max(z.Rb * .45, b.x)), y: Math.min(H - z.Rb * .45, Math.max(z.Rb * .45, b.y)) });
-    // the parts, in card pixels: base B, elbow E, neck N, shade S, aim direction (dx, dy), its normal (nx, ny)
-    // round 3 (owner, Dec 2: "you're gonna make the base stuck"): the base is fixed where the old clamp was, on the desk's
-    // top edge. you drag the HEAD: the shade goes where you put it (within the arms' reach), the arm folds to follow,
-    // and the shade always swivels to face the letter. its spot is saved as an offset from the base, in shade radii
-    let SO = null;   // the shade's offset from the base / Rs
-    const geo = () => {
-      const z = size(), M = Lay.M;
-      const tx = M.x + M.w / 2, ty = M.y + M.h / 2;
-      let ox = SO ? SO.x * z.Rs : HOME.x, oy = SO ? SO.y * z.Rs : HOME.y, d = Math.hypot(ox, oy) || 1;
-      const dn = Math.min(z.l * 1.95, Math.max(z.l * .55, d)); ox *= dn / d; oy *= dn / d;
-      const S = { x: Math.min(W + z.Rs * .3, Math.max(-z.Rs * .3, B.x + ox)), y: Math.min(H - z.Rs * .2, Math.max(-z.Rs * .9, B.y + oy)) };
-      let dx = tx - S.x, dy = ty - S.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // the shade swivels to face the letter
-      const nx = -dy, ny = dx, N = { x: S.x - dx * z.Rs * .98, y: S.y - dy * z.Rs * .98 };
-      // two arms of fixed length: the closer the shade, the further the elbow sticks out (seen from above, foreshortened)
-      const ux = N.x - B.x, uy = N.y - B.y, ul = Math.hypot(ux, uy) || 1, h = Math.sqrt(Math.max(0, z.l * z.l - ul * ul / 4)) * .55 + z.Rs * .15;
-      const E = s => ({ x: B.x + ux * .45 - uy / ul * h * s, y: B.y + uy * .45 + ux / ul * h * s });
-      const room = p => Math.min(p.x, W - p.x, p.y, H - p.y);
-      if (!drag && room(E(-side)) > room(E(side)) + 24) side = -side;   // the elbow doesn't flip sides mid-drag
-      return { ...z, S, E: E(side), N, dx, dy, nx, ny };
-    };
-    // where it used to be: the shade over the top-left of the letter, hanging over the desk's top edge, the base to its right
-    let HOME = { x: 0, y: 0 };
-    const defaults = () => { const z = size(), by = z.Rb + 8, bx = Math.min(W - z.Rb * .6, Lay.sx + z.Rs * 2.6); HOME = { x: Lay.sx - bx, y: Lay.sy - by };
-      return { x: bx, y: by }; };
-
-    // heights above the desk (px), for the shadows; lifting the lamp raises everything
-    const HT = g => { const up = lift * 26; return { base: 3, turret: 12 + up, E: g.l * 1.25 + up, N: g.l * .85 + up, S: g.l * .7 + up }; };
+    const key = () => "pac-lamp4-" + (Lay.one ? 1 : 2);
     const off = h => [h * .3, h * .4];   // the light is up and to the left
-    // what the lamp's shadows, cable and light can land on: the desk, plus the mat where it hangs off it
+    // what shadows can land on: the desk, plus the mat where it hangs off it
     const desk = x => { x.beginPath(); x.rect(0, 0, W, H); if (MATR) { const { cx, cy, w, h, a } = MATR, c = Math.cos(a), s = Math.sin(a);
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], k) => { const px = cx + (i * w / 2) * c - (j * h / 2) * s, py = cy + (i * w / 2) * s + (j * h / 2) * c; k ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); } };
-
-    const enamel = (x, cx, cy, r, lx, ly) => { const g = x.createRadialGradient(cx + lx, cy + ly, r * .05, cx, cy, r * 1.02);
-      g.addColorStop(0, "#fffaf0"); g.addColorStop(.22, "#efe5d5"); g.addColorStop(.7, "#c9bca7"); g.addColorStop(1, "#8f8270"); return g; };
-    const brass = (x, cx, cy, r) => { const g = x.createRadialGradient(cx - r * .4, cy - r * .45, r * .05, cx, cy, r);
-      g.addColorStop(0, "#fff1c4"); g.addColorStop(.35, "#c9a25a"); g.addColorStop(.8, "#7a5a26"); g.addColorStop(1, "#4b3614"); return g; };
     const disc = (x, cx, cy, r, fill) => { x.fillStyle = fill; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+    const rg = (x, cx, cy, r, stops, lx = -.4, ly = -.45) => { const g = x.createRadialGradient(cx + r * lx, cy + r * ly, r * .04, cx, cy, r); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
     const bar = (x, a, b, w, stops) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
       x.save(); x.translate(a.x, a.y); x.rotate(an); const g = x.createLinearGradient(0, -w / 2, 0, w / 2); stops.forEach(([o, c]) => g.addColorStop(o, c));
       x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(0, -w / 2, L, w, w / 2) : x.rect(0, -w / 2, L, w); x.fill(); x.restore(); };
-    const STEEL = [[0, "#3b3936"], [.3, "#e9e6e0"], [.55, "#8f8b84"], [1, "#2a2826"]];
+    const STEEL = [[0, "#1c1b1a"], [.28, "#9c9890"], [.42, "#e6e2da"], [.6, "#5a5753"], [1, "#151413"]];
+    const box = (x, x0, y0, w, h, stops) => { const g = x.createLinearGradient(x0, 0, x0 + w, 0); stops.forEach(([o, c]) => g.addColorStop(o, c)); x.fillStyle = g; x.fillRect(x0, y0, w, h); };
+    // the arm: two steel rods, joined by the pivots at each end
     const twin = (x, a, b, gap, w) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L * gap, ny = (b.x - a.x) / L * gap;
       bar(x, { x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, w, STEEL); bar(x, { x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny }, w, STEEL); };
-    // a tension spring inside the arm's frame: two cross pins between the rods, the coil between them (thinner than the
-    // gap between the rods), a hook at each end round its pin (owner: the springs weren't attached and were fatter than the arm)
-    const coil = (x, a, b, f0, f1, gap, rw) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), r = Math.max(1.6, (gap - rw / 2) * .62), pin = Math.max(1.6, rw * .32);
+    // the tension spring the owner liked: inside the frame, thinner than the gap, hooked to two cross pins
+    const coil = (x, a, b, f0, f1, gap, rw) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), r = Math.max(1.6, (gap - rw / 2) * .62), pin = Math.max(1.4, rw * .32);
       x.save(); x.translate(a.x, a.y); x.rotate(an); x.lineCap = "round";
       for (const f of [f0, f1]) { const t = L * f; bar(x, { x: t, y: -gap - rw / 2 }, { x: t, y: gap + rw / 2 }, pin * 2, STEEL);
         disc(x, t, -gap, pin * .9, "#cfcac2"); disc(x, t, gap, pin * .9, "#cfcac2"); }
       const t0 = L * f0 + r * 2.4, t1 = L * f1 - r * 2.4, step = Math.max(1.6, r * .7);
       x.strokeStyle = "#3a352f"; x.lineWidth = Math.max(.8, r * .32);
-      x.beginPath(); x.arc(L * f0 + r * .9, 0, r * .9, Math.PI * .5, Math.PI * 1.5, true); x.moveTo(L * f0 + r * .9, -r * .9); x.lineTo(t0, -r); x.stroke();   // hooks
+      x.beginPath(); x.arc(L * f0 + r * .9, 0, r * .9, Math.PI * .5, Math.PI * 1.5, true); x.moveTo(L * f0 + r * .9, -r * .9); x.lineTo(t0, -r); x.stroke();
       x.beginPath(); x.arc(L * f1 - r * .9, 0, r * .9, -Math.PI * .5, Math.PI * .5, true); x.moveTo(L * f1 - r * .9, r * .9); x.lineTo(t1, r); x.stroke();
       for (let t = t0; t < t1; t += step) { x.strokeStyle = "#4a443c"; x.lineWidth = Math.max(.8, r * .34); x.beginPath(); x.moveTo(t, -r); x.lineTo(t + step * .6, r); x.stroke();
         x.strokeStyle = "rgba(255,250,240,.8)"; x.lineWidth = Math.max(.4, r * .14); x.beginPath(); x.moveTo(t + step * .1, -r * .75); x.lineTo(t + step * .3, -r * .1); x.stroke(); }
       x.restore(); };
+    const knob = (x, cx, cy, r) => { disc(x, cx, cy, r, rg(x, cx, cy, r, [[0, "#8d8881"], [.45, "#3a3835"], [1, "#121110"]]));
+      x.strokeStyle = "rgba(255,245,230,.22)"; x.lineWidth = 1; x.beginPath(); x.arc(cx, cy, r - .8, Math.PI * 1.05, Math.PI * 1.6); x.stroke(); };
+
+    // geometry, in card pixels. k scales the first lamp (the same on phones, a bit bigger on wide screens)
+    const geo = () => {
+      const k = Lay.one ? 1 : 1.25, R = Lay.R * k, sx0 = Lay.sx, sy0 = -R * .05, cx = Math.min(W - 28 * k, Lay.cx + (Lay.one ? 0 : R * .4));
+      const P = { x: cx, y: 8 * k }, E0 = { x: cx + (sx0 - cx) * .55 + R * .1, y: R * 1.05 }, l1 = Math.hypot(E0.x - P.x, E0.y - P.y), l2 = Math.hypot(sx0 - E0.x, sy0 - E0.y);
+      const sgn = Math.sign((sx0 - P.x) * (E0.y - P.y) - (sy0 - P.y) * (E0.x - P.x)) || 1;
+      let vx = SO ? SO.x * R : sx0 - P.x, vy = SO ? SO.y * R : sy0 - P.y, d = Math.hypot(vx, vy) || 1;
+      const dn = Math.min((l1 + l2) * .985, Math.max(Math.abs(l1 - l2) + R * .6, d)); vx *= dn / d; vy *= dn / d; d = dn;
+      const S = { x: P.x + vx, y: P.y + vy }, ux = vx / d, uy = vy / d, a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      // the elbow bends to the same side as the first lamp's
+      let E = { x: P.x + ux * a - uy * h, y: P.y + uy * a + ux * h };
+      if (Math.sign(vx * (E.y - P.y) - vy * (E.x - P.x)) !== sgn) E = { x: P.x + ux * a + uy * h, y: P.y + uy * a - ux * h };
+      // the light lands below the shade (the first lamp's pool), pulled toward the letter
+      const M = Lay.M, tx = M.x + M.w / 2, ty = M.y + M.h / 2; let dx = tx - S.x, dy = ty - S.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      return { k, R, cx, P, E, S, dx, dy, N: { x: S.x - (S.x - E.x) / (Math.hypot(S.x - E.x, S.y - E.y) || 1) * R * .55, y: S.y - (S.y - E.y) / (Math.hypot(S.x - E.x, S.y - E.y) || 1) * R * .55 } };
+    };
 
     const draw = () => {
       if (!lc || !Lay) return;
-      const g = geo(), h = HT(g), K2 = Math.min(2, devicePixelRatio || 1);
-      // ---- the pool of light on the desk (its own canvas, under the letter and the text, over the mat)
-      let x = gc.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
-      x.save(); desk(x); x.clip();
-      const P = { x: g.S.x + g.dx * g.Rs * 1.5, y: g.S.y + g.dy * g.Rs * 1.5 }, pr = g.Rs * 4.2 * (1 - lift * .15);
-      x.translate(P.x, P.y); x.rotate(Math.atan2(g.dy, g.dx)); x.scale(1.3, 1);
-      let gr = x.createRadialGradient(-pr * .25, 0, 0, 0, 0, pr); gr.addColorStop(0, "rgba(255,232,190,.5)"); gr.addColorStop(.35, "rgba(255,220,170,.26)"); gr.addColorStop(1, "rgba(255,214,160,0)");
-      x.fillStyle = gr; x.fillRect(-pr, -pr, pr * 2, pr * 2); x.restore();
-
-      // ---- the lamp
-      x = lc.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
-      // shadows: each part pushed off-canvas and only its shadow kept, offset by its height; they land on the desk only
-      const sh = (hh, blur, alpha, fn) => { const [ox, oy] = off(hh); x.save(); desk(x); x.clip(); x.translate(-1e4, 0);
-        x.shadowColor = `rgba(20,8,0,${alpha})`; x.shadowBlur = blur * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2; fn(); x.restore(); };
-      const shLine = (a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
+      const g = geo(), K2 = Math.min(2, devicePixelRatio || 1), { k, R, cx, P, E, S } = g, up = lift * 22, hE = R * 1.4 + up, hS = R * 1.1 + up;
+      const prep = c => { const x = c.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD); return x; };
+      const shLine = (x, a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
         x.save(); desk(x); x.clip(); x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
         x.beginPath(); x.moveTo(a.x + ax, a.y + ay); x.lineTo(b.x + bx, b.y + by); x.stroke(); x.restore(); };
-      // the cable, lying on the desk: out the back of the base, curving away and over the desk's edge
-      const cb = { x: g.dx, y: g.dy }, c0 = { x: B.x - cb.x * g.Rb * .92, y: B.y - cb.y * g.Rb * .92 };
-      const far = Math.max(W, H) * 1.2, c3 = { x: B.x - cb.x * far + g.nx * far * .25 * side, y: B.y - cb.y * far + g.ny * far * .25 * side };
-      const c1 = { x: B.x - cb.x * g.Rb * 2.6 - g.nx * g.Rb * 1.2 * side, y: B.y - cb.y * g.Rb * 2.6 - g.ny * g.Rb * 1.2 * side };
-      const c2 = { x: B.x - cb.x * g.Rb * 4 + g.nx * g.Rb * 2.4 * side, y: B.y - cb.y * g.Rb * 4 + g.ny * g.Rb * 2.4 * side };
-      const cable = () => { x.beginPath(); x.moveTo(c0.x, c0.y); x.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, c3.x, c3.y); };
-      x.save(); desk(x); x.clip(); x.lineCap = "round";
-      x.save(); x.translate(1.2, 1.8); x.filter = "blur(1.5px)"; x.strokeStyle = "rgba(20,8,0,.45)"; x.lineWidth = 4; cable(); x.stroke(); x.restore();
-      x.strokeStyle = "#2b2724"; x.lineWidth = 3.6; cable(); x.stroke(); x.save(); x.translate(-.5, -.7); x.strokeStyle = "rgba(255,245,230,.35)"; x.lineWidth = .9; cable(); x.stroke(); x.restore();
-      x.restore();
-      // cast shadows
-      sh(h.base, 6 + lift * 8, .5, () => disc(x, B.x, B.y, g.Rb, "#000"));
-      shLine(B, h.turret, g.E, h.E, 7, 3 + h.E * .025, .3); shLine(g.E, h.E, g.N, h.N, 7, 3 + h.E * .025, .3);
-      sh(h.S, 10 + h.S * .06, .42, () => disc(x, g.S.x, g.S.y, g.Rs, "#000"));
-      // the base: a heavy cast disc in graphite (so it doesn't read as a second shade), a rolled edge, a rubber foot, a rocker switch
-      disc(x, B.x + .6, B.y + 1.2, g.Rb + .8, "rgba(25,18,10,.6)");   // the foot, just showing
-      { const gr = x.createRadialGradient(B.x - g.Rb * .45, B.y - g.Rb * .5, g.Rb * .05, B.x, B.y, g.Rb * 1.02);
-        gr.addColorStop(0, "#7d7870"); gr.addColorStop(.3, "#4a4642"); gr.addColorStop(.75, "#2a2826"); gr.addColorStop(1, "#151413"); disc(x, B.x, B.y, g.Rb, gr); }
-      x.strokeStyle = "rgba(255,245,230,.45)"; x.lineWidth = 1.3; x.beginPath(); x.arc(B.x, B.y, g.Rb - 1.1, Math.PI * 1.05, Math.PI * 1.65); x.stroke();
-      x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 1; x.beginPath(); x.arc(B.x, B.y, g.Rb * .74, 0, 7); x.stroke();
-      x.strokeStyle = "rgba(255,245,230,.2)"; x.lineWidth = .8; x.beginPath(); x.arc(B.x, B.y, g.Rb * .74 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
-      { const sx = B.x + g.nx * g.Rb * .52 * -side + g.dx * g.Rb * .2, sy = B.y + g.ny * g.Rb * .52 * -side + g.dy * g.Rb * .2, a = Math.atan2(g.dy, g.dx);
-        x.save(); x.translate(sx, sy); x.rotate(a); x.fillStyle = "#2c2824"; x.beginPath(); x.roundRect ? x.roundRect(-5, -3.2, 10, 6.4, 2) : x.rect(-5, -3.2, 10, 6.4); x.fill();
-        x.fillStyle = "#5a524a"; x.fillRect(-4, -2.2, 4, 4.4); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(-4, -2.2, 4, .8); x.restore(); }
-      // the turret on the base, the lower arm (springs along it), the elbow, the upper arm, the neck
-      disc(x, B.x, B.y, g.Rb * .34, brass(x, B.x, B.y, g.Rb * .34));
-      const gap = Math.max(2.6, g.Rs * .085), rw = Math.max(2.6, g.Rs * .075);
-      twin(x, B, g.E, gap, rw); coil(x, B, g.E, .3, .72, gap, rw);
-      twin(x, g.E, g.N, gap * .9, rw); coil(x, g.E, g.N, .18, .5, gap * .9, rw);
-      disc(x, B.x, B.y, g.Rb * .17, brass(x, B.x, B.y, g.Rb * .17));
-      disc(x, g.E.x, g.E.y, gap * 2.4, brass(x, g.E.x, g.E.y, gap * 2.4));
-      disc(x, g.E.x - .6, g.E.y - .6, gap * .8, "rgba(60,40,15,.8)");
-      // warm light leaking from under the shade's lip, on the side it's aimed at
-      const lip = x.createRadialGradient(g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * .5, g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * 1.35);
-      lip.addColorStop(0, "rgba(255,236,190,.85)"); lip.addColorStop(1, "rgba(255,220,160,0)"); x.fillStyle = lip; x.beginPath(); x.arc(g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * 1.35, 0, 7); x.fill();
-      bar(x, g.N, { x: g.S.x - g.dx * g.Rs * .55, y: g.S.y - g.dy * g.Rs * .55 }, g.Rs * .36, [[0, "#6f685f"], [.3, "#f3ece0"], [.6, "#b5aa98"], [1, "#4d463e"]]);   // the bulb holder
-      disc(x, g.N.x, g.N.y, gap * 1.9, brass(x, g.N.x, g.N.y, gap * 1.9));
-      // the shade: an enamel cone tipped toward the letter. its mouth (the glowing inside, the bulb) shows past the dome on
-      // the side it's aimed at; the dome is lit from the upper left, a rolled rim, a brass cap and vent holes on top
-      { const a = Math.atan2(g.dy, g.dx), O = { x: g.S.x + g.dx * g.Rs * .22, y: g.S.y + g.dy * g.Rs * .22 }, C = { x: g.S.x - g.dx * g.Rs * .1, y: g.S.y - g.dy * g.Rs * .1 }, Rd = g.Rs * .93;
-        x.save(); x.translate(O.x, O.y); x.rotate(a);
-        const mouth = () => { x.beginPath(); x.ellipse(0, 0, g.Rs * .5, g.Rs * .97, 0, 0, 7); };
-        let gr = x.createRadialGradient(-g.Rs * .1, 0, 1, 0, 0, g.Rs); gr.addColorStop(0, "#fffdf2"); gr.addColorStop(.45, "#ffe8b4"); gr.addColorStop(1, "#d9b47a");
-        x.fillStyle = gr; mouth(); x.fill();
-        x.strokeStyle = "#efe6d6"; x.lineWidth = 2.2; mouth(); x.stroke();
-        x.strokeStyle = "rgba(120,90,50,.5)"; x.lineWidth = .8; x.beginPath(); x.ellipse(0, 0, g.Rs * .5 + 1.2, g.Rs * .97 + 1.2, 0, -1.2, 1.2); x.stroke();
-        x.restore();
-        disc(x, C.x, C.y, Rd, enamel(x, C.x, C.y, Rd, -Rd * .42, -Rd * .48));
-        x.strokeStyle = "rgba(90,70,45,.45)"; x.lineWidth = 1.2; x.beginPath(); x.arc(C.x, C.y, Rd - .6, 0, 7); x.stroke();
-        x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 1.5; x.beginPath(); x.arc(C.x, C.y, Rd - 2, Math.PI * 1.02, Math.PI * 1.62); x.stroke();
-        // the top is plain enamel (owner: the rings, cap and vent holes were "what is happening at the top"): one soft sheen
-        { const sh2 = x.createRadialGradient(C.x - Rd * .38, C.y - Rd * .42, 0, C.x - Rd * .38, C.y - Rd * .42, Rd * .5); sh2.addColorStop(0, "rgba(255,255,255,.75)"); sh2.addColorStop(1, "rgba(255,255,255,0)");
-          x.fillStyle = sh2; x.beginPath(); x.arc(C.x, C.y, Rd - 2, 0, 7); x.fill(); }
-      }
-      lc._g = g; lc._B = B;
+
+      // ---- the pool of light (under the letter, over the mat)
+      let x = prep(gc); x.save(); desk(x); x.clip();
+      const pl = { x: S.x + R * .15 + g.dx * R * .4, y: S.y + R * 1.4 + g.dy * R * .3 }, pr = R * 4;
+      let gr = x.createRadialGradient(pl.x, pl.y, 0, pl.x, pl.y, pr); gr.addColorStop(0, "rgba(255,232,190,.46)"); gr.addColorStop(.4, "rgba(255,220,170,.22)"); gr.addColorStop(1, "rgba(255,214,160,0)");
+      x.fillStyle = gr; x.fillRect(pl.x - pr, pl.y - pr, pr * 2, pr * 2); x.restore();
+
+      // ---- the clamp and the arms (under the letter)
+      x = prep(bc);
+      const gap = Math.max(3, 5.5 * k), rw = Math.max(3, 4.6 * k);
+      shLine(x, P, 10, E, hE, 16 * k, 3 + hE * .03, .28); shLine(x, E, hE, g.N, hS, 14 * k, 3 + hE * .03, .28);
+      x.save(); desk(x); x.clip(); x.filter = "blur(4px)"; x.fillStyle = "rgba(20,8,0,.45)"; x.fillRect(cx - 24 * k + 4, 4, 48 * k, 22 * k); x.restore();
+      // the C-clamp over the desk's back edge: a cast body, the jaw's lip on the desk, the screw and its knob hanging below
+      // the desk (past the card, over the sky), the desk's edge seen through the throat
+      const cw = 48 * k, c0 = cx - cw / 2, CAST = [[0, "#0e0e0e"], [.18, "#2a2928"], [.5, "#3d3b39"], [.64, "#6a6661"], [.78, "#2c2b29"], [1, "#0f0f0f"]];
+      box(x, cx - 4.5 * k, -76 * k, 9 * k, 34 * k, [[0, "#2e2c2a"], [.35, "#d6d1c8"], [.55, "#8e8a83"], [1, "#22211f"]]);   // the screw
+      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = .7; for (let t = -74 * k; t < -44 * k; t += 2.2 * k) { x.beginPath(); x.moveTo(cx - 4.5 * k, t); x.lineTo(cx + 4.5 * k, t + 1.2 * k); x.stroke(); }   // its thread
+      // the wing/T-handle on the screw: a bar across with rounded ends
+      bar(x, { x: cx - 17 * k, y: -80 * k }, { x: cx + 17 * k, y: -80 * k }, 7 * k, [[0, "#151413"], [.3, "#6f6b65"], [.5, "#2e2c2a"], [1, "#0e0d0c"]]);
+      knob(x, cx, -80 * k, 7 * k);
+      box(x, c0, -44 * k, cw, 66 * k, CAST);
+      x.fillStyle = "rgba(255,240,220,.12)"; x.fillRect(c0 + 1, -44 * k, cw - 2, 1.2);
+      x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(c0, -1.2, cw, 2.4);   // the desk's edge through the throat
+      x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(c0, 1.2, cw, .8);
+      x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(c0 + 5 * k, 14 * k, cw - 10 * k, 1);   // the casting's parting line
+      // the post and its pivot, the lower arm with its spring, the elbow, the upper arm with its spring
+      knob(x, P.x, P.y, 12 * k);
+      twin(x, P, E, gap, rw); coil(x, P, E, .22, .68, gap, rw);
+      twin(x, E, g.N, gap * .9, rw * .95); coil(x, E, g.N, .16, .5, gap * .9, rw * .95);
+      knob(x, P.x, P.y, 6 * k); disc(x, P.x, P.y, 2 * k, "#0c0b0a");
+      knob(x, E.x, E.y, 9 * k); disc(x, E.x - .5, E.y - .5, 3 * k, rg(x, E.x, E.y, 3 * k, [[0, "#cfcac2"], [1, "#4a4744"]]));
+
+      // ---- the shade (over the letter)
+      x = prep(lc);
+      x.save(); desk(x); x.clip(); x.translate(-1e4, 0); const [ox, oy] = off(hS); x.shadowColor = "rgba(20,8,0,.4)"; x.shadowBlur = (12 + hS * .06) * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2;
+      disc(x, S.x, S.y, R, "#000"); x.restore();
+      // the neck where the arm meets the shade
+      bar(x, g.N, { x: S.x + (S.x - g.N.x) * .2, y: S.y + (S.y - g.N.y) * .2 }, R * .26, [[0, "#151413"], [.35, "#6f6b65"], [.55, "#2c2a28"], [1, "#0e0d0c"]]);
+      knob(x, g.N.x, g.N.y, 7 * k);
+      // warm light spilling from under the lip, strongest toward the letter
+      const lx = S.x + g.dx * R * .35, ly = S.y + R * .35 + g.dy * R * .25;
+      let sp = x.createRadialGradient(lx, ly, R * .6, lx, ly, R * 1.55); sp.addColorStop(0, "rgba(255,218,160,.5)"); sp.addColorStop(1, "rgba(255,214,150,0)");
+      x.fillStyle = sp; x.beginPath(); x.arc(lx, ly, R * 1.55, 0, 7); x.fill();
+      // the dome: black enamel, a broad soft reflection of the room and a tight one of the window, a rolled lip, the seam where
+      // the dome meets its neck, the push switch
+      disc(x, S.x, S.y, R, rg(x, S.x, S.y, R * 1.02, [[0, "#77726b"], [.28, "#3e3b38"], [.75, "#1b1a19"], [1, "#0d0c0c"]], -.32, .3));
+      gr = x.createLinearGradient(S.x - R, S.y - R, S.x + R * .2, S.y + R * .2); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(.45, "rgba(255,248,236,.16)"); gr.addColorStop(.6, "rgba(255,255,255,0)");
+      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R - 2, 0, 7); x.fill();
+      x.fillStyle = "rgba(255,250,240,.55)"; x.beginPath(); x.ellipse(S.x - R * .42, S.y - R * .45, R * .16, R * .06, -.75, 0, 7); x.fill();
+      x.strokeStyle = "rgba(255,236,200,.55)"; x.lineWidth = 2.2 * k; x.beginPath(); x.arc(S.x, S.y, R - 1.2 * k, Math.PI * .1, Math.PI * .9); x.stroke();   // the lip, lit from below
+      x.strokeStyle = "rgba(255,255,255,.2)"; x.lineWidth = 1.2; x.beginPath(); x.arc(S.x, S.y, R - .8, Math.PI * 1.1, Math.PI * 1.55); x.stroke();
+      x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 1; x.beginPath(); x.arc(S.x, S.y, R * .62, 0, 7); x.stroke();
+      x.strokeStyle = "rgba(255,255,255,.1)"; x.lineWidth = .8; x.beginPath(); x.arc(S.x, S.y, R * .62 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
+      knob(x, S.x, S.y, R * .16);
+      disc(x, S.x + R * .16, S.y - R * .02, R * .07, "#26241f"); disc(x, S.x + R * .15, S.y - R * .04, R * .03, "rgba(255,255,255,.25)");   // the switch
+      lc._g = g;
     };
-    const tick = () => { raf = 0; const k = .22; lift += (liftTo - lift) * k; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
+    const tick = () => { raf = 0; lift += (liftTo - lift) * .22; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
     const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
-    // hit test, in card pixels
     const segD = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t); };
     const local = e => { const r = card.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    const hit = p => { const g = lc && lc._g; if (!g || !B) return false; 
-      return Math.hypot(p.x - g.S.x, p.y - g.S.y) < g.Rs + 6 || segD(p, g.E, g.N) < 12 || (segD(p, B, g.E) < 12 && Math.hypot(p.x - B.x, p.y - B.y) > g.Rb); };   // the head and arms; the base doesn't move
+    const hit = p => { const g = lc && lc._g; if (!g) return false;   // the head and the arms; the clamp doesn't move
+      return Math.hypot(p.x - g.S.x, p.y - g.S.y) < g.R + 6 || segD(p, g.E, g.N) < 12 * g.k || (segD(p, g.P, g.E) < 12 * g.k && Math.hypot(p.x - g.P.x, p.y - g.P.y) > 16 * g.k); };
     const root = document.documentElement;
-    addEventListener("pointerdown", e => { if (!B || (e.pointerType === "mouse" && e.button !== 0)) return; const p = local(e); if (!hit(p)) { moved = false; return; }
+    addEventListener("pointerdown", e => { if (!Lay || (e.pointerType === "mouse" && e.button !== 0)) return; const p = local(e); if (!hit(p)) { moved = false; return; }
       const g = lc._g; drag = { id: e.pointerId, ox: g.S.x - p.x, oy: g.S.y - p.y }; moved = true; liftTo = 1; root.classList.add("lamp-drag"); kick();
       e.preventDefault(); e.stopPropagation(); }, { capture: true });
     // touch: claim the gesture before the page scrolls (native, or the iPhone scroller that listens on window)
-    addEventListener("touchstart", e => { if (drag || (e.touches.length === 1 && B && hit(local(e.touches[0])))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
+    addEventListener("touchstart", e => { if (drag || (e.touches.length === 1 && Lay && hit(local(e.touches[0])))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
     addEventListener("touchmove", e => { if (drag) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
     addEventListener("pointermove", e => {
-      if (drag && e.pointerId === drag.id) { const p = local(e);
-        const z = size(); SO = { x: (p.x + drag.ox - B.x) / z.Rs, y: (p.y + drag.oy - B.y) / z.Rs }; kick(); e.preventDefault(); e.stopPropagation(); return; }
+      if (drag && e.pointerId === drag.id) { const p = local(e), g = lc._g;
+        SO = { x: Math.min(W + PAD * .6, Math.max(-PAD * .6, p.x + drag.ox)) - g.P.x, y: Math.min(H + PAD * .6, Math.max(-PAD * .6, p.y + drag.oy)) - g.P.y };
+        SO = { x: SO.x / g.R, y: SO.y / g.R }; kick(); e.preventDefault(); e.stopPropagation(); return; }
       if (e.pointerType === "mouse" && !drag) root.classList.toggle("lamp-grab", hit(local(e)));
     }, { capture: true, passive: false });
     const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; liftTo = 0; root.classList.remove("lamp-drag"); kick();
-      const g = lc._g; SO = { x: (g.S.x - B.x) / g.Rs, y: (g.S.y - B.y) / g.Rs }; store.set(key(), SO); e.stopPropagation(); };
+      const g = lc._g; SO = { x: (g.S.x - g.P.x) / g.R, y: (g.S.y - g.P.y) / g.R }; store.set(key(), SO); e.stopPropagation(); };
     addEventListener("pointerup", up, { capture: true }); addEventListener("pointercancel", up, { capture: true });
     // the click that ends a drag must not open or close the letter underneath
     addEventListener("click", e => { if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
 
     return { layout(L) {
-      Lay = L; const z = size(); PAD = Math.ceil(z.Rs * 3);
-      if (!lc) { lc = document.createElement("canvas"); lc.className = "lamp"; gc = document.createElement("canvas"); gc.className = "lamplight";
-        for (const c of [lc, gc]) c.setAttribute("aria-hidden", "true");
-        const props = card.querySelector("canvas.props"); props.after(gc); card.append(lc); }
+      Lay = L; PAD = Math.ceil(L.R * 1.25 * 3);
+      if (!lc) { lc = document.createElement("canvas"); lc.className = "lamp"; bc = document.createElement("canvas"); bc.className = "lampbase"; gc = document.createElement("canvas"); gc.className = "lamplight";
+        for (const c of [lc, bc, gc]) c.setAttribute("aria-hidden", "true");
+        const props = card.querySelector("canvas.props"); props.after(gc); gc.after(bc); card.append(lc); }
       const K2 = Math.min(2, devicePixelRatio || 1);
-      for (const c of [lc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
+      for (const c of [lc, bc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
         c.width = Math.round((W + 2 * PAD) * K2); c.height = Math.round((H + 2 * PAD) * K2); }
-      B = defaults(); const s = store.get(key()); SO = s && isFinite(s.x) && isFinite(s.y) ? s : null;
+      const s = store.get(key()); SO = s && isFinite(s.x) && isFinite(s.y) ? s : null;
       draw();
     } };
   })();
