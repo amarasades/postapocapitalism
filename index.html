@@ -2171,10 +2171,10 @@
     });
   };
   // a Gem clip at the letter's scale (round 6, owner: the phone clip was bigger than the desktop one; tighter loops;
-  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the wires sit 1.8 mm apart (owner: tighter) on every screen. the wire is drawn as a
+  // the X-Acto's metal): 1 path unit = 1 mm, so the clip is ~29 mm long; the wires touch, 0.84 mm apart (owner: "they need to be touching") on every screen. the wire is drawn as a
   // steel rod: dark edge, mid grey body, a hard white specular toward the light and a dark core line opposite it
   const paperclip = (x, px, py, a, mm) => {
-    const p = new Path2D("M 6 -0.9 L -9 -0.9 A 0.9 0.9 0 0 0 -9 0.9 L 11 0.9 A 1.8 1.8 0 0 0 11 -2.7 L -12 -2.7 A 2.7 2.7 0 0 0 -12 2.7 L 5 2.7");
+    const p = new Path2D("M 6 -0.42 L -9 -0.42 A 0.42 0.42 0 0 0 -9 0.42 L 11 0.42 A 0.84 0.84 0 0 0 11 -1.26 L -12 -1.26 A 1.26 1.26 0 0 0 -12 1.26 L 5 1.26");
     const sc = mm, w = .8;   // a No. 3 Gem, 0.8 mm wire
     const draw = (lw, dx = 0, dy = 0) => at(x, px, py, a, () => { x.scale(sc, sc); x.translate(dx, dy); x.lineWidth = lw; x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });
     shadowed(x, px, py, 1.2, () => { x.strokeStyle = "rgba(0,0,0,.9)"; draw(w); });
