@@ -307,6 +307,12 @@
   .paper.scene > canvas.props { position: absolute; pointer-events: none; z-index: 2; }   /* above the slab's front edge (::after): the mat hangs over it */
   .paper.scene > .mark, .paper.scene > .mark + div, .paper.scene > canvas.pencil { position: relative; z-index: 3; }
   .paper.scene > canvas.pencil { position: absolute; }
+  /* the LAMP: its pool of light over the mat, under the letter; the lamp itself over everything on the desk. draggable (hit-tested in script) */
+  .paper.scene > canvas.lamplight, .paper.scene > canvas.lamp { position: absolute; pointer-events: none; }
+  .paper.scene > canvas.lamplight { z-index: 2; }
+  .paper.scene > canvas.lamp { z-index: 4; }
+  html.lamp-grab, html.lamp-grab * { cursor: grab !important; }
+  html.lamp-drag, html.lamp-drag * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
   #transmission { overflow-x: clip; }
 
   /* ?desk=4/5/6: the card is a desk top (SLAB script, texture set inline at the card's size) */
@@ -2061,7 +2067,7 @@
   };
 
   // shadows fall on the desk only: drawn as a pure shadow (the shape itself pushed far off-canvas) inside the card's box
-  let LX = 0, LY = 0, W = 0, H = 0, K = 1;
+  let LX = 0, LY = 0, W = 0, H = 0, K = 1, MATR = null;
   const shadowed = (x, px, py, h, draw) => { const dx = px - LX, dy = py - LY, d = Math.hypot(dx, dy) || 1, o = h * (.6 + Math.min(1, d / 900));
     x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.translate(-1e4, 0);
     x.shadowColor = "rgba(6,2,0,.55)"; x.shadowBlur = (3 + h * 1.4) * K; x.shadowOffsetX = (1e4 + dx / d * o) * K; x.shadowOffsetY = dy / d * o * K;
@@ -2069,7 +2075,7 @@
   const at = (x, px, py, a, f) => { x.save(); x.translate(px, py); x.rotate(a); f(); x.restore(); };
   const cyl = (x, x0, y0, w, h, stops) => { const g = x.createLinearGradient(0, y0, 0, y0 + h); stops.forEach(([o, c]) => g.addColorStop(o, c)); x.fillStyle = g; x.fillRect(x0, y0, w, h); };
   const mat = (x, cx, cy, w, h, a, r) => {
-    const [c, ink] = MAT;
+    const [c, ink] = MAT; MATR = { cx, cy, w, h, a };
     shadowed(x, cx, cy, 4, () => at(x, cx, cy, a, () => { x.fillStyle = `rgb(${c})`; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 10); x.fill(); }));
     at(x, cx, cy, a, () => {
       x.save(); x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 10); x.clip();
@@ -2119,34 +2125,186 @@
   const spring = (x, ax, ay, bx, by, off) => { const L = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax);
     at(x, ax, ay, a, () => { x.strokeStyle = "rgba(190,184,174,.85)"; x.lineWidth = 1.1; x.beginPath();
       for (let t = L * .18; t < L * .62; t += 2.2) { x.moveTo(t, off - 3.2); x.lineTo(t + 1.6, off + 3.2); } x.stroke(); }); };
-  // the anglepoise, clamped to the desk's top edge (the clamp hangs off it), two-rod arms with springs, a domed shade
-  const lamp = (x, sx, sy, R, cx) => {
-    const ex = mix(cx, sx, .45) + R * .1, ey = R * 1.05, gap = 7;   // the elbow
-    const arm = (ax, ay, bx, by) => { const L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L * gap, ny = (bx - ax) / L * gap;
-      rod(x, ax + nx, ay + ny, bx + nx, by + ny, 5); rod(x, ax - nx, ay - ny, bx - nx, by - ny, 5); spring(x, ax, ay, bx, by, 0); };
-    shadowed(x, ex, ey, 22, () => { x.strokeStyle = "#000"; x.lineWidth = 16; x.lineJoin = "round"; x.beginPath(); x.moveTo(cx, 2); x.lineTo(ex, ey); x.lineTo(sx, sy); x.stroke(); });
-    shadowed(x, sx, sy, 30, () => { x.fillStyle = "#000"; x.beginPath(); x.arc(sx, sy, R, 0, 7); x.fill(); });
-    shadowed(x, cx, 6, 6, () => { x.fillStyle = "#000"; x.fillRect(cx - 24, -4, 48, 26); });
-    // the clamp: a C-clamp over the desk edge, its screw and knob hanging below the desk (off the card, above it)
-    cyl(x, cx - 24, -46, 48, 68, [[0, "#121212"], [.5, "#2e2d2c"], [.62, "#55524e"], [1, "#161616"]]);
-    x.strokeStyle = "rgba(255,240,220,.25)"; x.lineWidth = 1; x.strokeRect(cx - 23.5, -45.5, 47, 67);
-    x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(cx - 24, -1, 48, 2);   // the desk's edge seen through the clamp's jaw
-    cyl(x, cx - 4, -74, 8, 30, [[0, "#3c3a37"], [.45, "#b9b4ac"], [1, "#2c2a28"]]);
-    let g = x.createRadialGradient(cx - 4, -82, 1, cx, -78, 14); g.addColorStop(0, "#6a6560"); g.addColorStop(1, "#141312"); x.fillStyle = g; x.beginPath(); x.arc(cx, -78, 13, 0, 7); x.fill();
-    // the post, the arms, the joints
-    g = x.createRadialGradient(cx - 3, 4, 1, cx, 8, 13); g.addColorStop(0, "#77726b"); g.addColorStop(1, "#151413"); x.fillStyle = g; x.beginPath(); x.arc(cx, 8, 12, 0, 7); x.fill();
-    arm(cx, 8, ex, ey); arm(ex, ey, sx, sy);
-    for (const [jx, jy, jr] of [[cx, 8, 6], [ex, ey, 9]]) { g = x.createRadialGradient(jx - 2, jy - 2, 1, jx, jy, jr); g.addColorStop(0, "#8d8881"); g.addColorStop(1, "#1a1918"); x.fillStyle = g; x.beginPath(); x.arc(jx, jy, jr, 0, 7); x.fill(); }
-    // warm light spilling from under the shade's lip, then the shade
-    let sp = x.createRadialGradient(sx, sy + R * .5, R * .6, sx, sy + R * .5, R * 1.6); sp.addColorStop(0, "rgba(255,214,150,.42)"); sp.addColorStop(1, "rgba(255,214,150,0)");
-    x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.fillStyle = sp; x.fillRect(sx - R * 2, sy - R, R * 4, R * 3.2); x.restore();
-    g = x.createRadialGradient(sx - R * .3, sy + R * .3, R * .02, sx, sy, R * 1.05); g.addColorStop(0, "#8a857e"); g.addColorStop(.3, "#46433f"); g.addColorStop(.8, "#1f1e1c"); g.addColorStop(1, "#121110");
-    x.fillStyle = g; x.beginPath(); x.arc(sx, sy, R, 0, 7); x.fill();
-    x.strokeStyle = "rgba(255,236,200,.55)"; x.lineWidth = 2.2; x.beginPath(); x.arc(sx, sy, R - 1, Math.PI * .1, Math.PI * .9); x.stroke();
-    x.strokeStyle = "rgba(0,0,0,.4)"; x.lineWidth = 1; x.beginPath(); x.arc(sx, sy, R * .62, 0, 7); x.stroke();   // the seam where the dome meets its neck
-    x.fillStyle = "#4a4845"; x.beginPath(); x.arc(sx, sy, R * .16, 0, 7); x.fill();
-    x.fillStyle = "#26241f"; x.beginPath(); x.arc(sx + R * .16, sy - R * .02, R * .07, 0, 7); x.fill();   // the switch
-  };
+  /* ---------- LAMP (owner, Dec 2): a desk lamp standing on its own weighted base, on its own canvas ABOVE the mat and the
+     paper (the old clamp lamp was baked into the props, so its arm slid under the letter). Drag it with the mouse or a
+     finger anywhere on the desk: the arm re-aims the shade at the letter (stopping short of it so the PAC stays visible),
+     the shadows and the pool of light follow, and it stays where it was dropped (localStorage, one spot per layout).
+     Seen from straight above, lit from the upper left like the 3D sheet; the higher a part is, the further its shadow
+     falls. Picking it up lifts it (longer, softer shadows). ---------- */
+  const LAMP = (() => {
+    let Lay = null, lc = null, gc = null, B = null, side = 1, lift = 0, liftTo = 0, drag = null, raf = 0, moved = false, PAD = 0;
+    const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+    const key = () => "pac-lamp-" + (Lay.one ? 1 : 2);
+    const size = () => { const Rs = Math.max(30, Math.min(56, Lay.R * .68)); return { Rs, Rb: Rs * .78, l: Rs * 2.35 }; };
+    const clampB = (b, z) => ({ x: Math.min(W - z.Rb * .45, Math.max(z.Rb * .45, b.x)), y: Math.min(H - z.Rb * .45, Math.max(z.Rb * .45, b.y)) });
+    // the parts, in card pixels: base B, elbow E, neck N, shade S, aim direction (dx, dy), its normal (nx, ny)
+    let prevS = null;   // the shade's last spot, so it glides instead of jumping while the lamp is dragged
+    const geo = () => {
+      const z = size(), M = Lay.M, px = M.w * .15, py = M.h * .14;
+      const box = { x0: M.x + px, y0: M.y + py, x1: M.x + M.w - px, y1: M.y + M.h - py };   // roughly the open letter
+      const tx = (box.x0 + box.x1) / 2, ty = (box.y0 + box.y1) / 2, a0 = Math.atan2(ty - B.y, tx - B.x);
+      // the shade goes where it lights the letter without sitting on it: try reaches and swings around the straight
+      // line to the letter, score overlap with the letter, hanging off the desk, swinging away, and (mid-drag) jumping
+      const inBox = (x, y) => { const ox = Math.max(box.x0 - x, 0, x - box.x1), oy = Math.max(box.y0 - y, 0, y - box.y1);
+        return ox || oy ? -Math.hypot(ox, oy) : Math.min(x - box.x0, box.x1 - x, y - box.y0, box.y1 - y); };   // >0 inside
+      let best = null;
+      for (let i = -13; i <= 13; i++) for (const f of [1.1, 1.35, 1.6, 1.85]) {
+        const a = a0 + i * .12, d = z.l * f, sx = B.x + Math.cos(a) * d, sy = B.y + Math.sin(a) * d;
+        const pen = Math.max(0, z.Rs + inBox(sx, sy)), hang = Math.max(0, z.Rs * .3 - Math.min(sx, W - sx, sy, H - sy));
+        const sc = pen * 3 + hang * 2.5 + Math.abs(i) * z.Rs * .09 + Math.abs(f - 1.45) * z.Rs * .4 + (prevS && drag ? Math.hypot(sx - prevS.x, sy - prevS.y) * .35 : 0);
+        if (!best || sc < best.sc) best = { sc, x: sx, y: sy };
+      }
+      const S = { x: best.x, y: best.y }; prevS = S;
+      let dx = tx - S.x, dy = ty - S.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // the shade swivels to face the letter
+      const nx = -dy, ny = dx, N = { x: S.x - dx * z.Rs * .98, y: S.y - dy * z.Rs * .98 };
+      // two arms of fixed length: the closer the shade, the further the elbow sticks out (seen from above, foreshortened)
+      const ux = N.x - B.x, uy = N.y - B.y, ul = Math.hypot(ux, uy) || 1, h = Math.sqrt(Math.max(0, z.l * z.l - ul * ul / 4)) * .55 + z.Rs * .15;
+      const E = s => ({ x: B.x + ux * .45 - uy / ul * h * s, y: B.y + uy * .45 + ux / ul * h * s });
+      const room = p => Math.min(p.x, W - p.x, p.y, H - p.y) - (inBox(p.x, p.y) > 0 ? 40 : 0);
+      if (room(E(-side)) > room(E(side)) + 24) side = -side;
+      return { ...z, S, E: E(side), N, dx, dy, nx, ny };
+    };
+    const defaults = () => { const z = size(), M = Lay.M;
+      return Lay.one ? { x: W - z.Rb - 8, y: z.Rb + 6 } : { x: M.x + M.w - z.Rb * .4, y: z.Rb + 6 }; };
+
+    // heights above the desk (px), for the shadows; lifting the lamp raises everything
+    const HT = g => { const up = lift * 26; return { base: 3 + up, turret: 12 + up, E: g.l * 1.25 + up, N: g.l * .85 + up, S: g.l * .7 + up }; };
+    const off = h => [h * .3, h * .4];   // the light is up and to the left
+    // what the lamp's shadows, cable and light can land on: the desk, plus the mat where it hangs off it
+    const desk = x => { x.beginPath(); x.rect(0, 0, W, H); if (MATR) { const { cx, cy, w, h, a } = MATR, c = Math.cos(a), s = Math.sin(a);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], k) => { const px = cx + (i * w / 2) * c - (j * h / 2) * s, py = cy + (i * w / 2) * s + (j * h / 2) * c; k ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); } };
+
+    const enamel = (x, cx, cy, r, lx, ly) => { const g = x.createRadialGradient(cx + lx, cy + ly, r * .05, cx, cy, r * 1.02);
+      g.addColorStop(0, "#fffaf0"); g.addColorStop(.22, "#efe5d5"); g.addColorStop(.7, "#c9bca7"); g.addColorStop(1, "#8f8270"); return g; };
+    const brass = (x, cx, cy, r) => { const g = x.createRadialGradient(cx - r * .4, cy - r * .45, r * .05, cx, cy, r);
+      g.addColorStop(0, "#fff1c4"); g.addColorStop(.35, "#c9a25a"); g.addColorStop(.8, "#7a5a26"); g.addColorStop(1, "#4b3614"); return g; };
+    const disc = (x, cx, cy, r, fill) => { x.fillStyle = fill; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+    const bar = (x, a, b, w, stops) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
+      x.save(); x.translate(a.x, a.y); x.rotate(an); const g = x.createLinearGradient(0, -w / 2, 0, w / 2); stops.forEach(([o, c]) => g.addColorStop(o, c));
+      x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(0, -w / 2, L, w, w / 2) : x.rect(0, -w / 2, L, w); x.fill(); x.restore(); };
+    const STEEL = [[0, "#3b3936"], [.3, "#e9e6e0"], [.55, "#8f8b84"], [1, "#2a2826"]];
+    const twin = (x, a, b, gap, w) => { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L * gap, ny = (b.x - a.x) / L * gap;
+      bar(x, { x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, w, STEEL); bar(x, { x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny }, w, STEEL); };
+    const coil = (x, a, b, f0, f1, r) => { const L = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x);
+      x.save(); x.translate(a.x, a.y); x.rotate(an); x.lineCap = "round";
+      for (let t = L * f0; t < L * f1; t += 2.1) { x.strokeStyle = "rgba(40,36,30,.9)"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(t, -r); x.lineTo(t + 1.4, r); x.stroke();
+        x.strokeStyle = "rgba(255,250,240,.75)"; x.lineWidth = .5; x.beginPath(); x.moveTo(t - .3, -r + .6); x.lineTo(t + .6, -r * .1); x.stroke(); }
+      x.restore(); };
+
+    const draw = () => {
+      if (!lc || !Lay) return;
+      const g = geo(), h = HT(g), K2 = Math.min(2, devicePixelRatio || 1);
+      // ---- the pool of light on the desk (its own canvas, under the letter and the text, over the mat)
+      let x = gc.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
+      x.save(); desk(x); x.clip();
+      const P = { x: g.S.x + g.dx * g.Rs * 1.5, y: g.S.y + g.dy * g.Rs * 1.5 }, pr = g.Rs * 4.2 * (1 - lift * .15);
+      x.translate(P.x, P.y); x.rotate(Math.atan2(g.dy, g.dx)); x.scale(1.3, 1);
+      let gr = x.createRadialGradient(-pr * .25, 0, 0, 0, 0, pr); gr.addColorStop(0, "rgba(255,232,190,.5)"); gr.addColorStop(.35, "rgba(255,220,170,.26)"); gr.addColorStop(1, "rgba(255,214,160,0)");
+      x.fillStyle = gr; x.fillRect(-pr, -pr, pr * 2, pr * 2); x.restore();
+
+      // ---- the lamp
+      x = lc.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
+      // shadows: each part pushed off-canvas and only its shadow kept, offset by its height; they land on the desk only
+      const sh = (hh, blur, alpha, fn) => { const [ox, oy] = off(hh); x.save(); desk(x); x.clip(); x.translate(-1e4, 0);
+        x.shadowColor = `rgba(20,8,0,${alpha})`; x.shadowBlur = blur * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2; fn(); x.restore(); };
+      const shLine = (a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
+        x.save(); desk(x); x.clip(); x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
+        x.beginPath(); x.moveTo(a.x + ax, a.y + ay); x.lineTo(b.x + bx, b.y + by); x.stroke(); x.restore(); };
+      // the cable, lying on the desk: out the back of the base, curving away and over the desk's edge
+      const cb = { x: g.dx, y: g.dy }, c0 = { x: B.x - cb.x * g.Rb * .92, y: B.y - cb.y * g.Rb * .92 };
+      const far = Math.max(W, H) * 1.2, c3 = { x: B.x - cb.x * far + g.nx * far * .25 * side, y: B.y - cb.y * far + g.ny * far * .25 * side };
+      const c1 = { x: B.x - cb.x * g.Rb * 2.6 - g.nx * g.Rb * 1.2 * side, y: B.y - cb.y * g.Rb * 2.6 - g.ny * g.Rb * 1.2 * side };
+      const c2 = { x: B.x - cb.x * g.Rb * 4 + g.nx * g.Rb * 2.4 * side, y: B.y - cb.y * g.Rb * 4 + g.ny * g.Rb * 2.4 * side };
+      const cable = () => { x.beginPath(); x.moveTo(c0.x, c0.y); x.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, c3.x, c3.y); };
+      x.save(); desk(x); x.clip(); x.lineCap = "round";
+      x.save(); x.translate(1.2, 1.8); x.filter = "blur(1.5px)"; x.strokeStyle = "rgba(20,8,0,.45)"; x.lineWidth = 4; cable(); x.stroke(); x.restore();
+      x.strokeStyle = "#2b2724"; x.lineWidth = 3.6; cable(); x.stroke(); x.save(); x.translate(-.5, -.7); x.strokeStyle = "rgba(255,245,230,.35)"; x.lineWidth = .9; cable(); x.stroke(); x.restore();
+      x.restore();
+      // cast shadows
+      sh(h.base, 6 + lift * 8, .5, () => disc(x, B.x, B.y, g.Rb, "#000"));
+      shLine(B, h.turret, g.E, h.E, 7, 3 + h.E * .025, .3); shLine(g.E, h.E, g.N, h.N, 7, 3 + h.E * .025, .3);
+      sh(h.S, 10 + h.S * .06, .42, () => disc(x, g.S.x, g.S.y, g.Rs, "#000"));
+      // the base: a heavy cast disc in graphite (so it doesn't read as a second shade), a rolled edge, a rubber foot, a rocker switch
+      disc(x, B.x + .6, B.y + 1.2, g.Rb + .8, "rgba(25,18,10,.6)");   // the foot, just showing
+      { const gr = x.createRadialGradient(B.x - g.Rb * .45, B.y - g.Rb * .5, g.Rb * .05, B.x, B.y, g.Rb * 1.02);
+        gr.addColorStop(0, "#7d7870"); gr.addColorStop(.3, "#4a4642"); gr.addColorStop(.75, "#2a2826"); gr.addColorStop(1, "#151413"); disc(x, B.x, B.y, g.Rb, gr); }
+      x.strokeStyle = "rgba(255,245,230,.45)"; x.lineWidth = 1.3; x.beginPath(); x.arc(B.x, B.y, g.Rb - 1.1, Math.PI * 1.05, Math.PI * 1.65); x.stroke();
+      x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 1; x.beginPath(); x.arc(B.x, B.y, g.Rb * .74, 0, 7); x.stroke();
+      x.strokeStyle = "rgba(255,245,230,.2)"; x.lineWidth = .8; x.beginPath(); x.arc(B.x, B.y, g.Rb * .74 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
+      { const sx = B.x + g.nx * g.Rb * .52 * -side + g.dx * g.Rb * .2, sy = B.y + g.ny * g.Rb * .52 * -side + g.dy * g.Rb * .2, a = Math.atan2(g.dy, g.dx);
+        x.save(); x.translate(sx, sy); x.rotate(a); x.fillStyle = "#2c2824"; x.beginPath(); x.roundRect ? x.roundRect(-5, -3.2, 10, 6.4, 2) : x.rect(-5, -3.2, 10, 6.4); x.fill();
+        x.fillStyle = "#5a524a"; x.fillRect(-4, -2.2, 4, 4.4); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(-4, -2.2, 4, .8); x.restore(); }
+      // the turret on the base, the lower arm (springs along it), the elbow, the upper arm, the neck
+      disc(x, B.x, B.y, g.Rb * .34, brass(x, B.x, B.y, g.Rb * .34));
+      const gap = Math.max(2.6, g.Rs * .085), rw = Math.max(2.6, g.Rs * .075);
+      twin(x, B, g.E, gap, rw); coil(x, B, g.E, .2, .62, gap * 1.15);
+      twin(x, g.E, g.N, gap * .9, rw); coil(x, g.E, g.N, .15, .45, gap);
+      disc(x, B.x, B.y, g.Rb * .17, brass(x, B.x, B.y, g.Rb * .17));
+      disc(x, g.E.x, g.E.y, gap * 2.4, brass(x, g.E.x, g.E.y, gap * 2.4));
+      disc(x, g.E.x - .6, g.E.y - .6, gap * .8, "rgba(60,40,15,.8)");
+      // warm light leaking from under the shade's lip, on the side it's aimed at
+      const lip = x.createRadialGradient(g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * .5, g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * 1.35);
+      lip.addColorStop(0, "rgba(255,236,190,.85)"); lip.addColorStop(1, "rgba(255,220,160,0)"); x.fillStyle = lip; x.beginPath(); x.arc(g.S.x + g.dx * g.Rs * .55, g.S.y + g.dy * g.Rs * .55, g.Rs * 1.35, 0, 7); x.fill();
+      bar(x, g.N, { x: g.S.x - g.dx * g.Rs * .55, y: g.S.y - g.dy * g.Rs * .55 }, g.Rs * .36, [[0, "#6f685f"], [.3, "#f3ece0"], [.6, "#b5aa98"], [1, "#4d463e"]]);   // the bulb holder
+      disc(x, g.N.x, g.N.y, gap * 1.9, brass(x, g.N.x, g.N.y, gap * 1.9));
+      // the shade: an enamel cone tipped toward the letter. its mouth (the glowing inside, the bulb) shows past the dome on
+      // the side it's aimed at; the dome is lit from the upper left, a rolled rim, a brass cap and vent holes on top
+      { const a = Math.atan2(g.dy, g.dx), O = { x: g.S.x + g.dx * g.Rs * .3, y: g.S.y + g.dy * g.Rs * .3 }, C = { x: g.S.x - g.dx * g.Rs * .1, y: g.S.y - g.dy * g.Rs * .1 }, Rd = g.Rs * .93;
+        x.save(); x.translate(O.x, O.y); x.rotate(a);
+        const mouth = () => { x.beginPath(); x.ellipse(0, 0, g.Rs * .62, g.Rs, 0, 0, 7); };
+        let gr = x.createRadialGradient(-g.Rs * .1, 0, 1, 0, 0, g.Rs); gr.addColorStop(0, "#fffdf2"); gr.addColorStop(.45, "#ffe8b4"); gr.addColorStop(1, "#d9b47a");
+        x.fillStyle = gr; mouth(); x.fill();
+        x.strokeStyle = "#efe6d6"; x.lineWidth = 2.2; mouth(); x.stroke();
+        x.strokeStyle = "rgba(120,90,50,.5)"; x.lineWidth = .8; x.beginPath(); x.ellipse(0, 0, g.Rs * .62 + 1.2, g.Rs + 1.2, 0, -1.2, 1.2); x.stroke();
+        x.restore();
+        disc(x, C.x, C.y, Rd, enamel(x, C.x, C.y, Rd, -Rd * .42, -Rd * .48));
+        x.strokeStyle = "rgba(90,70,45,.45)"; x.lineWidth = 1.2; x.beginPath(); x.arc(C.x, C.y, Rd - .6, 0, 7); x.stroke();
+        x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 1.5; x.beginPath(); x.arc(C.x, C.y, Rd - 2, Math.PI * 1.02, Math.PI * 1.62); x.stroke();
+        x.strokeStyle = "rgba(80,62,40,.28)"; x.lineWidth = 1; x.beginPath(); x.arc(C.x, C.y, Rd * .5, 0, 7); x.stroke();
+        x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = .8; x.beginPath(); x.arc(C.x, C.y, Rd * .5 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
+        disc(x, C.x, C.y, Rd * .2, brass(x, C.x, C.y, Rd * .2));
+        x.fillStyle = "rgba(40,28,12,.55)"; for (let i = 0; i < 6; i++) { const b = i / 6 * Math.PI * 2 + .3; x.beginPath(); x.arc(C.x + Math.cos(b) * Rd * .34, C.y + Math.sin(b) * Rd * .34, Math.max(1, Rd * .028), 0, 7); x.fill(); }   // vent holes
+      }
+      lc._g = g; lc._B = B;
+    };
+    const tick = () => { raf = 0; const k = .22; lift += (liftTo - lift) * k; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+
+    // hit test, in card pixels
+    const segD = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - a.x - vx * t, p.y - a.y - vy * t); };
+    const local = e => { const r = card.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const hit = p => { const g = lc && lc._g; if (!g || !B) return false; 
+      return Math.hypot(p.x - B.x, p.y - B.y) < g.Rb + 6 || Math.hypot(p.x - g.S.x, p.y - g.S.y) < g.Rs + 6 || segD(p, B, g.E) < 10 || segD(p, g.E, g.N) < 10; };
+    const root = document.documentElement;
+    addEventListener("pointerdown", e => { if (!B || (e.pointerType === "mouse" && e.button !== 0)) return; const p = local(e); if (!hit(p)) { moved = false; return; }
+      drag = { id: e.pointerId, ox: B.x - p.x, oy: B.y - p.y, sx: e.clientX, sy: e.clientY }; moved = true; liftTo = 1; root.classList.add("lamp-drag"); kick();
+      e.preventDefault(); e.stopPropagation(); }, { capture: true });
+    // touch: claim the gesture before the page scrolls (native, or the iPhone scroller that listens on window)
+    addEventListener("touchstart", e => { if (drag || (e.touches.length === 1 && B && hit(local(e.touches[0])))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
+    addEventListener("touchmove", e => { if (drag) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
+    addEventListener("pointermove", e => {
+      if (drag && e.pointerId === drag.id) { const p = local(e);
+        B = clampB({ x: p.x + drag.ox, y: p.y + drag.oy }, size()); kick(); e.preventDefault(); e.stopPropagation(); return; }
+      if (e.pointerType === "mouse" && !drag) root.classList.toggle("lamp-grab", hit(local(e)));
+    }, { capture: true, passive: false });
+    const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; liftTo = 0; root.classList.remove("lamp-drag"); kick();
+      store.set(key(), { x: B.x / W, y: B.y / H }); e.stopPropagation(); };
+    addEventListener("pointerup", up, { capture: true }); addEventListener("pointercancel", up, { capture: true });
+    // the click that ends a drag must not open or close the letter underneath
+    addEventListener("click", e => { if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+
+    return { layout(L) {
+      Lay = L; const z = size(); PAD = Math.ceil(z.Rs * 3);
+      if (!lc) { lc = document.createElement("canvas"); lc.className = "lamp"; gc = document.createElement("canvas"); gc.className = "lamplight";
+        for (const c of [lc, gc]) c.setAttribute("aria-hidden", "true");
+        const props = card.querySelector("canvas.props"); props.after(gc); card.append(lc); }
+      const K2 = Math.min(2, devicePixelRatio || 1);
+      for (const c of [lc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
+        c.width = Math.round((W + 2 * PAD) * K2); c.height = Math.round((H + 2 * PAD) * K2); }
+      const s = store.get(key()); B = clampB(s && isFinite(s.x) && isFinite(s.y) ? { x: s.x * W, y: s.y * H } : defaults(), z);
+      draw();
+    } };
+  })();
 
   const lay = () => {
     const cr = card.getBoundingClientRect(), rel = el => { const b = el.getBoundingClientRect(); return { x: b.left - cr.left, y: b.top - cr.top, w: b.width, h: b.height, r: b.right - cr.left, b: b.bottom - cr.top }; };
@@ -2179,10 +2337,9 @@
     Object.assign(c.style, { left: -PX + "px", top: -PT + "px", width: W + 2 * PX + "px", height: H + PT + PB + "px" });
     c.width = Math.round((W + 2 * PX) * K); c.height = Math.round((H + PT + PB) * K);
     const x = c.getContext("2d"); x.setTransform(K, 0, 0, K, PX * K, PT * K);
-    if (DESK > 3) {   // the lighter desks: the lamp's pool as plain light (their surface comes from the SLAB script)
+    if (DESK > 3) {   // the lighter desks: a soft fall-off into the corners (the lamp's pool of light moves with the LAMP)
       x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
-      let g = x.createRadialGradient(LX, LY, 0, LX, LY, Math.max(W, H) * .55); g.addColorStop(0, "rgba(255,226,180,.3)"); g.addColorStop(1, "rgba(255,226,180,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
       x.restore();
     }
     const { M, T, one } = L;
@@ -2192,8 +2349,8 @@
     if (one) knife(x, W * .76, M.b + 8, -.35, 110);
     else { knife(x, M.x + M.w * .2, M.b - 6, .6, 118); paperclip(x, T.x + 30, T.y - 42, .3); paperclip(x, T.x + 58, T.y - 30, -.5); }
     if (one) { paperclip(x, W - 34, M.b + 30, .4); }
-    lamp(x, L.sx, L.sy, L.R, L.cx);
     if (!cv) { cv = c; card.prepend(c); }
+    LAMP.layout(L);
   };
   const go = () => requestAnimationFrame(build);
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(go);
