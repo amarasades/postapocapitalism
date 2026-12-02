@@ -2082,7 +2082,7 @@
   const mat = (x, cx, cy, w, h, a, r, cm) => {
     // round 3 (owner: "a grid should be complete, not cut off", "real proportions"): the mat is sized from whole squares,
     // the same margin on all four sides, cm = 10 mm at the letter's scale (the pencil's too)
-    const m0 = cm, nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));   // round 4: the margin is exactly one square
+    const m0 = cm * 1.6, nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));   // a plain border band, 1.6 squares
     w = nx * cm + 2 * m0; h = ny * cm + 2 * m0;
     const [c, ink] = MAT; MATR = { cx, cy, w, h, a };
     const rad = 7;
@@ -2101,14 +2101,13 @@
       x.fillStyle = `rgba(${ink},.26)`;
       for (let i = 0; i <= nx; i++) x.fillRect(X0 + i * cm - .35, Y0, .7, YE - Y0);
       for (let j = 0; j <= ny; j++) x.fillRect(X0, Y0 + j * cm - .35, XE - X0, .7);
-      x.fillStyle = `rgba(${ink},.45)`; const tl = cm * .28;
-      for (let i = 0; i <= nx; i++) { x.fillRect(X0 + i * cm - .35, Y0 - tl, .7, tl); x.fillRect(X0 + i * cm - .35, YE, .7, tl); }
-      for (let j = 0; j <= ny; j++) { x.fillRect(X0 - tl, Y0 + j * cm - .35, tl, .7); x.fillRect(XE, Y0 + j * cm - .35, tl, .7); }
+      // owner: no ticks sticking out; a real mat has a plain border band round the grid, the grid closed by a heavier frame
+      x.strokeStyle = `rgba(${ink},.5)`; x.lineWidth = 1.6; x.strokeRect(X0, Y0, XE - X0, YE - Y0);
       x.fillStyle = `rgba(${ink},.55)`; x.font = `500 ${fs.toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-      for (let i = 0; i <= nx; i += every) x.fillText(String(i), X0 + i * cm, Y0 - m0 * .62);
-      for (let j = every; j <= ny; j += every) { x.save(); x.translate(X0 - m0 * .62, Y0 + j * cm); x.rotate(-Math.PI / 2); x.fillText(String(j), 0, 0); x.restore(); }
+      for (let i = 0; i <= nx; i += every) x.fillText(String(i), X0 + i * cm, Y0 - m0 * .5);
+      for (let j = every; j <= ny; j += every) { x.save(); x.translate(X0 - m0 * .5, Y0 + j * cm); x.rotate(-Math.PI / 2); x.fillText(String(j), 0, 0); x.restore(); }
       x.font = `500 ${Math.max(5.5, cm * .26).toFixed(1)}px "Chakra Petch", sans-serif`; x.textAlign = "right"; x.fillStyle = `rgba(${ink},.38)`;
-      x.textBaseline = "middle"; x.fillText("SELF-HEALING  ·  CM", XE - cm * .2, YE + m0 * .6);
+      x.textBaseline = "middle"; x.fillText("SELF-HEALING  ·  CM", XE - cm * .2, YE + m0 * .5);
       // use: knife scores, mostly along the grid (a ruler was there), clustered toward the middle; a few freehand, a few arcs
       const gauss = () => (r() + r() + r() - 1.5) / 1.5;
       const score = (ax, ay, bx, by, depth) => {
@@ -2172,8 +2171,8 @@
     });
   };
   const paperclip = (x, px, py, a) => {
-    const p = new Path2D("M -14 -3 L 10 -3 A 3 3 0 0 1 10 3 L -11 3 A 1.8 1.8 0 0 1 -11 -0.6 L 7 -0.6");
-    const draw = (sc) => at(x, px, py, a, () => { x.scale(1.5, 1.5); x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });   // owner, Dec 2: 1.5x
+    const p = new Path2D("M 7 -0.8 L -9 -0.8 A 1.6 1.6 0 0 0 -9 2.4 L 11 2.4 A 3 3 0 0 0 11 -3.6 L -12 -3.6 A 4.2 4.2 0 0 0 -12 4.8 L 5 4.8");   // a real Gem clip: three bends, the inner loop inside the outer
+    const draw = (sc) => at(x, px, py, a, () => { x.scale(1.8, 1.8); x.lineCap = "round"; x.lineJoin = "round"; x.stroke(p); });   // owner, Dec 2: 1.5x, then 20% more
     shadowed(x, px, py, 1.5, () => { x.strokeStyle = "rgba(0,0,0,.9)"; x.lineWidth = 1.3; draw(); });
     x.strokeStyle = "#b9bcc0"; x.lineWidth = 1.3; draw(); x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = .45; draw();
   };
@@ -2258,20 +2257,31 @@
       x = prep(bc);
       const gap = Math.max(3, 5.5 * k), rw = Math.max(3, 4.6 * k);
       shLine(x, P, 10, E, hE, 16 * k, 3 + hE * .03, .28); shLine(x, E, hE, g.N, hS, 14 * k, 3 + hE * .03, .28);
-      x.save(); desk(x); x.clip(); x.filter = "blur(4px)"; x.fillStyle = "rgba(20,8,0,.45)"; x.fillRect(cx - 24 * k + 4, 4, 48 * k, 22 * k); x.restore();
+      const kc = 1;   // owner: the clamp the same size as the first lamp's, on every screen
+      x.save(); desk(x); x.clip(); x.filter = "blur(4px)"; x.fillStyle = "rgba(20,8,0,.45)"; x.fillRect(cx - 24 * kc + 4, 4, 48 * kc, 22 * kc); x.restore();
       // the C-clamp over the desk's back edge: a cast body, the jaw's lip on the desk, the screw and its knob hanging below
       // the desk (past the card, over the sky), the desk's edge seen through the throat
-      const cw = 48 * k, c0 = cx - cw / 2, CAST = [[0, "#0e0e0e"], [.18, "#2a2928"], [.5, "#3d3b39"], [.64, "#6a6661"], [.78, "#2c2b29"], [1, "#0f0f0f"]];
-      box(x, cx - 4.5 * k, -76 * k, 9 * k, 34 * k, [[0, "#2e2c2a"], [.35, "#d6d1c8"], [.55, "#8e8a83"], [1, "#22211f"]]);   // the screw
-      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = .7; for (let t = -74 * k; t < -44 * k; t += 2.2 * k) { x.beginPath(); x.moveTo(cx - 4.5 * k, t); x.lineTo(cx + 4.5 * k, t + 1.2 * k); x.stroke(); }   // its thread
+      // owner: the part of the clamp above the desk edge as long as the part on the desk (22 each)
+      const cw = 48 * kc, c0 = cx - cw / 2, CAST = [[0, "#0e0e0e"], [.18, "#2a2928"], [.5, "#3d3b39"], [.64, "#6a6661"], [.78, "#2c2b29"], [1, "#0f0f0f"]];
+      box(x, cx - 4.5 * kc, -54 * kc, 9 * kc, 34 * kc, [[0, "#2e2c2a"], [.35, "#d6d1c8"], [.55, "#8e8a83"], [1, "#22211f"]]);   // the screw
+      x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = .7; for (let t = -52 * kc; t < -22 * kc; t += 2.2 * kc) { x.beginPath(); x.moveTo(cx - 4.5 * kc, t); x.lineTo(cx + 4.5 * kc, t + 1.2 * kc); x.stroke(); }   // its thread
       // the wing/T-handle on the screw: a bar across with rounded ends
-      bar(x, { x: cx - 17 * k, y: -80 * k }, { x: cx + 17 * k, y: -80 * k }, 7 * k, [[0, "#151413"], [.3, "#6f6b65"], [.5, "#2e2c2a"], [1, "#0e0d0c"]]);
-      knob(x, cx, -80 * k, 7 * k);
-      box(x, c0, -44 * k, cw, 66 * k, CAST);
-      x.fillStyle = "rgba(255,240,220,.12)"; x.fillRect(c0 + 1, -44 * k, cw - 2, 1.2);
+      bar(x, { x: cx - 17 * kc, y: -58 * kc }, { x: cx + 17 * kc, y: -58 * kc }, 7 * kc, [[0, "#151413"], [.3, "#6f6b65"], [.5, "#2e2c2a"], [1, "#0e0d0c"]]);
+      knob(x, cx, -58 * kc, 7 * kc);
+      // the cast body (owner: "better shading"): a rounded block, lit from the upper left: the top face's gradient both
+      // ways, bevelled edges (light on the lit sides, dark on the far ones), occlusion where it sits on the desk
+      x.save(); x.filter = "blur(3px)"; x.fillStyle = "rgba(10,5,0,.5)"; x.fillRect(c0 + 2, 2, cw + 3, 22 * kc + 3); x.restore();
+      { const yb = -22 * kc, hb = 44 * kc, rr = 4 * kc, shape = () => { x.beginPath(); x.roundRect ? x.roundRect(c0, yb, cw, hb, rr) : x.rect(c0, yb, cw, hb); };
+        x.save(); shape(); x.clip();
+        box(x, c0, yb, cw, hb, [[0, "#3a3836"], [.12, "#2b2a28"], [.55, "#1d1c1b"], [.85, "#141312"], [1, "#0c0c0b"]]);
+        let gv = x.createLinearGradient(0, yb, 0, yb + hb); gv.addColorStop(0, "rgba(255,245,230,.1)"); gv.addColorStop(.5, "rgba(255,245,230,0)"); gv.addColorStop(1, "rgba(0,0,0,.25)"); x.fillStyle = gv; x.fillRect(c0, yb, cw, hb);
+        gv = x.createRadialGradient(c0 + cw * .3, yb + hb * .25, 0, c0 + cw * .3, yb + hb * .25, cw * .7); gv.addColorStop(0, "rgba(255,245,230,.12)"); gv.addColorStop(1, "rgba(255,245,230,0)"); x.fillStyle = gv; x.fillRect(c0, yb, cw, hb);
+        x.restore();
+        x.lineWidth = 1.2; x.strokeStyle = "rgba(255,245,230,.28)"; x.beginPath(); x.moveTo(c0 + .6, yb + hb - rr); x.lineTo(c0 + .6, yb + rr); x.arcTo(c0 + .6, yb + .6, c0 + rr, yb + .6, rr); x.lineTo(c0 + cw - rr, yb + .6); x.stroke();
+        x.strokeStyle = "rgba(0,0,0,.6)"; x.beginPath(); x.moveTo(c0 + cw - .6, yb + rr); x.lineTo(c0 + cw - .6, yb + hb - rr); x.arcTo(c0 + cw - .6, yb + hb - .6, c0 + cw - rr, yb + hb - .6, rr); x.lineTo(c0 + rr, yb + hb - .6); x.stroke(); }
       x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(c0, -1.2, cw, 2.4);   // the desk's edge through the throat
       x.fillStyle = "rgba(255,255,255,.14)"; x.fillRect(c0, 1.2, cw, .8);
-      x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(c0 + 5 * k, 14 * k, cw - 10 * k, 1);   // the casting's parting line
+      x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(c0 + 5 * kc, 14 * kc, cw - 10 * kc, 1);   // the casting's parting line
       // the post and its pivot, the lower arm with its spring, the elbow, the upper arm with its spring
       knob(x, P.x, P.y, 12 * k);
       twin(x, P, E, gap, rw); coil(x, P, E, .22, .68, gap, rw);
@@ -2290,16 +2300,17 @@
       const lx = S.x + g.dx * R * .35, ly = S.y + R * .35 + g.dy * R * .25;
       let sp = x.createRadialGradient(lx, ly, R * .6, lx, ly, R * 1.55); sp.addColorStop(0, "rgba(255,218,160,.5)"); sp.addColorStop(1, "rgba(255,214,150,0)");
       x.fillStyle = sp; x.beginPath(); x.arc(lx, ly, R * 1.55, 0, 7); x.fill();
-      // the dome: black enamel, a broad soft reflection of the room and a tight one of the window, a rolled lip, the seam where
-      // the dome meets its neck, the push switch
-      disc(x, S.x, S.y, R, rg(x, S.x, S.y, R * 1.02, [[0, "#77726b"], [.28, "#3e3b38"], [.75, "#1b1a19"], [1, "#0d0c0c"]], -.32, .3));
-      gr = x.createLinearGradient(S.x - R, S.y - R, S.x + R * .2, S.y + R * .2); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(.45, "rgba(255,248,236,.16)"); gr.addColorStop(.6, "rgba(255,255,255,0)");
-      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R - 2, 0, 7); x.fill();
-      x.fillStyle = "rgba(255,250,240,.55)"; x.beginPath(); x.ellipse(S.x - R * .42, S.y - R * .45, R * .16, R * .06, -.75, 0, 7); x.fill();
-      x.strokeStyle = "rgba(255,236,200,.55)"; x.lineWidth = 2.2 * k; x.beginPath(); x.arc(S.x, S.y, R - 1.2 * k, Math.PI * .1, Math.PI * .9); x.stroke();   // the lip, lit from below
-      x.strokeStyle = "rgba(255,255,255,.2)"; x.lineWidth = 1.2; x.beginPath(); x.arc(S.x, S.y, R - .8, Math.PI * 1.1, Math.PI * 1.55); x.stroke();
-      x.strokeStyle = "rgba(0,0,0,.45)"; x.lineWidth = 1; x.beginPath(); x.arc(S.x, S.y, R * .62, 0, 7); x.stroke();
-      x.strokeStyle = "rgba(255,255,255,.1)"; x.lineWidth = .8; x.beginPath(); x.arc(S.x, S.y, R * .62 + 1, Math.PI * 1.1, Math.PI * 1.6); x.stroke();
+      // the dome (round 5, owner: no line round the lip, "make the top more realistic"): black enamel lit from the upper
+      // left. a deep radial body, a broad soft sheen where it faces the light, the far side falling into shadow, a faint
+      // warm bounce from the desk on the lower rim (a glow, not a line), the pressed seam where the dome meets its neck
+      disc(x, S.x, S.y, R, rg(x, S.x, S.y, R * 1.02, [[0, "#5d5953"], [.35, "#2e2c2a"], [.8, "#161514"], [1, "#0b0b0a"]], -.38, -.42));
+      gr = x.createRadialGradient(S.x - R * .45, S.y - R * .48, 0, S.x - R * .45, S.y - R * .48, R * .75); gr.addColorStop(0, "rgba(255,250,240,.26)"); gr.addColorStop(.5, "rgba(255,250,240,.08)"); gr.addColorStop(1, "rgba(255,250,240,0)");
+      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R, 0, 7); x.fill();
+      gr = x.createRadialGradient(S.x + R * .35, S.y + R * .55, R * .4, S.x + R * .35, S.y + R * .55, R * 1.05); gr.addColorStop(0, "rgba(255,200,140,.1)"); gr.addColorStop(1, "rgba(255,200,140,0)");
+      x.save(); x.beginPath(); x.arc(S.x, S.y, R, 0, 7); x.clip(); x.fillStyle = gr; x.fillRect(S.x - R, S.y - R, R * 2, R * 2);
+      gr = x.createRadialGradient(S.x, S.y, R * .86, S.x, S.y, R); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.35)"); x.fillStyle = gr; x.fillRect(S.x - R, S.y - R, R * 2, R * 2); x.restore();
+      gr = x.createRadialGradient(S.x, S.y, R * .58, S.x, S.y, R * .68); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.45, "rgba(0,0,0,.28)"); gr.addColorStop(.55, "rgba(255,250,240,.06)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+      x.fillStyle = gr; x.beginPath(); x.arc(S.x, S.y, R * .68, 0, 7); x.fill();   // the seam, pressed in, soft
       knob(x, S.x, S.y, R * .16);
       disc(x, S.x + R * .16, S.y - R * .02, R * .07, "#26241f"); disc(x, S.x + R * .15, S.y - R * .04, R * .03, "rgba(255,255,255,.25)");   // the switch
       lc._g = g;
@@ -2384,7 +2395,7 @@
     // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
     const pxmm = M.w * (4 / 5.2) / 175, cmpx = pxmm * 10;
     if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, r, cmpx);   // A-size proportions
-    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40), cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2); mat(x, cx0, M.y + M.h * .5 + 18, mw, mw * .72, -.03, r, cmpx); }
+    else { const mw = Math.min(M.w * 1.3, T.x - 16 + 40), cx0 = Math.min(M.x + M.w / 2 - M.w * .06, T.x - 16 - mw / 2) - M.w * .1; mat(x, cx0, M.y + M.h * .5 + 18, mw, mw * .72, -.03, r, cmpx); }
     // the X-Acto, as long as the pencil (140 mm)
     if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
     else { knife(x, M.x + M.w * .44, M.b + 14, -.1, pxmm * 140); paperclip(x, T.x + 34, T.y - 44, .3); paperclip(x, T.x + 74, T.y - 30, -.5); }
