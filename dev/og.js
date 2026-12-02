@@ -14,6 +14,8 @@ const CARDS = [
     line: "Turn mess into mesh, so things get made and repaired instead of binned." },
   { file: "cad3t", kind: "MOD.03 // CAD // NURBS modelling", title: 'Cad<span class="l">3</span>t', size: 230,
     line: "Full CAD, from the cabinet to the circuit board inside it, straight to the CNC." },
+  { file: "3ngine", kind: "MOD.05 // Render engine // Coming soon", title: '<span class="l">3</span>ngine', size: 220, lh: 1.02,
+    line: "One integrator, two budgets. A sample or two per pixel for the interactive view, thousands for the final frame." },
   { file: "waitlist", kind: "Beta // Waitlist", title: 'Get it <span class="l">first.</span>', size: 200,
     line: "Sc3ne, R3mesher, Cad3t. One email when they're ready." },
   { file: "guides", kind: "Field notes // 05 guides", title: 'Guides', size: 230,
@@ -56,7 +58,7 @@ const html = c => `<!doctype html><html><head><meta charset="utf-8">
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-  for (const c of CARDS) {
+  for (const c of CARDS.filter(c => !process.env.ONLY || c.file === process.env.ONLY)) {
     await page.setContent(html(c), { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(OUT, c.file + ".png") });

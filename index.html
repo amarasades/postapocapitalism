@@ -26,7 +26,7 @@
       "url": "https://postapocapitalism.org/",
       "logo": "https://postapocapitalism.org/logo.png",
       "slogan": "We create futures.",
-      "description": "A software company: Sc3ne (fashion PLM and 3D visual merchandising), R3mesher (remesher for 3D garments), Cad3t (NURBS CAD) and Touch D3ck (touchscreen DJ software, in development)."
+      "description": "A software company: Sc3ne (fashion PLM and 3D visual merchandising), R3mesher (remesher for 3D garments), Cad3t (NURBS CAD), 3ngine (real-time render engine, coming soon) and Touch D3ck (touchscreen DJ software, in development)."
     },
     {
       "@type": "WebSite",
@@ -41,7 +41,8 @@
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "url": "https://postapocapitalism.org/sc3ne/", "name": "Sc3ne" },
         { "@type": "ListItem", "position": 2, "url": "https://postapocapitalism.org/r3mesher/", "name": "R3mesher" },
-        { "@type": "ListItem", "position": 3, "url": "https://postapocapitalism.org/cad3t/", "name": "Cad3t" }
+        { "@type": "ListItem", "position": 3, "url": "https://postapocapitalism.org/cad3t/", "name": "Cad3t" },
+        { "@type": "ListItem", "position": 4, "url": "https://postapocapitalism.org/3ngine/", "name": "3ngine" }
       ]
     }
   ]
@@ -236,12 +237,12 @@
   h2 { font-weight: 800; font-size: clamp(44px, 7vw, 92px); line-height: .86; letter-spacing: -.05em; }
   .sec-head .hud { color: var(--ink-soft); text-align: right; line-height: 1.9; }
 
-  /* desktop: 3×2, the two open bays fill the second row next to Touch D3ck; below that, products 2-up / 1-up and the bays become short strips */
+  /* desktop: 3×2, Touch D3ck, 3ngine and the open bay on the second row; below that, products 2-up / 1-up, the bay is a full card beside 3ngine on tablet and a short strip on phones */
   .modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .bays { display: grid; gap: 16px; min-width: 0; }
   @media (min-width: 1100px) { .bays { display: contents; } .viz { height: 190px; } }
-  @media (max-width: 1099px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bays { grid-column: 1 / -1; grid-template-rows: none; grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 640px) { .bays { grid-template-columns: minmax(0, 1fr); } }
+  /* five products and one bay: on tablet the bay fills the cell beside 3ngine, so it's a full card there too */
+  @media (max-width: 1099px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bays { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 640px) { .modules { grid-template-columns: minmax(0, 1fr); } }
   .mod { --r: 18px; display: flex; flex-direction: column; }   /* no hover lift (owner, Nov 28: "remove that behavior") */
   /* the product's name is a link to its page (/sc3ne/ ...), stretched over the whole card so a click anywhere opens it */
@@ -270,7 +271,7 @@
   .bay i { width: 14px; height: 14px; background: linear-gradient(var(--c), var(--c)) center / 14px 1px no-repeat, linear-gradient(var(--c), var(--c)) center / 1px 14px no-repeat; }
   .bay span { font-size: 9px; letter-spacing: .18em; color: rgba(26,18,13,.5); animation: blink 2.4s infinite; }
   .mod.empty .mod-body { flex: 0 0 auto; }
-  @media (max-width: 1099px) {
+  @media (max-width: 640px) {
     .mod.empty { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .mod.empty .bar { grid-column: 1 / -1; }
     .bay { min-height: 96px; margin: 16px 0 16px 16px; }
@@ -485,7 +486,7 @@
     <div class="wrap">
       <div class="sec-head">
         <h2>Software</h2>
-        <div class="hud">03 live // 01 in development // 02 bays open</div>
+        <div class="hud">03 live // 01 in development // 01 coming soon // 01 bay open</div>
       </div>
       <div class="modules">
 
@@ -579,15 +580,28 @@
           </div>
         </article>
 
+        <article class="mod glass">
+          <div class="bar hud"><span class="id">MOD.05</span><span class="sp"></span><span><i class="dot dev"></i>Coming soon</span></div>
+          <div class="viz" aria-hidden="true">
+            <svg viewBox="0 0 300 160" fill="none" stroke="#1a120d" id="viz-eng">
+              <rect x="19.5" y="13.5" width="181" height="97" fill="#1a120d" fill-opacity=".55" stroke-opacity=".4"/>
+              <g class="eng-px" stroke="none"></g>
+              <line x1="20" y1="134" x2="280" y2="134" stroke-opacity=".3"/>
+              <g class="eng-ticks" stroke-opacity=".4"></g>
+              <circle class="eng-knob" cx="20" cy="134" r="3.5" fill="#fff3e0" stroke="none"/>
+              <g font-family="Chakra Petch" font-size="9" letter-spacing="1.2" fill="#1a120d" fill-opacity=".6" stroke="none">
+                <text x="214" y="22" class="eng-spp">SPP 1</text><text x="214" y="36" class="eng-dn">DENOISE ON</text><text x="214" y="50" class="eng-err">ERR 11%</text>
+                <text x="20" y="152">1</text><text x="150" y="152" text-anchor="middle">SAMPLE BUDGET</text><text x="280" y="152" text-anchor="end">4096</text>
+              </g>
+            </svg>
+          </div>
+          <div class="mod-body">
+            <span class="kind hud">Render engine</span><h3><a href="/3ngine/">3ngine</a></h3>
+            <p>A renderer built from scratch. A sample per pixel while you work, thousands for the final frame, and the two can't disagree.</p>
+          </div>
+        </article>
+
         <div class="bays">
-          <article class="mod empty">
-            <div class="bar hud"><span class="id">MOD.05</span><span class="sp"></span><span>Open bay</span></div>
-            <div class="bay" aria-hidden="true"><i></i><span class="hud">Incoming</span></div>
-            <div class="mod-body">
-              <h3>Next</h3>
-              <p>More modules are on the way. We know which ones you'll need.</p>
-            </div>
-          </article>
           <article class="mod empty">
             <div class="bar hud"><span class="id">MOD.06</span><span class="sp"></span><span>Open bay</span></div>
             <div class="bay" aria-hidden="true"><i></i><span class="hud">Reserved</span></div>
@@ -942,8 +956,62 @@
       cExt.textContent = u < 5.2 ? `CNC ${Math.round(p * 100)}%` : u < 5.8 ? "DRILL" : "SPARE CUT";
     };
 
+    // 3ngine: one integrator, two budgets. a small render (a sphere on a floor, lit from the upper left) at 1 sample per
+    // pixel plus the denoiser, then the denoiser goes off and the same estimator accumulates: the noise fades as 1/sqrt(spp)
+    // while the knob runs along the log-scale budget, 1 to 4096, and lands on the reference, the same picture as the fast
+    // one. ERR is the real RMS error of the cells on screen against the converged image (an illustration, not a benchmark)
+    const eng = $("viz-eng"), ePx = eng.querySelector(".eng-px"), eKnob = eng.querySelector(".eng-knob"),
+      eSpp = eng.querySelector(".eng-spp"), eDn = eng.querySelector(".eng-dn"), eErr = eng.querySelector(".eng-err");
+    const EC = 30, ER = 16, ES = 6, EX = 20, EY = 14;
+    [0, 1 / 3, 2 / 3, 1].forEach(x => mk2("line", { x1: f1(20 + 260 * x), y1: 130, x2: f1(20 + 260 * x), y2: 138 }, eng.querySelector(".eng-ticks")));
+    const T = new Float32Array(EC * ER), D = new Float32Array(EC * ER), G = new Float32Array(EC * ER), FF = new Float32Array(EC * ER);
+    const Lx = -.5, Ly = -.62, Lz = .6, Ln = Math.hypot(Lx, Ly, Lz);
+    for (let j = 0; j < ER; j++) for (let i = 0; i < EC; i++) {
+      const px = (i + .5) * ES, py = (j + .5) * ES, dx = (px - 92) / 31, dy = (py - 50) / 31, r2 = dx * dx + dy * dy;
+      let L;
+      if (r2 < 1) { const nz = Math.sqrt(1 - r2), lam = Math.max(0, (dx * Lx + dy * Ly + nz * Lz) / Ln);
+        L = .08 + .82 * lam + .35 * Math.pow(Math.max(0, lam), 24); }
+      else if (py > 72) { const sx = (px - 110) / 38, sy = (py - 84) / 10, sh = Math.min(1, Math.sqrt(sx * sx + sy * sy));
+        L = (.22 + .3 * (py - 72) / 24) * (.25 + .75 * sh * sh); }
+      else L = .07 + .05 * (1 - py / 72);
+      T[j * EC + i] = Math.min(1, L);
+    }
+    for (let j = 0; j < ER; j++) for (let i = 0; i < EC; i++) {   // what 1 spp + the denoiser gives back: the same image, slightly soft, faint blotches
+      let a = 0, n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const ii = i + u, jj = j + v; if (ii >= 0 && jj >= 0 && ii < EC && jj < ER) { const w = u || v ? 1 : 4; a += w * T[jj * EC + ii]; n += w; } }
+      D[j * EC + i] = Math.max(0, a / n + .035 * Math.sin(i * .9 + j * 1.7) * Math.sin(i * .4 - j * 1.1));
+    }
+    let eSeed = 7;
+    const eRnd = () => (eSeed = (eSeed * 16807) % 2147483647) / 2147483647;
+    const reroll = () => { for (let k = 0; k < G.length; k++) { G[k] = Math.sqrt(-2 * Math.log(eRnd() + 1e-9)) * Math.cos(6.2832 * eRnd()); FF[k] = eRnd() < .04 ? 1.6 : 0; } };
+    reroll();
+    const cells = Array.from(T, (_, k) => mk2("rect", { x: EX + (k % EC) * ES, y: EY + Math.floor(k / EC) * ES, width: ES, height: ES, fill: "#fff3e0" }, ePx));
+    const shown = new Float32Array(EC * ER);
+    let eCyc = -1, eLast = "";
+    const engDraw = t => {
+      const CYC = 12, c = Math.floor(t / CYC), u = t - c * CYC;
+      if (c !== eCyc) { eCyc = c; if (c > 0) reroll(); }
+      // x: knob position on the log budget (0 = 1 spp, 1 = 4096); den: how much of the image is the denoised one
+      let x = 0, den = 1;
+      if (u < 2) { x = 0; den = 1; }
+      else if (u < 8.3) { x = Math.max(0, (u - 2.3) / 6); den = 0; }
+      else if (u < 10.4) { x = 1; den = 0; }
+      else { const k = Math.min(1, (u - 10.4) / 1.4), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; x = 1 - e; den = e; }
+      const spp = Math.round(Math.pow(2, 12 * x)), sig = .5 / Math.sqrt(spp), ff = 1 / spp;
+      let se = 0, sm = 0;
+      for (let k = 0; k < T.length; k++) {
+        const raw = Math.min(1, Math.max(0, T[k] + G[k] * sig * (.35 + T[k]) + FF[k] * ff));
+        const v = den * D[k] + (1 - den) * raw; shown[k] = v; se += (v - T[k]) ** 2; sm += T[k];
+      }
+      for (let k = 0; k < T.length; k++) { const o = (Math.round(shown[k] * .92 * 40) / 40).toFixed(3); if (cells[k].__o !== o) { cells[k].__o = o; cells[k].setAttribute("fill-opacity", o); } }
+      const err = Math.sqrt(se / T.length) * 100;
+      eKnob.setAttribute("cx", f1(20 + 260 * x));
+      const lbl = `SPP ${spp}|${den > .5 ? "DENOISE ON" : "DENOISE OFF"}|ERR ${err < 1 ? err.toFixed(1) : Math.round(err)}%`;
+      if (lbl !== eLast) { eLast = lbl; const [a, b, d] = lbl.split("|"); eSpp.textContent = a; eDn.textContent = b; eErr.textContent = d; }
+    };
+
     const cards = [
       { el: plm.closest(".mod"), draw: plmDraw },
+      { el: eng.closest(".mod"), draw: engDraw },
       { el: cad.closest(".mod"), draw: cadDraw },
       { el: document.querySelector(".globe-front").closest(".mod"), draw: globe },
       { el: $("viz-deck").closest(".mod"), draw: deck }

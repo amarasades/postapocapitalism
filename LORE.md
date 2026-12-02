@@ -49,6 +49,7 @@ Every product is **a tool that stops us eating ourselves alive**. Each one cance
 | **Sc3ne** (fashion PLM) | Product lifecycle management for fashion, from sketch to production run. | Fashion waste and overproduction. |
 | **R3mesher** (remesher, the 3 is the E) | Turns messy scans and sculpts into clean, usable topology. | A culture of discarding; it supports making and repairing. |
 | **Cad3t** (CAD) | Full CAD (not just parametric) for furniture, enclosures and the electronics inside them, CNC output; also a tool for Sc3ne. Draw the spare part instead of buying the whole machine again. | Throwaway objects: one broken clip binning a whole machine. |
+| **3ngine** (render engine, the 3 is the first E; coming soon) | A real-time renderer built from scratch: one integrator at two sample budgets, so the fast preview and the final frame are the same picture. Fabric is the headline material. | Physical samples made only to be looked at (if the render tells the truth about cloth, you don't sew it to see it), and hardware churn: it is built to fit a 6 GB laptop GPU. (Proposed Dec 2; owner to confirm.) |
 | **Touch D3ck** (touchscreen DJ) | Touchscreen-first DJ software. | Culture dying out; it keeps culture alive. |
 | *More incoming* | | |
 
