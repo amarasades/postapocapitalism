@@ -2243,11 +2243,14 @@
       const aim = S => { const ax = S.x - P.x, ay = S.y - P.y, al = Math.hypot(ax, ay) || 1, bx = tx - S.x, by = ty - S.y, bl = Math.hypot(bx, by) || 1;
         let dx = ax / al * .15 + bx / bl * .85, dy = ay / al * .15 + by / bl * .85; const dl = Math.hypot(dx, dy) || 1; return [dx / dl, dy / dl]; };
       // the links are sized from the home pose so the arm sits nearly open there (a deep bend threw the elbow across the shade)
-      const [hx, hy] = aim(S0), l = Math.hypot(S0.x - hx * R * 1.2 - P.x, S0.y - hy * R * 1.2 - P.y) * .56;
-      let [dx, dy] = aim(S), N = { x: S.x - dx * R * 1.2, y: S.y - dy * R * 1.2 };
+      // the hinge sits on the housing's side that faces the clamp (owner's reference: the arm comes in from the side), so
+      // the upper arm meets the shade instead of hiding under it; the mouth still aims by aim()
+      const neck = S => { const ax = P.x - S.x, ay = P.y - S.y, al = Math.hypot(ax, ay) || 1; return [ax / al, ay / al]; };
+      const [hx, hy] = neck(S0), l = Math.hypot(S0.x + hx * R - P.x, S0.y + hy * R - P.y) * .56;
+      let [dx, dy] = aim(S), [nx, ny] = neck(S), N = { x: S.x + nx * R, y: S.y + ny * R };
       let vx = N.x - P.x, vy = N.y - P.y, d = Math.hypot(vx, vy) || 1;
       const dn = Math.min(2 * l * .985, Math.max(R * .9, d));
-      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x + dx * R * 1.2, y: N.y + dy * R * 1.2 }; }
+      if (dn !== d) { vx *= dn / d; vy *= dn / d; d = dn; N = { x: P.x + vx, y: P.y + vy }; S = { x: N.x - nx * R, y: N.y - ny * R }; [dx, dy] = aim(S); }
       const ux = vx / d, uy = vy / d, h = Math.sqrt(Math.max(0, l * l - d * d / 4));
       const Ea = { x: P.x + ux * d / 2 - uy * h, y: P.y + uy * d / 2 + ux * h }, Eb = { x: P.x + ux * d / 2 + uy * h, y: P.y + uy * d / 2 - ux * h };
       const E = Ea.y >= Eb.y ? Ea : Eb;   // the elbow drops toward the front of the desk, like the first lamp's
@@ -2306,51 +2309,60 @@
 
       // ---- the shade (over the letter)
       x = prep(lc);
-      // round 6 (owner: the cone of these lamps doesn't look like a dome from above; perforations for the heat; the arm
-      // joins at the back): the shade is a cone tipped toward the letter, seen from above. a narrow back cap (the bulb
-      // housing, where the neck and the arm join) widening to the round mouth at the front; the mouth's far lip shows as
-      // an ellipse with the warm light spilling past it. satin black enamel, shaded round the cone's axis from the upper
-      // left; three rows of vent holes round the back, each with the bulb's glow showing through
+      // round 7 (owner's reference photo: a matte black anglepoise shade straight from above): the shade reads as a
+      // round matte cone, its mouth a near-circle (a little foreshortened along the aim), the flat-topped socket housing
+      // sitting toward the back of it, the short cylinder wall of the housing showing on the side toward the mouth, and
+      // the arm hinged to the housing's back through a flat strap and a bolt. no holes, no gloss spots: soft tone only,
+      // lighter on the side facing the light, darkest at the rim
       const an = Math.atan2(g.dy, g.dx), cs = Math.cos(an), sn = Math.sin(an);
       const L2 = (u, v) => ({ x: S.x + u * cs - v * sn, y: S.y + u * sn + v * cs });   // shade-local (u along the aim) to card
       const lu = -.6 * cs - .8 * sn, lv = .6 * sn - .8 * cs;   // the light (from the upper left) in shade-local axes
-      const cone = () => { x.save(); x.translate(S.x, S.y); x.rotate(an); x.beginPath(); x.ellipse(R * .3, 0, R * .42, R, 0, -Math.PI / 2, Math.PI / 2); x.arc(-R * .62, 0, R * .36, Math.PI / 2, Math.PI * 1.5); x.closePath(); x.restore(); };
+      const loc = f => { x.save(); x.translate(S.x, S.y); x.rotate(an); f(); x.restore(); };
+      const mouth = (g2 = 0) => { x.beginPath(); x.ellipse(R * .06, 0, R * .9 + g2, R + g2, 0, 0, 7); };
+      const Hu = -R * .3, hr = R * .34, wall = R * .1;   // the housing: centre, radius, how much of its side wall shows
+      const caps = (r2, u0, u1) => { x.beginPath(); x.arc(u1, 0, r2, -Math.PI / 2, Math.PI / 2); x.arc(u0, 0, r2, Math.PI / 2, Math.PI * 1.5); x.closePath(); };
       // its shadow on the desk (and the letter)
-      x.save(); desk(x); x.clip(); x.translate(-1e4, 0); const [ox, oy] = off(hS); x.shadowColor = "rgba(20,8,0,.42)"; x.shadowBlur = (12 + hS * .06) * K2; x.shadowOffsetX = (1e4 + ox) * K2; x.shadowOffsetY = oy * K2;
-      x.fillStyle = "#000"; cone(); x.fill(); x.restore();
-      // warm light spilling past the mouth
-      const Mo = L2(R * .55, 0); let sp = x.createRadialGradient(Mo.x, Mo.y, R * .3, Mo.x, Mo.y, R * 1.45); sp.addColorStop(0, "rgba(255,222,165,.55)"); sp.addColorStop(1, "rgba(255,214,150,0)");
-      x.fillStyle = sp; x.beginPath(); x.arc(Mo.x, Mo.y, R * 1.45, 0, 7); x.fill();
-      // the neck: from the arm's last joint to the back cap
-      const Bk = L2(-R * .62, 0); bar(x, g.N, Bk, R * .2, [[0, "#151413"], [.3, "#7a756e"], [.5, "#3a3835"], [1, "#0e0d0c"]]);
-      // the mouth's lip, seen past the cone where it dips toward the desk: bright warm inside edge
-      x.save(); x.translate(S.x, S.y); x.rotate(an);
-      let gm = x.createLinearGradient(R * .3, 0, R * .72, 0); gm.addColorStop(0, "rgba(255,236,196,0)"); gm.addColorStop(1, "rgba(255,236,196,.95)");
-      x.fillStyle = gm; x.beginPath(); x.ellipse(R * .33, 0, R * .42, R * .985, 0, -Math.PI / 2, Math.PI / 2); x.fill();
-      x.restore();
-      // the cone's body
-      x.save(); cone(); x.clip(); x.translate(S.x, S.y); x.rotate(an);
-      const sgn = lv < 0 ? 1 : -1;   // which side of the axis faces the light
-      let gb = x.createLinearGradient(0, -R * sgn, 0, R * sgn); [[0, "#34312e"], [.2, "#77716a"], [.34, "#3b3835"], [.62, "#1a1918"], [1, "#0a0a09"]].forEach(([o, c]) => gb.addColorStop(o, c));
-      x.fillStyle = gb; x.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);
-      gb = x.createLinearGradient(-R, 0, R * .75, 0); gb.addColorStop(0, `rgba(255,250,240,${lu < 0 ? .1 : .02})`); gb.addColorStop(.55, "rgba(0,0,0,0)"); gb.addColorStop(1, "rgba(0,0,0,.35)");
-      x.fillStyle = gb; x.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);   // the front dips away from the light
-      // the rolled bead round the mouth
-      x.lineWidth = Math.max(1, R * .03); x.strokeStyle = "rgba(255,250,240,.14)"; x.beginPath(); x.ellipse(R * .24, 0, R * .42, R * .94, 0, -Math.PI / 2, Math.PI / 2); x.stroke();
-      // the vent holes: rows round the back of the cone, foreshortened toward its sides, the bulb glowing through
-      const hw = u => R * .36 + (u + R * .62) / (R * .92) * R * .64;
-      for (let row = 0; row < 3; row++) { const u = -R * .42 + row * R * .13, half = hw(u) * .82, n = 7 + row * 2;
-        for (let i = 0; i < n; i++) { const t = -1.15 + 2.3 * i / (n - 1), v = half * Math.sin(t), fu = Math.cos(t), rr = R * .026;
-          x.fillStyle = "#050404"; x.beginPath(); x.ellipse(u, v, rr * (.55 + .45 * fu), rr, 0, 0, 7); x.fill();
-          x.fillStyle = `rgba(255,190,110,${.35 + .3 * fu})`; x.beginPath(); x.ellipse(u + rr * .2, v, rr * .45 * fu, rr * .55, 0, 0, 7); x.fill();
-          x.fillStyle = "rgba(255,250,240,.18)"; x.beginPath(); x.ellipse(u - rr * .5, v - rr * .5 * sgn, rr * .5, rr * .25, 0, 0, 7); x.fill(); } }
-      x.restore();
-      // the back cap over the bulb, the pivot where the neck meets it, the switch
-      // the socket housing: a short flat-topped cylinder, no point highlight (a bright spot on a black ball read as an eye)
-      const capR = R * .24; disc(x, Bk.x, Bk.y, capR, rg(x, Bk.x - capR * .3, Bk.y - capR * .3, capR * 1.3, [[0, "#3b3834"], [.7, "#252321"], [1, "#121110"]]));
-      x.strokeStyle = "rgba(0,0,0,.55)"; x.lineWidth = 1; x.beginPath(); x.arc(Bk.x, Bk.y, capR, 0, 7); x.stroke();
-      x.strokeStyle = "rgba(255,245,230,.18)"; x.lineWidth = .9; x.beginPath(); x.arc(Bk.x, Bk.y, capR - 1.2, Math.PI * 1.05, Math.PI * 1.6); x.stroke();
-      knob(x, g.N.x, g.N.y, 7 * k);
+      const [ox, oy] = off(hS); x.save(); desk(x); x.clip(); x.shadowColor = "rgba(20,8,0,.42)"; x.shadowBlur = (12 + hS * .06) * K2; x.shadowOffsetX = (2e4 + ox) * K2; x.shadowOffsetY = oy * K2;
+      x.fillStyle = "#000"; x.translate(-2e4, 0); x.translate(S.x, S.y); x.rotate(an); mouth(); x.fill(); x.restore();
+      // the bulb's light leaking past the front of the mouth
+      const Mo = L2(R * .75, 0); let sp = x.createRadialGradient(Mo.x, Mo.y, R * .3, Mo.x, Mo.y, R * 1.4); sp.addColorStop(0, "rgba(255,222,165,.42)"); sp.addColorStop(1, "rgba(255,214,150,0)");
+      x.fillStyle = sp; x.beginPath(); x.arc(Mo.x, Mo.y, R * 1.4, 0, 7); x.fill();
+      loc(() => {
+        // the cone: matte black, a slow tone from the housing out to the rim, lit side lighter, far side darker
+        mouth(); x.save(); x.clip();
+        let gb = x.createRadialGradient(Hu, 0, hr * .9, R * .02, 0, R * 1.02); [[0, "#2f2e2c"], [.45, "#232220"], [.85, "#171615"], [1, "#0c0c0b"]].forEach(([o, c]) => gb.addColorStop(o, c));
+        x.fillStyle = gb; x.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+        gb = x.createLinearGradient(lu * R, lv * R, -lu * R, -lv * R); gb.addColorStop(0, "rgba(255,248,236,.11)"); gb.addColorStop(.5, "rgba(255,248,236,0)"); gb.addColorStop(1, "rgba(0,0,0,.32)");
+        x.fillStyle = gb; x.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+        // the slope just in front of the housing faces up the most: a soft broad lift there, like the photo
+        gb = x.createRadialGradient(Hu + hr + R * .12, lv * R * .15, 0, Hu + hr + R * .12, lv * R * .15, R * .55); gb.addColorStop(0, "rgba(255,248,236,.07)"); gb.addColorStop(1, "rgba(255,248,236,0)");
+        x.fillStyle = gb; x.fillRect(-R * 1.2, -R * 1.2, R * 2.4, R * 2.4);
+        // the rolled rim: a dark edge, and a thin lit bead where it turns toward the light
+        x.lineWidth = Math.max(1.2, R * .035); x.strokeStyle = "rgba(0,0,0,.6)"; mouth(-x.lineWidth / 2); x.stroke();
+        x.restore();
+        x.lineWidth = Math.max(.8, R * .012); const gl = x.createLinearGradient(lu * R, lv * R, -lu * R, -lv * R); gl.addColorStop(0, "rgba(255,250,240,.22)"); gl.addColorStop(.5, "rgba(255,250,240,0)");
+        x.strokeStyle = gl; mouth(-R * .035); x.stroke();
+        // a hairline of warm light where the mouth's front edge lifts off the desk
+        const gw = x.createLinearGradient(R * .3, 0, R * .96, 0); gw.addColorStop(0, "rgba(255,226,170,0)"); gw.addColorStop(1, "rgba(255,226,170,.7)");
+        x.strokeStyle = gw; x.lineWidth = Math.max(1, R * .018); x.beginPath(); x.ellipse(R * .06, 0, R * .9, R, 0, -1.1, 1.1); x.stroke();
+        // the housing: a contact shadow on the cone, then its short side wall, then its flat top
+        x.save(); x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = R * .08 * K2; x.shadowOffsetX = R * .03 * K2; x.shadowOffsetY = R * .03 * K2; x.fillStyle = "#121110"; caps(hr, Hu, Hu + wall); x.fill(); x.restore();
+        gb = x.createLinearGradient(0, -hr, 0, hr); [[0, "#0d0d0c"], [.25 - lv * .12, "#2a2826"], [.5, "#1d1c1a"], [1, "#0a0a09"]].forEach(([o, c]) => gb.addColorStop(Math.min(1, Math.max(0, o)), c));
+        x.fillStyle = gb; caps(hr, Hu, Hu + wall); x.fill();
+        gb = x.createLinearGradient(Hu + lu * hr, lv * hr, Hu - lu * hr, -lv * hr); gb.addColorStop(0, "#252422"); gb.addColorStop(1, "#151413");
+        x.fillStyle = gb; x.beginPath(); x.arc(Hu, 0, hr, 0, 7); x.fill();
+        // the cut edge of the flat top: lit toward the light, dark away from it
+        const ge = x.createLinearGradient(Hu + lu * hr, lv * hr, Hu - lu * hr, -lv * hr); ge.addColorStop(0, "rgba(255,250,240,.3)"); ge.addColorStop(.45, "rgba(255,250,240,0)"); ge.addColorStop(.55, "rgba(0,0,0,0)"); ge.addColorStop(1, "rgba(0,0,0,.5)");
+        x.strokeStyle = ge; x.lineWidth = Math.max(1, R * .016); x.beginPath(); x.arc(Hu, 0, hr - x.lineWidth / 2, 0, 7); x.stroke();
+      });
+      // the hinge: a flat strap from the housing's back to the arm's last joint, with a knuckle and a bolt
+      const Hc = L2(Hu, 0), hd = Math.hypot(g.N.x - Hc.x, g.N.y - Hc.y) || 1, hux = (g.N.x - Hc.x) / hd, huy = (g.N.y - Hc.y) / hd, Hb = { x: Hc.x + hux * hr * .8, y: Hc.y + huy * hr * .8 };
+      bar(x, Hb, g.N, R * .15, [[0, "#0c0c0b"], [.3, "#3a3835"], [.55, "#1d1c1a"], [1, "#0a0a09"]]);
+      { const Kn = { x: Hc.x + hux * hr * .98, y: Hc.y + huy * hr * .98 }; x.save(); x.translate(Kn.x, Kn.y); x.rotate(Math.atan2(huy, hux) + Math.PI / 2);
+        x.fillStyle = (() => { const q = x.createLinearGradient(0, -R * .07, 0, R * .07); q.addColorStop(0, "#0b0b0a"); q.addColorStop(.4, "#45423e"); q.addColorStop(1, "#0b0b0a"); return q; })();
+        x.fillRect(-R * .13, -R * .06, R * .26, R * .12); x.restore(); }
+      disc(x, g.N.x, g.N.y, R * .075, rg(x, g.N.x - R * .02, g.N.y - R * .02, R * .09, [[0, "#6a6660"], [.5, "#2a2826"], [1, "#0c0b0a"]]));
+      disc(x, g.N.x, g.N.y, R * .03, "#111");
       lc._g = g;
     };
     const tick = () => { raf = 0; lift += (liftTo - lift) * .22; if (Math.abs(liftTo - lift) < .01) lift = liftTo; draw(); if (lift !== liftTo || drag) raf = requestAnimationFrame(tick); };
