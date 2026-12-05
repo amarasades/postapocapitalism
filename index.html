@@ -2254,7 +2254,7 @@
       // the pointer just carries on. passing straight down, the arm opens right out and the elbow rolls over to the
       // other side through full stretch, instead of jumping across
       const norm = t => { while (t <= -Math.PI / 2) t += Math.PI * 2; while (t > Math.PI * 1.5) t -= Math.PI * 2; return t; };
-      const th0 = norm(Math.atan2(S0.y - hy * R * .3 - P.y, S0.x - hx * R * .3 - P.x)), lo = Math.min(-.2, th0 - .05), hi = Math.max(Math.PI + .2, th0 + .05);
+      const th0 = norm(Math.atan2(S0.y - hy * R * .3 - P.y, S0.x - hx * R * .3 - P.x)), lo = Math.min(Lay.one ? Math.PI / 2 - .12 : -.2, th0 - .05), hi = Math.max(Math.PI + .2, th0 + .05);   // phones (clamp at the desk's right end): only straight down to level-left, ~90 degrees, so the head can't swing off screen (owner, Dec 5)
       let th = norm(Math.atan2(vy, vx));
       if (th < lo || th > hi) th = LTH === null ? Math.min(hi, Math.max(lo, th)) : (Math.abs(LTH - lo) < Math.abs(LTH - hi) ? lo : hi);   // held at the stop it reached
       else if (LTH !== null && (Math.abs(LTH - lo) < .02 || Math.abs(LTH - hi) < .02) && Math.abs(th - LTH) > 1.2) th = LTH;   // the pointer came round the back: wait for it
