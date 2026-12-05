@@ -664,9 +664,11 @@
 // one every time they refresh", once the set is approved) picks desk 4, earth, vitrine or asphalt, never the same twice
 // in a row. to make the rotation the default, change ROTATE to true
 (q => {
-  const ROTATE = false, pick = () => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
-    let n; do n = Math.floor(Math.random() * 4); while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
-  const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" || (!g && ROTATE) ? pick() : +g || 0;
+  // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
+  // every refresh, never the same twice in a row. ?ground=random still previews all four
+  const ROTATE = true, LIVE = [0, 1], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+    let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
+  const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3]) : !g && ROTATE ? pick(LIVE) : +g || 0;
   window.GROUND_N = n > 0 && n <= 3 ? n : 0;
   window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
 })(new URLSearchParams(location.search));
