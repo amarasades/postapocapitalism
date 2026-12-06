@@ -10,7 +10,14 @@
 (() => {
   const SK = window.SKY; if (!SK || !SK.gl) return;
   const Q = new URLSearchParams(location.search), R = Math.PI / 180;
-  const listeners = [], emit = () => listeners.forEach(f => f());
+  // night and orbit wait for the visitor's place and their images. to paint once, not four times (each paint is a long
+  // task), the first emit is held (GATE) until everything started at load has settled, or GATE_MS after the page started;
+  // until then render() hands back nothing (the head script's gradient shows). later emits go straight through
+  const listeners = [], fire = () => listeners.forEach(f => f());
+  const GATE_MS = 2500; let gated = false, hold = 0;
+  const emit = () => { if (!gated) fire(); };
+  const ungate = () => { if (gated) { gated = false; dbg(`${SK.name}: painting at ${Math.round(performance.now())} ms (${hold ? hold + " still loading" : "all loaded"})`); fire(); } };
+  const gate = p => { if (gated) { hold++; const d = () => { if (--hold === 0) ungate(); }; p.then(d, d); } return p; };
   const BASE = (document.currentScript && document.currentScript.src.replace(/sky\.js.*$/, "")) || "/sky/";
 
   /* ---------- where and when ---------- */
@@ -52,23 +59,43 @@
   };
 
   /* ---------- assets (night) ---------- */
-  const A = { stars: null, mw: null, moon: null, relief: null };
-  const img = url => fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
+  const A = { stars: null, mw: null, mwd: null, moon: null, relief: null };
+  // every file comes from the head script's early request when it made one (SKY.pre), else it's fetched here
+  const blob = f => (SK.pre && SK.pre[f]) || fetch(BASE + f).then(r => r.ok ? r.blob() : Promise.reject());
+  const img = f => blob(f).then(b => createImageBitmap(b)).then(bm => {
     const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; const x = cv.getContext("2d"); x.drawImage(bm, 0, 0);
     return { w: cv.width, h: cv.height, d: x.getImageData(0, 0, cv.width, cv.height).data }; });
   // the scenes that aren't skies (sky/scenes.js: deep, orbit, greenhouse) bring their own shader, drawing and images
   const SC = (window.SKYSCENES || {})[SK.name] || null, SA = {};
-  if (SC && SC.assets) Promise.all(Object.entries(SC.assets).map(([k, f]) => fetch(BASE + f).then(r => r.ok ? r.blob() : Promise.reject())
-    .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {});
+  const PLACED = SK.name === "night" || !!(SC && SC.place);
+  // the cap is for a slow network: if every early download has arrived and the page is only busy (its own scripts run
+  // first on a slow phone), it keeps waiting for the paint that has everything, up to 6 s
+  let net = 0; if (SK.pre) [...Object.values(SK.pre), SK.geo].forEach(p => { if (p) { net++; const d = () => net--; p.then(d, d); } });
+  const capCheck = () => { if (!gated) return; if (net > 0 || performance.now() > 6000) ungate(); else setTimeout(capCheck, 250); };
+  if (PLACED) { gated = true; setTimeout(capCheck, Math.max(0, GATE_MS - performance.now())); }
+  let placeOk = null; const placeP = new Promise(f => { placeOk = f; });
+  if (SC && SC.assets) gate(Promise.all(Object.entries(SC.assets).map(([k, f]) => blob(f)
+    .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {}));
   if (SC && SC.init) SC.init({ emit, SA, Q });
   if (SK.name === "night" || (SC && SC.stars)) {
-    fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; emit(); }).catch(() => {});
+    gate(blob("stars.json").then(b => b.text()).then(t => { A.stars = JSON.parse(t).s; emit(); }).catch(() => {}));
     // the Milky Way (owner: "do it proper justice"): ESO's all-sky photograph (S. Brunier, CC BY 4.0), its point stars taken out
-    // (the catalogue draws those) and reprojected from galactic to RA/Dec offline (milkyway.jpg, 4096 x 2048)
-    if (SK.name === "night") fetch(BASE + "milkyway.jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
-      const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; cv.getContext("2d").drawImage(bm, 0, 0); A.mw = cv; emit(); }).catch(() => {});
-    Promise.all([img(BASE + "moon.jpg"), img(BASE + "moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {});
-    if (!place) setTimeout(() => { if (!place) { place = { ...guess(), timed: true }; emit(); } }, 1800);
+    // (the catalogue draws those) and reprojected from galactic to RA/Dec offline (milkyway.jpg, 4096 x 2048). its pixels
+    // are read once here (the faint stars follow its density), not on every paint
+    if (SK.name === "night") gate(blob("milkyway.jpg").then(b => createImageBitmap(b)).then(bm => {
+      const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; const x = cv.getContext("2d", { willReadFrequently: true }); x.drawImage(bm, 0, 0);
+      A.mwd = x.getImageData(0, 0, cv.width, cv.height).data; A.mw = cv; emit(); }).catch(() => {}));
+    gate(Promise.all([img("moon.jpg"), img("moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {}));
+  }
+  if (PLACED) {
+    // the place: the head script's own GeoJS request (SKY.geo, started at the top of the page), or the forecast's
+    // (SKYPIC.place), or ?skyplace; a failed lookup gives up at once, no answer gives up after 1.8 s (a guess from the time zone)
+    const giveUp = () => { if (!place) { place = { ...guess(), timed: true }; placeOk(place); emit(); } };
+    if (place) placeOk(place);
+    else { if (SK.geo) SK.geo.then(g => { const la = parseFloat(g.latitude), lo = parseFloat(g.longitude); if (isFinite(la) && isFinite(lo)) setPlace(la, lo); else giveUp(); }, giveUp);
+      setTimeout(giveUp, 1800); }
+    // a scene can start its place-dependent downloads (orbit's detailed tiles) as soon as the place is known
+    gate(placeP.then(pl => SC && SC.prefetch ? SC.prefetch({ place: pl, base: BASE, SA, emit, sky: { astro, now } }) : null).catch(() => {}));
     setInterval(emit, 6e5);   // the sky turns: redrawn every 10 minutes
   }
 
@@ -318,7 +345,35 @@
   const preq = k => new Request(location.origin + "/__sky/" + k + ".png");
   const pstub = () => { const c = document.createElement("canvas"); c.width = 1; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
     SK.stops.forEach(([f, c3]) => g.addColorStop(f, `rgb(${c3.join(",")})`)); x.fillStyle = g; x.fillRect(0, 0, 1, 64); return c; };
+  /* ---------- baked pictures (Dec 6, owner: the background must be IMMEDIATE) ----------
+     deep and bloom depend only on the screen's shape, the pixel ratio and the seed, so a few seeds are painted ahead of
+     time by this same code (node dev/bake-skies.js) at a desktop and a phone size and kept in sky/baked/. the SKY head
+     script picks one (never the same twice in a row), shows it as .sky's CSS background as soon as it's downloaded
+     (html.sky-baked) and hands the same request over as SK.bakeImg; render() cover-fits it into the picture both glass
+     paths use, so no shader runs. it's used only while the scene's code still hashes to what was baked (else the live
+     render, as before: re-run the bake), the framing class matches (phone below 700 px wide) and the crop keeps at least
+     72% of the picture each way (a portrait tablet gets the live render) */
+  const BK = SK.baked || null;
+  function bakeHash() { return phash([SK.name, HEAD, SC ? SC.fs + String(SC.draw) : HAZE + JSON.stringify(HAZES[SK.name]) + String(hazeDraw)].join("#")); }
+  let bimg = null, bfail = !BK;
+  if (BK && BK.hash !== bakeHash()) { bfail = true; document.documentElement.classList.remove("sky-baked");
+    console.warn("sky: the baked " + SK.name + " is stale (run node dev/bake-skies.js); painting it live"); dbg(SK.name + ": baked picture stale, live render"); }
+  if (BK && !bfail) { const im = SK.bakeImg;
+    (im && im.decode ? im.decode() : Promise.reject()).then(() => { const was = bimg; bimg = im; if (!was && lastFit !== false) emit(); }, () => { bfail = true; document.documentElement.classList.remove("sky-baked"); dbg(SK.name + ": baked picture failed to load"); emit(); }); }
+  let lastFit; const bakeFits = (w, h) => lastFit = (w < 700) === !!BK.phone && Math.min(w / h, BK.w / BK.h) / Math.max(w / h, BK.w / BK.h) >= .72;
+  function setPlace(lat, lon) { if (place && place.sure) return; place = { lat, lon, sure: true }; placeOk(place); if (PLACED) emit(); }
   function render(w, h, K) {
+    if (gated) return document.documentElement.classList.contains("glsk") ? null : pstub();   // night / orbit: held until it can paint once, complete
+    if (BK && !bfail && bakeFits(w, h)) {
+      if (!bimg && SK.bakeImg.complete && SK.bakeImg.naturalWidth) bimg = SK.bakeImg;   // already here: no need to wait for decode()'s answer
+      if (!bimg) return document.documentElement.classList.contains("glsk") ? null : pstub();
+      const W = Math.round(w * K), Hh = Math.round(h * K), out = document.createElement("canvas"); out.width = W; out.height = Hh;
+      const x = out.getContext("2d"), iw = bimg.naturalWidth, ih = bimg.naturalHeight, s = Math.max(W / iw, Hh / ih);
+      x.imageSmoothingQuality = "high"; x.drawImage(bimg, (W - iw * s) / 2, (Hh - ih * s) / 2, iw * s, ih * s);
+      const c = Math.max(w / BK.w, h / BK.h), light = BK.l ? { x: BK.l[0] * c + (w - BK.w * c) / 2, y: BK.l[1] * c + (h - BK.h * c) / 2 } : null;
+      dbg(`${SK.name}: baked ${BK.f} → ${w}x${h} @${K}`);
+      return finish(out, x, light, w, h);
+    }
     if (!PCACHE || lost) return render1(w, h, K);
     const key = SK.name + "-" + phash([PSRC, w, h, K, SK.seed || 0].join("|"));
     const m = pmem.get(key); if (m) return finish(m.out, m.out.getContext("2d"), m.light, w, h);
@@ -349,6 +404,13 @@
     dbg(`${SK.name}: ${w}x${h} @${K} ${r ? "ok" : "no picture"} ${Math.round(performance.now() - t0)} ms`);
     return r;
   }
+  function hazeDraw(gl, u, w, h, x, P) {
+    const Z = HAZES[SK.name], sun = [w * Z.at[0], h * Z.at[1]], sr = Math.max(12, Math.min(w, h) * Z.r);
+    gl.uniform2f(u("uSun"), ...sun); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uRing"), Z.ring);
+    [["uTop", Z.top], ["uMid", Z.mid], ["uLow", Z.low], ["uSunC", Z.sun], ["uGlow", Z.glow], ["uPl", Z.pl], ["uBand", Z.band]].forEach(([k, v]) => gl.uniform3f(u(k), ...v));
+    gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
+    return { x: sun[0], y: sun[1] };
+  }
   function render0(w, h, K) {
     const P = painter(); if (!P) return null;
     const W = Math.round(w * K), Hh = Math.round(h * K), { gl, u } = P;
@@ -365,11 +427,7 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
       light = { x: sun[0], y: sun[1] };
     } else if (HAZES[SK.name]) {
-      const Z = HAZES[SK.name], sun = [w * Z.at[0], h * Z.at[1]], sr = Math.max(12, Math.min(w, h) * Z.r);
-      gl.uniform2f(u("uSun"), ...sun); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uRing"), Z.ring);
-      [["uTop", Z.top], ["uMid", Z.mid], ["uLow", Z.low], ["uSunC", Z.sun], ["uGlow", Z.glow], ["uPl", Z.pl], ["uBand", Z.band]].forEach(([k, v]) => gl.uniform3f(u(k), ...v));
-      gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
-      light = { x: sun[0], y: sun[1] };
+      light = hazeDraw(gl, u, w, h, x, P);
     } else {
       const pl = place || { lat: 45, lon: 0 }, t = astro(now(), pl.lat, pl.lon), M = t.moon;
       const ready = !!place;
@@ -417,7 +475,7 @@
         }
         // beyond the catalogue (fainter than 6th magnitude): filled in where the Milky Way says the stars are dense.
         // these are statistical, not real positions; every star brighter than 6 above is a real one
-        const mwc = A.mw ? A.mw.getContext("2d").getImageData(0, 0, A.mw.width, A.mw.height).data : null, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+        const mwc = A.mwd, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
         const nF = mwc ? Math.round(w * h / 140 * (1 - .85 * mk)) : 0;   // (the stars can arrive before the Milky Way picture)
         for (let k = 0; k < nF; k++) {
           const sx = rnd() * w, sy = rnd() * h, [alt, az] = unscr(sx, sy); if (alt < 1) continue;
@@ -482,7 +540,7 @@
   }
 
   window.SKYPIC = {
-    render, on: f => listeners.push(f), get last() { return last; }, get mw() { return A.mw; },
-    place: (lat, lon) => { if (place && place.sure) return; place = { lat, lon, sure: true }; if (SK.name === "night" || (SC && SC.place)) emit(); },
+    render, bakeHash, on: f => listeners.push(f), get last() { return last; }, get mw() { return A.mw; },
+    place: (lat, lon) => setPlace(lat, lon),
   };
 })();

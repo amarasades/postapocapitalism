@@ -53,7 +53,8 @@ const INIT = () => {
       await page.waitForFunction(() => document.querySelector(".mark.ready"), null, { timeout: 40000 }).catch(() => {});
       await page.waitForTimeout(2500);
       const a = await page.evaluate(() => { const p = performance.getEntriesByType("paint").find(e => e.name === "first-contentful-paint"), nav = performance.getEntriesByType("navigation")[0];
-        return { fcp: Math.round(p ? p.startTime : -1), dcl: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd), ...JSON.parse(JSON.stringify(window.__perf)) }; });
+        const gi = performance.getEntriesByType("resource").find(e => /ground\/baked\/.*\.jpg/.test(e.name));   // the baked ground (GBAKE): when its bytes were in
+        return { fcp: Math.round(p ? p.startTime : -1), dcl: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd), gimg: gi ? Math.round(gi.responseEnd) : "-", ...JSON.parse(JSON.stringify(window.__perf)) }; });
       // then scroll the card into view and see how long until its ground is there
       const t0 = await page.evaluate(() => { const c = document.querySelector(".paper"); c.scrollIntoView({ block: "center" }); return performance.now(); });
       await page.waitForFunction(n => window.__perf.ev.filter(e => e[0] === "ground").length > n, a.ev.filter(e => e[0] === "ground").length, { timeout: 15000 }).catch(() => {});
@@ -63,10 +64,10 @@ const INIT = () => {
       const sum = l => l.reduce((s, x) => s + x[1], 0), first = k => (a.ev.find(e => e[0] === k) || [])[1] ?? "-";
       const sky = a.ev.filter(e => e[0] === "sky").map(e => `${e[2][0]}+${e[2][1]}${e[2][2] ? "" : "(null)"}`).join(" ");
       const afterScroll = g.find(e => e[1] >= t0);
-      rows.push({ cfg, visit, fcp: a.fcp, load: a.load, ltN: before.length, ltSum: sum(before), ltMax: Math.max(0, ...before.map(x => x[1])), letter: first("letter"),
+      rows.push({ cfg, visit, fcp: a.fcp, load: a.load, gimg: a.gimg, ltN: before.length, ltSum: sum(before), ltMax: Math.max(0, ...before.map(x => x[1])), letter: first("letter"),
         ground: g.map(e => e[1]).join(","), groundAfterScroll: afterScroll ? afterScroll[1] - Math.round(t0) : "-", ltScroll: sum(ltAll.filter(x => x[0] >= t0)), sky });
       const r = rows[rows.length - 1];
-      console.log(`${label} ${cfg} ${visit}: fcp ${r.fcp} load ${r.load} | long tasks ${r.ltN} sum ${r.ltSum} max ${r.ltMax} | letter ${r.letter} | ground at ${r.ground || "-"} (after scroll +${r.groundAfterScroll}, long ${r.ltScroll}) | sky ${sky}`);
+      console.log(`${label} ${cfg} ${visit}: fcp ${r.fcp} load ${r.load} | long tasks ${r.ltN} sum ${r.ltSum} max ${r.ltMax} | letter ${r.letter} | ground at ${r.ground || "-"} (baked image in ${r.gimg}) (after scroll +${r.groundAfterScroll}, long ${r.ltScroll}) | sky ${sky}`);
       await page.close();
     }
     await ctx.close();

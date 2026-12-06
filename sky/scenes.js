@@ -464,7 +464,45 @@
     const hits = d => { const b = O[0] * d[0] + O[1] * d[1] + O[2] * d[2], c = O[0] * O[0] + O[1] * O[1] + O[2] * O[2] - 1.012; return b * b - c > 0 && b < 0; };
     return { fov, O, F, Rt, Up, sun, dir, proj, hits, tq };
   };
+  // the detailed patch: the 2x2 block of 30° tiles round the visitor, fetched once, put together, uploaded (by draw). night = Black
+  // Marble 2012 (n), day = Blue Marble NG May 2004 (d); each kind on its own, so a failed one doesn't stop the other.
+  // by day a second copy blurred to the global day texture's resolution (60° of it is 341 px) gives the detail's base.
+  // started by sky.js as soon as the visitor's place is known (prefetch), so the first paint already has it
+  const orbitFetch = (pl, sunv, base, A, emit) => {
+    const ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
+    if (!((pl.sure || pl.timed) && orbitPatch.key !== key && !orbitPatch.busy)) return orbitPatch.p || Promise.resolve();   // only once the place is known (or given up on): a guess fetched the wrong tiles first
+    const P = orbitPatch = { key, busy: sunv ? 2 : 1, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3] };
+    const block = k => Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
+      return fetch(base + "earth/" + k + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); }))
+      .then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
+        bm.forEach((m, k2) => { c2.drawImage(m, (k2 % 2) * 2048, (k2 >> 1) * 2048, 2048, 2048); m.close && m.close(); }); return cv; });
+    let fin; P.p = new Promise(f => { fin = f; });
+    const done = () => { P.busy--; if (P === orbitPatch) emit(); if (!P.busy) fin(); };
+    block("n").then(cv => { P.cv = cv; }).catch(() => {}).then(done);
+    if (sunv) block("d").then(cv => { const lo = document.createElement("canvas"); lo.width = lo.height = 512; const c3 = lo.getContext("2d");
+      c3.imageSmoothingQuality = "high";
+      // 4096 → 1024 → 341 (the global's texel) → 512 to keep it a power of two; halving first so the downscale averages
+      const mid = document.createElement("canvas"); mid.width = mid.height = 1024; const cm = mid.getContext("2d"); cm.imageSmoothingQuality = "high"; cm.drawImage(cv, 0, 0, 1024, 1024);
+      const sm = document.createElement("canvas"); sm.width = sm.height = 341; const cs = sm.getContext("2d"); cs.imageSmoothingQuality = "high"; cs.drawImage(mid, 0, 0, 341, 341);
+      c3.drawImage(sm, 0, 0, 512, 512); P.dcv = cv; P.dlo = lo;
+      // the patch's open-sea colour in the global day texture: the median of its pixels where the patch is open sea
+      // (far enough from land that the 20 km blur hasn't reached) and no cloud
+      try { const G = A.day, gw = G.width, gh = G.height, n = Math.round(gw / 6), x0 = (((ci * 30) % 360 + 360) % 360) / 360 * gw, y0 = rj * 30 / 180 * gh;
+        const gc = document.createElement("canvas"); gc.width = gc.height = n; const cg = gc.getContext("2d");
+        cg.drawImage(G, -x0, -y0); cg.drawImage(G, gw - x0, -y0);
+        const gd = cg.getImageData(0, 0, n, n).data, md = cs.getImageData(0, 0, 341, 341).data, v = [[], [], []];
+        for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) { const m = (Math.min(340, Math.round(yy * 341 / n)) * 341 + Math.min(340, Math.round(xx * 341 / n))) * 4, o = (yy * n + xx) * 4;
+          if (Math.abs(md[m] - 52) + Math.abs(md[m + 1] - 107) + Math.abs(md[m + 2] - 130) > 9 || gd[o] + gd[o + 1] + gd[o + 2] > 360) continue;
+          v[0].push(gd[o]); v[1].push(gd[o + 1]); v[2].push(gd[o + 2]); }
+        if (v[0].length > 30) P.sea = v.map(a => (a.sort((p, q) => p - q), a[a.length >> 1] / 255)); } catch (e) {}
+    }).catch(() => {}).then(done);
+    return orbitPatch.p;
+  };
+  const orbitSunv = sky => { if (!new URLSearchParams(location.search).has("orbitlive") || !sky || !sky.astro) return null;
+    const t = sky.astro(sky.now(), 0, 0), R = Math.PI / 180, la = t.sun.dec * R, lo = (t.sun.ra - t.lst) * R;
+    return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; };
   S.orbit = {
+    prefetch: ({ place, base, SA, emit, sky }) => orbitFetch(place, orbitSunv(sky), base, SA, emit),
     assets: { night: "earth-night.jpg", day: "earth-day.jpg" }, place: 1, stars: 1,
     fs: `
     uniform vec3 uO, uF, uRt, uUp, uSun; uniform float uFov; uniform sampler2D uNight, uDay, uPatch, uDayP, uDayL; uniform float uTex, uHasP, uHasD; uniform vec4 uPB; uniform vec3 uSeaC;
@@ -546,43 +584,12 @@
       // the real Sun (owner, Dec 6: "if it's day, it's going to be day on the globe"): the subsolar point now, in the planet's
       // frame (x toward 0°N 0°E, z north). owner (Dec 6, later): too slow, back to always night with the staged dawn on
       // the right; the real Sun and the daytime tiles only with ?orbitlive
-      const sunv = (() => { if (!new URLSearchParams(location.search).has("orbitlive") || !sky || !sky.astro) return null;
-        const t = sky.astro(sky.now(), 0, 0), R = Math.PI / 180, la = t.sun.dec * R, lo = (t.sun.ra - t.lst) * R;
-        return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; })();
+      const sunv = orbitSunv(sky);
       window.__orbitSun = sunv;
       const cam = orbitCam(w, h, place, sunv);
       if (!orbitTex && A.night && A.day) orbitTex = [tex(gl, 0, A.night), tex(gl, 1, A.day)];
       gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1i(u("uDayP"), 3); gl.uniform1i(u("uDayL"), 4); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
-      // the detailed patch: the 2x2 block of 30° tiles round the visitor, fetched once, put together, uploaded. night = Black
-      // Marble 2012 (n), day = Blue Marble NG May 2004 (d); each kind on its own, so a failed one doesn't stop the other.
-      // by day a second copy blurred to the global day texture's resolution (60° of it is 341 px) gives the detail's base
-      const pl = place, ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
-      if ((pl.sure || pl.timed) && orbitPatch.key !== key && !orbitPatch.busy) {   // only once the place is known (or given up on): a guess fetched the wrong tiles first
-        const P = orbitPatch = { key, busy: sunv ? 2 : 1, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3] };
-        const block = k => Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
-          return fetch(base + "earth/" + k + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); }))
-          .then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
-            bm.forEach((m, k2) => { c2.drawImage(m, (k2 % 2) * 2048, (k2 >> 1) * 2048, 2048, 2048); m.close && m.close(); }); return cv; });
-        const done = () => { P.busy--; if (P === orbitPatch) emit(); };
-        block("n").then(cv => { P.cv = cv; }).catch(() => {}).then(done);
-        if (sunv) block("d").then(cv => { const lo = document.createElement("canvas"); lo.width = lo.height = 512; const c3 = lo.getContext("2d");
-          c3.imageSmoothingQuality = "high";
-          // 4096 → 1024 → 341 (the global's texel) → 512 to keep it a power of two; halving first so the downscale averages
-          const mid = document.createElement("canvas"); mid.width = mid.height = 1024; const cm = mid.getContext("2d"); cm.imageSmoothingQuality = "high"; cm.drawImage(cv, 0, 0, 1024, 1024);
-          const sm = document.createElement("canvas"); sm.width = sm.height = 341; const cs = sm.getContext("2d"); cs.imageSmoothingQuality = "high"; cs.drawImage(mid, 0, 0, 341, 341);
-          c3.drawImage(sm, 0, 0, 512, 512); P.dcv = cv; P.dlo = lo;
-          // the patch's open-sea colour in the global day texture: the median of its pixels where the patch is open sea
-          // (far enough from land that the 20 km blur hasn't reached) and no cloud
-          try { const G = A.day, gw = G.width, gh = G.height, n = Math.round(gw / 6), x0 = (((ci * 30) % 360 + 360) % 360) / 360 * gw, y0 = rj * 30 / 180 * gh;
-            const gc = document.createElement("canvas"); gc.width = gc.height = n; const cg = gc.getContext("2d");
-            cg.drawImage(G, -x0, -y0); cg.drawImage(G, gw - x0, -y0);
-            const gd = cg.getImageData(0, 0, n, n).data, md = cs.getImageData(0, 0, 341, 341).data, v = [[], [], []];
-            for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) { const m = (Math.min(340, Math.round(yy * 341 / n)) * 341 + Math.min(340, Math.round(xx * 341 / n))) * 4, o = (yy * n + xx) * 4;
-              if (Math.abs(md[m] - 52) + Math.abs(md[m + 1] - 107) + Math.abs(md[m + 2] - 130) > 9 || gd[o] + gd[o + 1] + gd[o + 2] > 360) continue;
-              v[0].push(gd[o]); v[1].push(gd[o + 1]); v[2].push(gd[o + 2]); }
-            if (v[0].length > 30) P.sea = v.map(a => (a.sort((p, q) => p - q), a[a.length >> 1] / 255)); } catch (e) {}
-        }).catch(() => {}).then(done);
-      }
+      orbitFetch(place, sunv, base, A, emit);
       if (orbitPatch.cv && !orbitPatch.up) { tex(gl, 2, orbitPatch.cv); orbitPatch.up = true; orbitPatch.cv = 1; }
       if (orbitPatch.dcv && !orbitPatch.dup) { tex(gl, 3, orbitPatch.dcv); tex(gl, 4, orbitPatch.dlo); orbitPatch.dup = true; orbitPatch.dcv = orbitPatch.dlo = 1; }
       gl.uniform1f(u("uHasP"), orbitPatch.up ? 1 : 0); gl.uniform1f(u("uHasD"), orbitPatch.dup ? 1 : 0); gl.uniform3f(u("uSeaC"), ...(orbitPatch.sea || [.16, .41, .49])); if (orbitPatch.b) gl.uniform4f(u("uPB"), ...orbitPatch.b);

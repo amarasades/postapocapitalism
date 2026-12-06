@@ -85,12 +85,41 @@
   if (name === "random" || (!name && SKY_ROTATE)) { try { last = localStorage.getItem("pac-sky") || ""; } catch (e) {}
     const set = (name === "random" ? LIVE : ROT).filter(n => n !== last); name = set[Math.floor(Math.random() * set.length)]; try { localStorage.setItem("pac-sky", name); } catch (e) {} }
   if (!P[name]) name = "dust";
+  // BAKED (Dec 6, owner: the background must be immediate): deep and bloom painted ahead of time by sky/sky.js's own code
+  // (node dev/bake-skies.js writes this line; don't edit it by hand). per scene: hash = the scene code that was baked, v =
+  // one entry per seed, d / w / t / p = 16:10, 16:9, 4:3, phone picture: f file in sky/baked/, w h its css size, l the light's spot there,
+  // s the page's sky stops read from it. one is picked (never the same twice in a row), shown as .sky's background the
+  // moment it's downloaded, and sky.js uses it instead of running the shader. ?skyseed= or ?skylive paint live
+  const BAKED = /*BAKED*/{"bloom":{"hash":"ad4b406e8c75a8113gw","v":[{"seed":8.4,"d":{"f":"bloom-0-d.webp","w":1440,"h":900,"l":[1065.6,243],"s":[[0,[28,52,45]],[0.28,[72,98,70]],[0.55,[103,129,87]],[0.78,[140,151,107]],[1,[43,45,28]]]},"w":{"f":"bloom-0-w.webp","w":1600,"h":900,"l":[1184,243],"s":[[0,[29,53,46]],[0.28,[70,96,68]],[0.55,[99,126,83]],[0.78,[142,153,109]],[1,[45,46,29]]]},"t":{"f":"bloom-0-t.webp","w":1200,"h":900,"l":[888,243],"s":[[0,[27,50,42]],[0.28,[72,97,70]],[0.55,[108,132,92]],[0.78,[137,149,105]],[1,[44,46,29]]]},"p":{"f":"bloom-0-p.webp","w":430,"h":932,"l":[318.2,251.6],"s":[[0,[27,50,42]],[0.28,[73,97,69]],[0.55,[104,128,89]],[0.78,[137,149,105]],[1,[44,46,29]]]}},{"seed":23.9,"d":{"f":"bloom-1-d.webp","w":1440,"h":900,"l":[1065.6,243],"s":[[0,[29,55,47]],[0.28,[70,96,69]],[0.55,[94,124,78]],[0.78,[141,152,108]],[1,[44,45,28]]]},"w":{"f":"bloom-1-w.webp","w":1600,"h":900,"l":[1184,243],"s":[[0,[30,55,48]],[0.28,[70,95,68]],[0.55,[94,123,77]],[0.78,[140,152,108]],[1,[44,46,29]]]},"t":{"f":"bloom-1-t.webp","w":1200,"h":900,"l":[888,243],"s":[[0,[28,52,45]],[0.28,[72,97,70]],[0.55,[96,126,79]],[0.78,[139,151,107]],[1,[43,45,28]]]},"p":{"f":"bloom-1-p.webp","w":430,"h":932,"l":[318.2,251.6],"s":[[0,[29,52,44]],[0.28,[79,105,75]],[0.55,[94,124,77]],[0.78,[143,154,110]],[1,[43,45,28]]]}},{"seed":51.3,"d":{"f":"bloom-2-d.webp","w":1440,"h":900,"l":[1065.6,243],"s":[[0,[29,53,45]],[0.28,[67,91,65]],[0.55,[96,119,82]],[0.78,[125,137,95]],[1,[44,46,29]]]},"w":{"f":"bloom-2-w.webp","w":1600,"h":900,"l":[1184,243],"s":[[0,[27,50,43]],[0.28,[67,92,66]],[0.55,[96,119,82]],[0.78,[126,138,96]],[1,[44,46,29]]]},"t":{"f":"bloom-2-t.webp","w":1200,"h":900,"l":[888,243],"s":[[0,[28,52,44]],[0.28,[65,89,63]],[0.55,[99,123,84]],[0.78,[127,138,96]],[1,[44,46,29]]]},"p":{"f":"bloom-2-p.webp","w":430,"h":932,"l":[318.2,251.6],"s":[[0,[29,52,44]],[0.28,[77,103,73]],[0.55,[98,122,83]],[0.78,[122,139,90]],[1,[44,46,29]]]}},{"seed":88.6,"d":{"f":"bloom-3-d.webp","w":1440,"h":900,"l":[1065.6,243],"s":[[0,[27,49,42]],[0.28,[70,95,68]],[0.55,[104,128,88]],[0.78,[132,143,100]],[1,[44,46,29]]]},"w":{"f":"bloom-3-w.webp","w":1600,"h":900,"l":[1184,243],"s":[[0,[25,47,41]],[0.28,[71,97,70]],[0.55,[101,124,86]],[0.78,[131,142,99]],[1,[44,46,29]]]},"t":{"f":"bloom-3-t.webp","w":1200,"h":900,"l":[888,243],"s":[[0,[28,51,44]],[0.28,[69,93,66]],[0.55,[107,132,91]],[0.78,[130,141,99]],[1,[44,46,29]]]},"p":{"f":"bloom-3-p.webp","w":430,"h":932,"l":[318.2,251.6],"s":[[0,[28,52,44]],[0.28,[75,100,71]],[0.55,[105,130,90]],[0.78,[138,149,106]],[1,[44,46,29]]]}}]},"deep":{"hash":"5525fdb02d2462a9pvv","v":[{"seed":12.37,"d":{"f":"deep-0-d.webp","w":1440,"h":900,"l":[920.7,-203],"s":[[0,[145,131,107]],[0.28,[16,51,57]],[0.55,[9,45,52]],[0.78,[6,26,27]],[1,[27,66,59]]]},"w":{"f":"deep-0-w.webp","w":1600,"h":900,"l":[1000.7,-203],"s":[[0,[135,126,104]],[0.28,[15,50,56]],[0.55,[9,49,57]],[0.78,[10,32,32]],[1,[18,46,43]]]},"t":{"f":"deep-0-t.webp","w":1200,"h":900,"l":[800.7,-203],"s":[[0,[144,130,106]],[0.28,[22,56,60]],[0.55,[11,47,53]],[0.78,[6,27,31]],[1,[8,24,24]]]},"p":{"f":"deep-0-p.webp","w":430,"h":932,"l":[404,-203.4],"s":[[0,[137,130,107]],[0.28,[33,72,70]],[0.55,[13,37,34]],[0.78,[3,11,10]],[1,[16,33,30]]]}},{"seed":31.6,"d":{"f":"deep-1-d.webp","w":1440,"h":900,"l":[920.7,-203],"s":[[0,[133,121,99]],[0.28,[25,64,61]],[0.55,[8,38,41]],[0.78,[5,24,27]],[1,[5,20,22]]]},"w":{"f":"deep-1-w.webp","w":1600,"h":900,"l":[1000.7,-203],"s":[[0,[126,115,94]],[0.28,[21,54,54]],[0.55,[12,41,42]],[0.78,[5,24,27]],[1,[5,19,21]]]},"t":{"f":"deep-1-t.webp","w":1200,"h":900,"l":[800.7,-203],"s":[[0,[150,134,109]],[0.28,[22,57,56]],[0.55,[10,43,47]],[0.78,[7,28,31]],[1,[5,15,16]]]},"p":{"f":"deep-1-p.webp","w":430,"h":932,"l":[404,-203.4],"s":[[0,[155,142,116]],[0.28,[23,56,56]],[0.55,[11,32,30]],[0.78,[4,14,14]],[1,[5,14,15]]]}},{"seed":46.2,"d":{"f":"deep-2-d.webp","w":1440,"h":900,"l":[920.7,-203],"s":[[0,[46,88,83]],[0.28,[35,86,81]],[0.55,[12,41,44]],[0.78,[4,24,27]],[1,[12,36,35]]]},"w":{"f":"deep-2-w.webp","w":1600,"h":900,"l":[1000.7,-203],"s":[[0,[34,71,70]],[0.28,[23,60,61]],[0.55,[10,43,47]],[0.78,[15,39,36]],[1,[14,38,36]]]},"t":{"f":"deep-2-t.webp","w":1200,"h":900,"l":[800.7,-203],"s":[[0,[150,137,112]],[0.28,[28,72,74]],[0.55,[9,38,42]],[0.78,[5,25,30]],[1,[10,29,28]]]},"p":{"f":"deep-2-p.webp","w":430,"h":932,"l":[404,-203.4],"s":[[0,[41,78,77]],[0.28,[20,47,44]],[0.55,[7,25,24]],[0.78,[3,9,9]],[1,[45,83,72]]]}},{"seed":70.8,"d":{"f":"deep-3-d.webp","w":1440,"h":900,"l":[920.7,-203],"s":[[0,[133,121,99]],[0.28,[16,52,57]],[0.55,[9,37,39]],[0.78,[3,18,21]],[1,[39,86,77]]]},"w":{"f":"deep-3-w.webp","w":1600,"h":900,"l":[1000.7,-203],"s":[[0,[123,114,94]],[0.28,[15,51,56]],[0.55,[10,41,42]],[0.78,[7,29,28]],[1,[15,40,38]]]},"t":{"f":"deep-3-t.webp","w":1200,"h":900,"l":[800.7,-203],"s":[[0,[140,126,103]],[0.28,[32,81,83]],[0.55,[11,45,49]],[0.78,[6,28,30]],[1,[7,24,24]]]},"p":{"f":"deep-3-p.webp","w":430,"h":932,"l":[404,-203.4],"s":[[0,[146,138,115]],[0.28,[24,59,62]],[0.55,[10,28,28]],[0.78,[3,10,10]],[1,[30,59,51]]]}}]}}/*/BAKED*/;
+  let bk = null; const B = BAKED[name];
+  if (B && !["skyseed", "skylive", "deep", "clouds", "skynocache"].some(k => q.has(k))) {
+    // phones (under 700 px wide, the scenes frame them differently) get p, other screens the nearest of d 16:10, w 16:9,
+    // t 4:3; only if it covers the screen losing at most 28% either way (sky.js checks the same: a portrait tablet or an
+    // ultrawide gets the live paint)
+    const ph = innerWidth < 700, ar = innerWidth / innerHeight, fit = e => Math.min(ar, e.w / e.h) / Math.max(ar, e.w / e.h);
+    const k = (ph ? ["p"] : ["d", "w", "t"]).filter(k => B.v[0][k]).sort((a, b) => fit(B.v[0][b]) - fit(B.v[0][a]))[0];
+    const vs = k && fit(B.v[0][k]) >= .72 ? B.v.map((v, i) => [v, i]).filter(([v]) => v[k]) : [];
+    let lb = ""; try { lb = localStorage.getItem("pac-skybake-" + name) || ""; } catch (e) {}
+    const pool = vs.length > 1 ? vs.filter(([, i]) => String(i) !== lb) : vs;
+    if (pool.length) { const [v, i] = pool[Math.floor(Math.random() * pool.length)]; try { localStorage.setItem("pac-skybake-" + name, String(i)); } catch (e) {}
+      bk = { ...v[k], phone: ph, hash: B.hash, seed: v.seed }; }
+  }
   // SEED_REUSE (off; owner's call): a painted scene is cached per seed (sky/sky.js), but the seed is new on every visit, so
   // the cache only pays off for ?skyseed=. true = a returning visitor gets the seed of the last picture stored for this
   // scene (the same cloud layout / drowned avenue as last time, but instant, no shader run)
   const SEED_REUSE = false; let seed0 = null; if (SEED_REUSE) try { seed0 = localStorage.getItem("pac-skyseed-" + name); } catch (e) {}
-  const S = window.SKY = { name, ...P[name], gl: name !== "dust", seed: +(q.get("skyseed") || seed0 || (Math.random() * 97).toFixed(2)) }, R = document.documentElement, st = R.style;
+  const S = window.SKY = { name, ...P[name], gl: name !== "dust", seed: bk ? bk.seed : +(q.get("skyseed") || seed0 || (Math.random() * 97).toFixed(2)) }, R = document.documentElement, st = R.style;
   if (!S.gl) return;
+  if (bk) { const src = "sky/baked/" + bk.f, im = S.bakeImg = new Image(), css = document.createElement("style");
+    S.baked = bk; S.stops = bk.s; im.fetchPriority = "high"; im.src = src;   // the same request feeds the CSS below and sky.js
+    css.textContent = `html.sky-baked .sky { background-image: url("${src}"), linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 28%, var(--sky-3) 55%, var(--sky-4) 78%, var(--haze) 100%); background-size: cover, auto; background-position: center; background-repeat: no-repeat; } html.sky-baked .sun { visibility: hidden; }`;
+    document.head.append(css); R.classList.add("sky-baked"); }
+  // night and orbit (Dec 6, for speed): their files and the visitor's place are asked for here, at the top of the page, all
+  // at once, instead of when sky/sky.js runs at the end of it (SKY.pre: file → Promise<Blob>; SKY.geo: GeoJS's answer,
+  // a second request to the same service the forecast asks, which only starts once the page has loaded)
+  const PRE = { night: ["stars.json", "milkyway.jpg", "moon.jpg", "moon-relief.jpg"], orbit: ["earth-night.jpg", "earth-day.jpg", "stars.json", "moon.jpg", "moon-relief.jpg"] }[name];
+  if (PRE && window.fetch) { S.pre = {}; PRE.forEach(f => { S.pre[f] = fetch("sky/" + f).then(r => r.ok ? r.blob() : Promise.reject()); S.pre[f].catch(() => {}); });
+    if (!q.get("skyplace")) { S.geo = fetch("https://get.geojs.io/v1/ip/geo.json").then(r => r.ok ? r.json() : Promise.reject()); S.geo.catch(() => {}); } }
   const hex = c => "#" + c.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""), rgba = c => `rgba(${c.join(",")})`;
   ["--sky-1", "--sky-2", "--sky-3", "--sky-4", "--haze"].forEach((k, i) => st.setProperty(k, hex(S.stops[i][1])));
   const u = S.sun || P.dust_sun; if (u) { st.setProperty("--sun", hex(u.disc)); st.setProperty("--sun-rim", rgba(u.rim)); st.setProperty("--sun-glow", rgba(u.glow));
@@ -472,6 +501,98 @@
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
+<!-- the 3D letter's two big downloads, started now rather than when the module scripts at the end of the body run -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="preload" href="/pac/fold.bin" as="fetch" crossorigin>
+<script>
+// which surface the letter lies on (was picked at the end of the body; here so its baked picture starts downloading with
+// the page). LIVE desk (owner, Nov 27: "push this one on main"): 4 = light oak + green mat + lamp + props. ?desk=1–6
+// still compares, ?desk=0 = the old paper card. ?desk=N / ?ground=N force one. ?ground=random (owner, Nov 29: "users
+// get a different one every time they refresh", once the set is approved) picks desk 4, earth, vitrine or asphalt,
+// never the same twice in a row. to make the rotation the default, change ROTATE to true
+(q => {
+  // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
+  // every refresh, never the same twice in a row. ?ground=random still previews all four
+  const ROTATE = true, LIVE = [0, 1, 4, 7, 5, 6], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+    let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
+  const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
+  window.GROUND_N = n > 0 && n <= 7 ? n : 0;   // 5 moss and fern bed, 6 concrete rubble, 7 the vitrine made more realistic (previews, Dec 6; each in ground/*.js)
+  window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
+
+  /* ---------- GBAKE: the ground as a plain image, there as soon as the page is (Dec 6, owner: "this is a plain enough
+     website where everything should be immediate") ----------
+     every ground in the rotation is drawn by its own generator script (per pixel, 1–3 s of main thread). those stay the
+     source, but `node dev/bake-grounds.js` runs them at a few reference layouts (desktop two-column at 1x and 2x, phones
+     at 360/375/390/412/430 wide, one column at 900) and saves what they draw in ground/baked/; the manifest below says what's there. here
+     the nearest one is picked and preloaded; once the card exists (the script at the end of the body) it's set as the
+     card's background: at a reference layout it IS the generator's picture, elsewhere it's fitted (scaled with the
+     letter, anchored on it, covering the card; the slab desk is stretched to the card, its edge is drawn on it), and the
+     generator never runs. no reference close enough (tablets, very narrow windows), a stale bake (the generator's source
+     hash differs, checked once its script has loaded) or ?nobake = the generator draws as before (GCACHE) */
+  const M = /*GBAKE*/{"v":1,"refs":{"d2":{"vw":1440,"dpr":2,"one":false},"d1":{"vw":1440,"dpr":1,"one":false},"p360":{"vw":360,"dpr":2,"one":true},"p375":{"vw":375,"dpr":2,"one":true},"p390":{"vw":390,"dpr":2,"one":true},"p412":{"vw":412,"dpr":2,"one":true},"p430":{"vw":430,"dpr":2,"one":true},"t768":{"vw":768,"dpr":2,"one":true}},"grounds":{"g5":{"hash":"2ed108166a88749fxen","imgs":{"d2":{"f":"g5-d2.jpg","W":1246,"H":533,"iw":2492,"ih":1066,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":1183},"d1":{"f":"g5-d1.jpg","W":1246,"H":533,"iw":1246,"ih":533,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":317},"p360":{"f":"g5-p360.jpg","W":326,"H":566,"iw":652,"ih":1132,"mark":[29,29,270,218.06],"text":[29,287.06,270,251.95],"kb":375},"p375":{"f":"g5-p375.jpg","W":341,"H":578,"iw":682,"ih":1156,"mark":[29,29,285,230.19],"text":[29,299.19,285,251.95],"kb":400},"p390":{"f":"g5-p390.jpg","W":356,"H":590,"iw":712,"ih":1180,"mark":[29,29,300,242.3],"text":[29,311.3,300,251.95],"kb":426},"p412":{"f":"g5-p412.jpg","W":378,"H":608,"iw":756,"ih":1216,"mark":[29,29,322,260.06],"text":[29,329.06,322,251.95],"kb":463},"p430":{"f":"g5-p430.jpg","W":396,"H":623,"iw":792,"ih":1246,"mark":[29,29,340,274.61],"text":[29,343.61,340,251.95],"kb":493},"t768":{"f":"g5-t768.jpg","W":734,"H":841,"iw":1468,"ih":1682,"mark":[39.39,39.39,657.22,530.83],"text":[39.39,610.22,657.22,193.06],"kb":1102}}},"g7":{"hash":"c80d1ebe90328830w4f","imgs":{"d2":{"f":"g7-d2.jpg","W":1246,"H":533,"iw":2492,"ih":1066,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":189,"ov":"g7-d2-ov.webp","ow":2492,"oh":1066,"ovkb":199},"d1":{"f":"g7-d1.jpg","W":1246,"H":533,"iw":1246,"ih":533,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":51,"ov":"g7-d1-ov.webp","ow":1246,"oh":533,"ovkb":61},"p360":{"f":"g7-p360.jpg","W":326,"H":594,"iw":652,"ih":1188,"mark":[29,57,270,218.06],"text":[29,315.06,270,251.95],"kb":63,"ov":"g7-p360-ov.webp","ow":652,"oh":1188,"ovkb":67},"p375":{"f":"g7-p375.jpg","W":341,"H":606,"iw":682,"ih":1212,"mark":[29,57,285,230.19],"text":[29,327.19,285,251.95],"kb":66,"ov":"g7-p375-ov.webp","ow":682,"oh":1212,"ovkb":74},"p390":{"f":"g7-p390.jpg","W":356,"H":618,"iw":712,"ih":1236,"mark":[29,57,300,242.3],"text":[29,339.3,300,251.95],"kb":71,"ov":"g7-p390-ov.webp","ow":712,"oh":1236,"ovkb":78},"p412":{"f":"g7-p412.jpg","W":378,"H":636,"iw":756,"ih":1272,"mark":[29,57,322,260.06],"text":[29,357.06,322,251.95],"kb":77,"ov":"g7-p412-ov.webp","ow":756,"oh":1272,"ovkb":87},"p430":{"f":"g7-p430.jpg","W":396,"H":651,"iw":792,"ih":1302,"mark":[29,57,340,274.61],"text":[29,371.61,340,251.95],"kb":81,"ov":"g7-p430-ov.webp","ow":792,"oh":1302,"ovkb":96},"t768":{"f":"g7-t768.jpg","W":734,"H":858,"iw":1468,"ih":1716,"mark":[39.39,57,657.22,530.83],"text":[39.39,627.83,657.22,193.06],"kb":173,"ov":"g7-t768-ov.webp","ow":1468,"oh":1716,"ovkb":304}}},"slab1":{"hash":"eedf3303a5bc73627qr","imgs":{"d2":{"f":"slab1-d2.jpg","W":1246,"H":535,"iw":1869,"ih":803,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":112},"d1":{"f":"slab1-d1.jpg","W":1246,"H":535,"iw":1246,"ih":535,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":60},"p360":{"f":"slab1-p360.jpg","W":326,"H":642,"iw":489,"ih":963,"mark":[29,29,270,218.06],"text":[29,287.06,270,251.95],"kb":36},"p375":{"f":"slab1-p375.jpg","W":341,"H":654,"iw":512,"ih":981,"mark":[29,29,285,230.19],"text":[29,299.19,285,251.95],"kb":37},"p390":{"f":"slab1-p390.jpg","W":356,"H":666,"iw":534,"ih":999,"mark":[29,29,300,242.3],"text":[29,311.3,300,251.95],"kb":39},"p412":{"f":"slab1-p412.jpg","W":378,"H":684,"iw":567,"ih":1026,"mark":[29,29,322,260.06],"text":[29,329.06,322,251.95],"kb":43},"p430":{"f":"slab1-p430.jpg","W":396,"H":699,"iw":594,"ih":1049,"mark":[29,29,340,274.61],"text":[29,343.61,340,251.95],"kb":45},"t768":{"f":"slab1-t768.jpg","W":734,"H":957,"iw":1101,"ih":1436,"mark":[39.39,39.39,657.22,530.83],"text":[39.39,610.22,657.22,193.06],"kb":126}}},"g1":{"hash":"bbb3f2d15af8d5cfhts","imgs":{"d2":{"f":"g1-d2.jpg","W":1246,"H":533,"iw":2492,"ih":1066,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":531},"d1":{"f":"g1-d1.jpg","W":1246,"H":533,"iw":1246,"ih":533,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":160},"p360":{"f":"g1-p360.jpg","W":326,"H":566,"iw":652,"ih":1132,"mark":[29,29,270,218.06],"text":[29,287.06,270,251.95],"kb":140},"p375":{"f":"g1-p375.jpg","W":341,"H":578,"iw":682,"ih":1156,"mark":[29,29,285,230.19],"text":[29,299.19,285,251.95],"kb":150},"p390":{"f":"g1-p390.jpg","W":356,"H":590,"iw":712,"ih":1180,"mark":[29,29,300,242.3],"text":[29,311.3,300,251.95],"kb":160},"p412":{"f":"g1-p412.jpg","W":378,"H":608,"iw":756,"ih":1216,"mark":[29,29,322,260.06],"text":[29,329.06,322,251.95],"kb":177},"p430":{"f":"g1-p430.jpg","W":396,"H":623,"iw":792,"ih":1246,"mark":[29,29,340,274.61],"text":[29,343.61,340,251.95],"kb":191},"t768":{"f":"g1-t768.jpg","W":734,"H":841,"iw":1468,"ih":1682,"mark":[39.39,39.39,657.22,530.83],"text":[39.39,610.22,657.22,193.06],"kb":496}}},"g4":{"hash":"eff2c277fc3f586aq2v","imgs":{"d2":{"f":"g4-d2.jpg","W":1246,"H":533,"iw":2492,"ih":1066,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":664},"d1":{"f":"g4-d1.jpg","W":1246,"H":533,"iw":1246,"ih":533,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":179},"p360":{"f":"g4-p360.jpg","W":326,"H":566,"iw":652,"ih":1132,"mark":[29,29,270,218.06],"text":[29,287.06,270,251.95],"kb":188},"p375":{"f":"g4-p375.jpg","W":341,"H":578,"iw":682,"ih":1156,"mark":[29,29,285,230.19],"text":[29,299.19,285,251.95],"kb":202},"p390":{"f":"g4-p390.jpg","W":356,"H":590,"iw":712,"ih":1180,"mark":[29,29,300,242.3],"text":[29,311.3,300,251.95],"kb":213},"p412":{"f":"g4-p412.jpg","W":378,"H":608,"iw":756,"ih":1216,"mark":[29,29,322,260.06],"text":[29,329.06,322,251.95],"kb":233},"p430":{"f":"g4-p430.jpg","W":396,"H":623,"iw":792,"ih":1246,"mark":[29,29,340,274.61],"text":[29,343.61,340,251.95],"kb":248},"t768":{"f":"g4-t768.jpg","W":734,"H":841,"iw":1468,"ih":1682,"mark":[39.39,39.39,657.22,530.83],"text":[39.39,610.22,657.22,193.06],"kb":594}}},"g6":{"hash":"87b25fcf14acf2cewha","imgs":{"d2":{"f":"g6-d2.jpg","W":1246,"H":533,"iw":2492,"ih":1066,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":849},"d1":{"f":"g6-d1.jpg","W":1246,"H":533,"iw":1246,"ih":533,"mark":[65,65,501.39,404.97],"text":[606.39,126.22,576.59,282.53],"kb":170},"p360":{"f":"g6-p360.jpg","W":326,"H":566,"iw":652,"ih":1132,"mark":[29,29,270,218.06],"text":[29,287.06,270,251.95],"kb":203},"p375":{"f":"g6-p375.jpg","W":341,"H":578,"iw":682,"ih":1156,"mark":[29,29,285,230.19],"text":[29,299.19,285,251.95],"kb":221},"p390":{"f":"g6-p390.jpg","W":356,"H":590,"iw":712,"ih":1180,"mark":[29,29,300,242.3],"text":[29,311.3,300,251.95],"kb":240},"p412":{"f":"g6-p412.jpg","W":378,"H":608,"iw":756,"ih":1216,"mark":[29,29,322,260.06],"text":[29,329.06,322,251.95],"kb":269},"p430":{"f":"g6-p430.jpg","W":396,"H":623,"iw":792,"ih":1246,"mark":[29,29,340,274.61],"text":[29,343.61,340,251.95],"kb":293},"t768":{"f":"g6-t768.jpg","W":734,"H":841,"iw":1468,"ih":1682,"mark":[39.39,39.39,657.22,530.83],"text":[39.39,610.22,657.22,193.06],"kb":883}}}}}/*/GBAKE*/;
+  const id = window.GROUND_N ? "g" + window.GROUND_N : window.DESK_N >= 4 && window.DESK_N <= 6 ? "slab" + (window.DESK_N - 3) : "", E = M.grounds && M.grounds[id];
+  if (!E || q.has("nobake")) return;
+  const DIR = "/ground/baked/", dpr = Math.min(2, devicePixelRatio || 1);
+  // the reference for a layout: same column count, nearest card width, then the density nearest the screen's (never
+  // much below it). null when the nearest is too far to scale (down to .68, up to 1.1). one column: rather a narrower
+  // one scaled up (the text wraps more on a narrower card, so a wider reference scaled down comes out too short)
+  const choose = (one, cw) => { let best = null, bs = 1e9;
+    for (const [r, e] of Object.entries(E.imgs)) { const R = M.refs[r]; if (!R || R.one !== one) continue;
+      const k = cw / e.W, s = Math.abs(Math.log(k)) + (one && k < .995 ? .06 : 0) + (R.dpr + .3 < dpr ? .5 : 0) + Math.abs(R.dpr - Math.max(1, dpr > 1.2 ? 2 : 1)) * .01;
+      if (k < .68 || k > 1.1) continue; if (s < bs) { bs = s; best = r; } }
+    return best; };
+  const imgs = {}, bits = {};   // overlay images, decoded once
+  const ovBits = f => bits[f] || (bits[f] = fetch(DIR + f).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).catch(() => null));
+  const preload = r => { const e = E.imgs[r]; if (imgs[r]) return; imgs[r] = 1;
+    const l = document.createElement("link"); l.rel = "preload"; l.as = "image"; l.href = DIR + e.f; document.head.append(l); if (e.ov) ovBits(e.ov); };
+  // a first guess from the window alone (the card is 32 px narrower than the page, at most 1246 px; one column at ≤900)
+  const vw = innerWidth, guess = choose(vw <= 900, Math.min(document.documentElement.clientWidth || vw, 1280) - 34);
+  if (guess) preload(guess);
+  let card = null, cur = null, off = false, ovc = null, seq = 0;
+  const fit = () => {
+    if (!card || off) return;
+    const W = card.clientWidth, H = card.clientHeight; if (W < 50 || H < 50) return;
+    const cr = card.getBoundingClientRect(), mk = card.querySelector(".mark").getBoundingClientRect(), one = innerWidth <= 900;
+    const r = choose(one, W); cur = r;
+    if (!r) return;   // nothing close enough: the generator draws (GBAKE.ok says no); the last fitted picture stays till then
+    preload(r);
+    const e = E.imgs[r], [rx, ry, rw, rh] = e.mark, mx = mk.left - cr.left, my = mk.top - cr.top;
+    let s = 1, ox = 0, oy = 0, sx, sy;
+    if (Math.abs(W - e.W) <= 2 && Math.abs(H - e.H) <= 2 && Math.abs(mx - rx) <= 2 && Math.abs(my - ry) <= 2 && Math.abs(mk.width - rw) <= 2) { sx = W; sy = H; }   // the reference layout: the generator's own picture (stretched by ≤2 px, as the generator would size it)
+    else if (id.startsWith("slab")) { sx = W; sy = H; }   // wood (or lino, steel) stretched to the card: its lit edge stays on the card's edge
+    else {   // scaled with the letter, centred on it, and at least covering the card
+      const ax = mx + mk.width / 2, ay = my + mk.height / 2, bx = rx + rw / 2, by = ry + rh / 2;
+      s = Math.max(mk.width / rw, ax / bx, (W - ax) / (e.W - bx), ay / by, (H - ay) / (e.H - by));
+      // the vitrine's case is built round the letter: if covering the card needs it more than 2% bigger than the letter,
+      // it wouldn't fit the letter any more. the generator draws it then (as before this existed)
+      if (e.ov && s > mk.width / rw * 1.02) { cur = null; return; }
+      ox = ax - s * bx; oy = ay - s * by; sx = e.W * s; sy = e.H * s; }
+    const st = card.style, url = `url("${DIR + e.f}")`;
+    if (st.backgroundImage !== url) st.backgroundImage = url;
+    const px = v => +v.toFixed(2) + "px";   // never 1e-14px (invalid CSS)
+    st.backgroundSize = px(sx) + " " + px(sy); st.backgroundPosition = px(ox) + " " + px(oy); st.backgroundRepeat = "no-repeat";
+    if (e.ov) {   // the vitrine's glass: its own canvas over the 3D letter, as the generator makes it
+      if (!ovc) { ovc = document.createElement("canvas"); ovc.className = "vitrine"; ovc.setAttribute("aria-hidden", "true"); card.append(ovc); }
+      const k = Math.min(devicePixelRatio || 1, 2), n = ++seq, fx = sx / e.W, fy = sy / e.H;
+      ovBits(e.ov).then(bm => { if (!bm || n !== seq || off) return;
+        ovc.width = Math.round(W * k); ovc.height = Math.round(H * k); const x = ovc.getContext("2d");
+        x.setTransform(k, 0, 0, k, 0, 0); x.drawImage(bm, ox, oy, e.W * fx, e.H * fy); });
+    }
+  };
+  window.GBAKE = {
+    id, hash: E.hash,
+    // fitted in the first frame, not now: reading the layout mid-parse forced an extra one (~40 ms)
+    apply(c) { card = c; requestAnimationFrame(fit); let t = 0; const later = () => { clearTimeout(t); t = setTimeout(fit, 120); };
+      addEventListener("resize", later); if ("ResizeObserver" in window) new ResizeObserver(later).observe(c, { box: "border-box" });
+      if (document.fonts) document.fonts.ready.then(fit); },
+    // GCACHE asks before drawing: true = the baked picture stands (same generator source, a layout close enough)
+    ok(gid, v) { if (off || gid !== id) return false; if (v && v !== E.hash) { console.log("ground: baked picture is stale, drawing live (node dev/bake-grounds.js)"); return false; } fit(); return !!cur; },
+    // the generator takes over: stop fitting, take the glass away
+    drop() { off = true; if (card) card.style.backgroundPosition = ""; if (ovc) { ovc.remove(); ovc = null; } },
+  };
+})(new URLSearchParams(location.search));
+</script>
 </head>
 <body>
 
@@ -722,6 +843,14 @@
           <p>We have to live here later.</p>
         </div>
       </div>
+      <script>
+        // owner (Dec 6): the old paper card showed while the chosen ground was still being drawn. give the card the
+        // ground's own plain colour and ink right away, and its baked picture (GBAKE, in the head) if there is one: here,
+        // as soon as the card is parsed, not after the sky scripts below
+        (() => { const card = document.querySelector(".paper"), d = window.DESK_N;
+          if (card && (window.GROUND_N || d)) card.classList.add("gwait", ...(window.GROUND_N ? ["ground", "ground-" + window.GROUND_N] : d >= 4 && d <= 6 ? ["slab", "slab-" + (d - 3)] : ["gdesk"]));
+          if (card && window.GBAKE) GBAKE.apply(card); })();
+      </script>
     </div>
   </section>
 
@@ -747,23 +876,6 @@
 <script src="sky/scenes.js"></script>
 <script src="sky/sky.js"></script>
 <script>
-// LIVE desk (owner, Nov 27: "push this one on main"): 4 = light oak + green mat + lamp + props. ?desk=1–6 still compares, ?desk=0 = the old paper card
-// which surface the letter lies on. ?desk=N / ?ground=N force one. ?ground=random (owner, Nov 29: "users get a different
-// one every time they refresh", once the set is approved) picks desk 4, earth, vitrine or asphalt, never the same twice
-// in a row. to make the rotation the default, change ROTATE to true
-(q => {
-  // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
-  // every refresh, never the same twice in a row. ?ground=random still previews all four
-  const ROTATE = true, LIVE = [0, 1, 4, 7, 5, 6], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
-    let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
-  const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
-  window.GROUND_N = n > 0 && n <= 7 ? n : 0;   // 5 moss and fern bed, 6 concrete rubble, 7 the vitrine made more realistic (previews, Dec 6; each in ground/*.js)
-  window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
-  // owner (Dec 6): the old paper card showed while the chosen ground was still being drawn (it's drawn late, see
-  // GCACHE). Give the card the ground's own plain colour and ink right away instead; the drawn picture replaces it
-  const card = document.querySelector(".paper"), d = window.DESK_N;
-  if (card && (window.GROUND_N || d)) card.classList.add("gwait", window.GROUND_N ? "ground-" + window.GROUND_N : d >= 4 && d <= 6 ? "slab-" + (d - 3) : "gdesk");
-})(new URLSearchParams(location.search));
 (() => {
   const $ = id => document.getElementById(id);
   const NOW_YEAR = new Date().getFullYear();
@@ -1790,7 +1902,11 @@
         // made from a Blob is always origin-clean, in every browser, and Chrome runs the same code. no data: URL → skipped
         const loadImg = src => { if (imgCache.has(src)) return imgCache.get(src);
           const p = new Promise(res => { setTimeout(() => res(null), 1500);
-            try { const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(src); if (!m || !window.createImageBitmap || /svg/.test(m[1])) return res(null);
+            try { const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(src);
+              // the baked ground (GBAKE) is a file on this site: its bytes from the HTTP cache, same Blob route
+              if (!m && window.createImageBitmap && new URL(src, location.href).origin === location.origin && /\.(jpe?g|webp|png)$/i.test(src))
+                return fetch(src).then(r => r.ok ? r.blob() : null).then(b => b ? createImageBitmap(b) : null).then(res, () => res(null));
+              if (!m || !window.createImageBitmap || /svg/.test(m[1])) return res(null);
               let bytes; if (m[2]) { const bin = atob(m[3]); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); }
               else bytes = new TextEncoder().encode(decodeURIComponent(m[3]));
               createImageBitmap(new Blob([bytes], { type: m[1] || "image/png" })).then(res, () => res(null)); } catch (e) { res(null); } });
@@ -1818,7 +1934,8 @@
                 const pat = x.createPattern(tile || grainTile, "repeat");
                 if (!pat) return;
                 const bs = /^([\d.]+)px ([\d.]+)px$/.exec(cs.backgroundSize);   // a single sized layer (the ?desk= image)
-                pat.setTransform?.(new DOMMatrix().translate(X + el.clientLeft, Y + el.clientTop).scale(bs && tile ? +bs[1] / tile.width : 1, bs && tile ? +bs[2] / tile.height : 1));
+                const bp = bs && /^(-?[\d.]+)px (-?[\d.]+)px$/.exec(cs.backgroundPosition);   // the fitted baked ground (GBAKE) is offset
+                pat.setTransform?.(new DOMMatrix().translate(X + el.clientLeft + (bp ? +bp[1] : 0), Y + el.clientTop + (bp ? +bp[2] : 0)).scale(bs && tile ? +bs[1] / tile.width : 1, bs && tile ? +bs[2] / tile.height : 1));
                 x.globalAlpha = op; x.fillStyle = pat; x.fill(path);
               });
             }
@@ -2231,17 +2348,21 @@ window.GCACHE = (() => {
       try {
         await when(card); await fonts(); const v = await vp;
         const K = () => id + "-" + hash([V, id, v, devicePixelRatio, layout(card)].join("#"));
-        while (want) { want = false; await calm(card);
+        while (want) { want = false;
+          // the baked picture (GBAKE, in the head) stands: nothing to draw. asked again on every resize
+          const GB = window.GBAKE; if (GB && GB.ok(id, v)) { last = "baked"; continue; }
+          await calm(card);
           let key = K();
           if (key === last) continue;
           const d = v && await load(key);
           if (want) continue;   // resized meanwhile: start over
           if (!d) { await idle(); if (want) continue; key = K(); if (key === last) continue; }   // only a real draw waits for idle time
-          if (d) { if (key !== K()) { want = true; continue; }
+          if (d) { if (key !== K()) { want = true; continue; } if (GB) GB.drop();
             card.style.backgroundImage = d.bg; card.style.backgroundSize = d.bs;
             if (d.bm && overlay) { const o = overlay(), x = o.getContext("2d"); x.clearRect(0, 0, o.width, o.height); x.drawImage(d.bm, 0, 0); }
             last = key; continue;
           }
+          if (GB) GB.drop();   // the generator takes over (stale bake, or no reference close enough)
           const bg0 = card.style.backgroundImage; draw(); last = key;
           const bg = card.style.backgroundImage; if (!v || !bg || bg === bg0) continue;
           const ovc = overlay && card.querySelector(":scope > canvas.vitrine");
