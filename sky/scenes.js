@@ -64,38 +64,6 @@
         float dd = length(g + o - f); if (dd < m1) { m2 = m1; m1 = dd; } else if (dd < m2) m2 = dd; }
       return exp(-(m2 - m1) * 6.);
     }
-    // giant kelp up the boulevard: one slice facing us every 14 m, a few stalks in each, swaying, blades alternating up them,
-    // a gas float at each blade's foot. returns colour and cover (premultiplied); fp = a pixel's size there, in metres
-    vec4 kelp(vec3 hp, float k, float fp){
-      float cw = 7., ci = floor(hp.x / cw); vec4 acc = vec4(0.);
-      for (int m = -1; m <= 1; m++) {
-        float id = ci + float(m), hk = hash(vec2(id, k * 1.7 + uSeed));
-        if (hk > .26 || abs((id + .5) * cw) > 34.) continue;
-        float top = 14. + 55. * hash(vec2(id, k + 3.3)), y = hp.y; if (y > top + 3. || y < 0.) continue;
-        float ph = hash(vec2(id, k + 7.1)) * 6.28, x0 = (id + .2 + .6 * hash(vec2(id, k + 5.))) * cw;
-        float sx = x0 + sin(y * .07 + ph) * 2.2 * (y / 60.) + sin(y * .21 + ph * 2.) * .5;
-        float aa = fp * 1.2 + .01, cov = 0.;
-        cov = max(cov, smoothstep(.18 + aa, .18, abs(hp.x - sx)) * step(y, top));
-        // blades: long wavy ribbons streaming off the stalk with the current (all to one side, a little up), a float at each foot
-        float j = floor(y / 1.1);
-        for (int b = 0; b < 5; b++) {
-          float jb = j - float(b), yb = jb * 1.1, hb = hash(vec2(jb, id + k));
-          if (yb < 1.5 || yb > top || hb < .25) continue;
-          float bx = x0 + sin(yb * .07 + ph) * 2.2 * (yb / 60.) + sin(yb * .21 + ph * 2.) * .5;
-          vec2 q = vec2(hp.x - bx, y - yb); float an = .75 + .55 * hb + (yb > top - 6. ? -.5 : 0.);
-          vec2 ax = vec2(sin(an), cos(an)); float t = dot(q, ax), L = 2.8 + 2.5 * hash(vec2(jb, id + 2.));
-          float wd = dot(q, vec2(ax.y, -ax.x)) - sin(t * 1.2 + hb * 6.) * .35 * (t / L);
-          float wb = .3 * pow(sin(3.1416 * clamp(t / L, 0., 1.)), .6) * (1. + .25 * sin(t * 11. + hb * 9.));
-          cov = max(cov, smoothstep(aa, -aa, abs(wd) - wb) * step(0., t) * step(t, L) * .85);
-          cov = max(cov, smoothstep(.16 + aa, .16, length(q - ax * .12)));
-        }
-        acc.a = max(acc.a, cov * (.9 - .5 * smoothstep(top - 8., top + 3., y) * 0.));
-      }
-      // olive brown, glowing gold where the light comes through from above
-      float dl = exp(-(SURF - hp.y) * .0075);
-      vec3 col = vec3(.035, .04, .015) + vec3(.4, .36, .1) * dl * (.35 + .65 * smoothstep(0., 60., hp.y));
-      return vec4(col * acc.a, acc.a);
-    }
     void main(){
       vec2 p = px(); float W = uR.x, H = uR.y;
       vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tan(uFov * .5);
@@ -177,6 +145,31 @@
         float ca = caust(hp);
         float ao = part > 2.5 ? 1. : .4 + .6 * smoothstep(0., 60., y);
         c = alb * (sky * dl * vec3(.22, .55, .58) + lit * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca)) * ao * 1.6;
+        // the glass reflects (owner: the realism is in the buildings' glass): each pane tilted a hair differently, so the
+        // curtain wall breaks the reflection up pane by pane; what it mirrors is the water's light, bright from the surface
+        // above, the sun's shafts glancing off; a film of silt and growth dulls it low down; panes gone reflect nothing
+        if (part < 2.5 && part > -1.) {
+          float sty = part < .5 ? 2. : h1(cH + 9.4) > .5 ? 1. : 0.;
+          float u = n.x != 0. ? hp.z : hp.x, fl = sty == 1. ? 3.7 : 4.2, bay = sty == 1. ? 1.5 : sty == 2. ? 5. : 3.2;
+          vec2 gi = floor(vec2(u / bay, y / fl)), g = fract(vec2(u / bay, y / fl));
+          float win = sty == 1. ? step(.05, g.x) * step(g.x, .95) * step(.08, g.y) * step(g.y, .94)
+                     : sty == 2. ? step(.2, g.x) * step(g.x, .8) * step(.2, g.y) * step(g.y, .8)
+                                 : step(.15, g.x) * step(g.x, .85) * step(.3, g.y) * step(g.y, .88);
+          float brk = step(.55, h1(cH + 61.)) * smoothstep(topH - 45., topH - 5., y);
+          float gone = step(.84 - .62 * brk, hash(gi + cH * 3.1));
+          vec3 tg = n.x != 0. ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
+          float jt = smoothstep(260., 90., tHit); vec3 pn = normalize(n + (tg * (hash(gi + 2.2) - .5) * .09 + vec3(0., 1., 0.) * (hash(gi + 5.5) - .5) * .06) * jt);
+          vec3 rd = reflect(d, pn); float cs = max(dot(-d, pn), 0.);
+          float fres = .04 + .96 * pow(1. - cs, 5.);
+          float film = clamp(fbm3(vec2(u, y) * .3 + cH) * 1.2 - smoothstep(10., 120., y) * .7, 0., 1.);
+          vec3 rc = medium(rd) * (1. + 2.5 * smoothstep(.55, .95, rd.y));
+          rc += vec3(.6, .75, .6) * pow(max(dot(rd, uSunD), 0.), 60.) * 2.5 * dl;
+          // a crack across a few panes: a bright line where it catches the light
+          vec2 pc = g - .5; float ca2 = hash(gi + 9.9) * 6.28;
+          float crk = step(.9, hash(gi + 4.4)) * smoothstep(.02, .0, abs(dot(pc, vec2(cos(ca2), sin(ca2))) + .03 * sin(dot(pc, vec2(-sin(ca2), cos(ca2))) * 30.)));
+          c += win * (1. - gone) * (1. - film * .6) * (fres * rc * 4. + (1. - fres) * vec3(.02, .07, .08) * dl + crk * vec3(.25, .4, .38) * dl) * ao;
+          c = mix(c, vec3(.004, .012, .016), win * gone * .7);   // a black hole into the drowned floor
+        }
         float f = exp(-tHit * sig);
         c = mix(med, c, f);
       } else if (d.y > 0.) {
@@ -192,20 +185,6 @@
         if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);                  // a tower out of the water, broken by the ripples
         c = mix(med, cs, exp(-tS * sig * .9));
       } else c = med;
-      // the kelp in front of everything else, slice by slice from the nearest
-      vec4 ka = vec4(0.); float tEnd = tHit > 0. ? tHit : min(tS, 900.), pxw = 2. * tan(uFov * .5) / H;
-      float kz0 = (floor(o.z / 14.) + 1.) * 14.;
-      for (int k = 0; k < 16; k++) {
-        if (ka.a > .98) break;
-        float zk = kz0 + float(k) * 14., tk = (zk - o.z) / d.z;
-        if (tk <= 0. || tk > tEnd) break;
-        vec3 kp = o + d * tk;
-        if (kp.y > 75. || kp.y < 0.) continue;
-        vec4 kv = kelp(kp, floor(zk / 14.), tk * pxw);
-        float kf = exp(-tk * sig); kv.rgb = mix(med * kv.a, kv.rgb, kf); kv *= .35 + .65 * kf;
-        ka.rgb += kv.rgb * (1. - ka.a); ka.a += kv.a * (1. - ka.a);
-      }
-      c = ka.rgb + c * (1. - ka.a);
       // shafts of light falling from the surface, fanning from the sun's spot; stronger through more water
       vec2 v = p - uSunS; float an = atan(v.x, v.y), r = length(v) / H;
       float sh = smoothstep(.5, .95, fbm3(vec2(an * 6. + uSeed, 1.3)) * .55 + fbm3(vec2(an * 19. + uSeed * 1.7, 4.2)) * .6);
@@ -232,21 +211,6 @@
         const sx = r() * w, sy = r() * h, near = Math.pow(r(), 6), rad = .6 + near * 3, a = (.05 + .2 * r()) * (1 - .5 * near);
         const g = x.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(190,235,225,${a})`); g.addColorStop(1, "rgba(190,235,225,0)");
         x.fillStyle = g; x.fillRect(sx - rad, sy - rad, rad * 2, rad * 2);
-      }
-      // schools of small fish milling in the light: each fish a dark sliver along the swirl, silver on the back near the sun
-      const schools = phone ? [[.62, .2, .16, 70, 1], [.28, .46, .1, 40, .7]] : [[.56, .3, .085, 110, 1], [.8, .12, .05, 60, .6]];
-      for (const [fx, fy, fr, n, sc] of schools) {
-        const cx = fx * w, cy = fy * h, R = fr * w, rot = r() * 6.28;
-        for (let i = 0; i < n; i++) {
-          const a = r() * 6.28, rr = Math.sqrt(r()) * R, ex = Math.cos(a) * rr, ey = Math.sin(a) * rr * .45;
-          const px = cx + ex * Math.cos(rot) - ey * Math.sin(rot), py = cy + ex * Math.sin(rot) + ey * Math.cos(rot);
-          const hd = a + Math.PI / 2 + rot + (r() - .5) * .5, L = (2.6 + 2 * r()) * sc * (phone ? .8 : 1), dl = Math.exp(-Math.hypot(px - ss[0], py - ss[1]) / h * 2);
-          x.save(); x.translate(px, py); x.rotate(hd);
-          x.fillStyle = `rgba(8,26,30,${(.45 + .3 * r()) * sc})`; x.beginPath(); x.ellipse(0, 0, L, L * .28, 0, 0, 7); x.fill();
-          x.beginPath(); x.moveTo(-L, 0); x.lineTo(-L * 1.5, -L * .3); x.lineTo(-L * 1.5, L * .3); x.fill();
-          x.fillStyle = `rgba(200,235,230,${(.15 + .5 * dl) * sc * r()})`; x.fillRect(-L * .6, -L * .25, L * 1.2, Math.max(.5, L * .12));
-          x.restore();
-        }
       }
       x.restore();
       return { x: ss[0], y: ss[1] };
@@ -572,7 +536,7 @@
           vec2 rel = cf - g - vec2(hash(id + .37), hash(id + .71));
           float h2 = hash(id + 2.3), h3 = hash(id + 4.1), h4 = hash(id + 6.7), hv = hash(id + 9.7);
           float cov = 0.; vec3 col = vec3(0.);
-          if (h3 < .09 + .05 * back) {
+          if (h3 < 0.) {
             // a flower: five or six petals round a centre
             float rr = length(rel), fr = .2 + .13 * h2, an = atan(rel.y, rel.x) + h4 * 6.28, np = h4 > .5 ? 5. : 6.;
             float pe = pow(abs(cos(an * np * .5)), .7);
@@ -588,7 +552,7 @@
             float a = 1.5708 + (h4 - .5) * 2.8 + (h4 > .86 ? 3.1416 : 0.);
             vec2 r = vec2(cos(a), sin(a));
             vec2 lc = vec2(dot(rel, r), dot(rel, vec2(-r.y, r.x)));
-            float L = .55 + .4 * h2, t = lc.x / L;
+            float L = .3 + .75 * h2 * h2 + .1 * hv, t = lc.x / L;
             if (t <= 0. || t >= 1.) continue;
             float w = L * (.18 + .18 * hash(id + 8.9)) * pow(sin(PI * pow(t, .7)), .9);
             float e = w - abs(lc.y);
@@ -596,7 +560,8 @@
             if (cov <= 0.) continue;
             float kk = clamp(e / max(w, 1e-3), 0., 1.), ay = abs(lc.y) / L;
             vec3 gc = mix(vec3(.14, .3, .05), vec3(.42, .56, .1), hv);
-            if (hv > .94) gc = vec3(.55, .38, .12);
+            if (hv > .72) gc = mix(vec3(.42, .3, .1), vec3(.3, .24, .14), hash(id + 1.9));     // a quarter of them dying, brown and dry
+            else if (hv > .55) gc = mix(gc, vec3(.4, .38, .1), .5);                                // yellowing
             float vein = smoothstep(.035, .0, ay) * (1. - t * .5);
             float side = smoothstep(.1, .0, abs(fract(t * 6. - ay * 4.) - .5)) * step(.025, ay) * smoothstep(.0, .3, kk);
             // seen against the light: bright where it's thin, veins and rim darker
@@ -620,7 +585,7 @@
     vec3 floorCol(vec3 hp, float fp, float tr){
       vec2 q = hp.xz / .28, id = floor(q), f = fract(q); float aa = fp / .28 + .004;
       float ch = mod(id.x + id.y, 2.);
-      vec3 tc = ch > .5 ? vec3(.5, .2, .11) : vec3(.74, .64, .48);
+      vec3 tc = ch > .5 ? vec3(.42, .22, .14) : vec3(.6, .54, .43);
       float lz = abs(f.x - .5) + abs(f.y - .5);
       if (ch < .5) tc = mix(tc, vec3(.1, .08, .07), smoothstep(.22 + aa, .22, lz) * .9);
       tc *= .78 + .3 * hash(id + 2.);
@@ -629,8 +594,12 @@
       tc = mix(tc, vec3(.12, .16, .06), smoothstep(.04 + aa, .04, gd));
       float moss = smoothstep(.5, .8, fbm3(hp.xz * .7) + abs(hp.x) / AE * .3);
       tc = mix(tc, vec3(.2, .32, .07) * (.7 + .6 * noise(hp.xz * 25.)), moss);
+      if (hash(id + 31.) > .9) tc = vec3(.08, .07, .05) * (.7 + .6 * noise(hp.xz * 30.));      // tiles lifted out: dirt
       float lit = .7 * tr * max(uSunD.y, 0.) * 1.6;
       vec3 c = tc * (.26 + lit * 1.4);
+      // fallen glass: shards on the tiles, a glint where one catches the sun
+      vec2 sq = hp.xz / .05, si = floor(sq); float sh = hash(si + 9.1);
+      c += vec3(1., .95, .85) * step(.985, sh) * smoothstep(.35, .1, length(fract(sq) - .5)) * lit * 3. * smoothstep(.02, .005, fp);
       vec4 lv = leaves(hp.zx, smoothstep(.55, 1.4, abs(hp.x)) * 1.1 + .12 * smoothstep(.55, .8, fbm3(hp.xz * .4 + 7.)), .12, fp, lit, 0., 3. + fract(uSeed * .013) * 40.);
       return lv.rgb + c * (1. - lv.a);
     }
@@ -707,10 +676,15 @@
         vec2 cell = vec2(floor(z / .6), floor(u / 1.8) + side * 100.);
         float h0 = hash(cell + uSeed), h1 = hash(cell + 3.7);
         // grime and algae on the panes, lit up from behind when the sun is near
-        float grime = (.12 + .1 * h1) * (.4 + 1.2 * fbm3(vec2(z, u) * .2 + 2.));
+        float grime = (.25 + .2 * h1) * (.4 + 1.3 * fbm3(vec2(z, u) * .2 + 2.));
         vec3 gl = sk * (1. - grime) * (.97 + .06 * h0) + vec3(1., .82, .55) * grime * pow(sd, 3.) * 2.2;
         gl = mix(gl, gl * vec3(.55, .8, .45), smoothstep(.55, .85, fbm3(vec2(z, u) * .3 + 3.)) * .45);
-        if (h0 > .95) gl = sk * 1.06;
+        if (h0 > .86) {
+          // a pane gone: clean sky through it, with jagged shards still stuck in the frame round the edge
+          vec2 pq = vec2(fract(z / .6), fract(u / 1.8)); float ed = min(min(pq.x, 1. - pq.x) * .6, min(pq.y, 1. - pq.y) * 1.8);
+          float jag = .04 + .14 * noise(vec2(atan(pq.y - .5, pq.x - .5) * 3., h0 * 40.)) * (1. + 2. * step(.93, h0));
+          gl = mix(sk * 1.06, gl, smoothstep(jag, jag - .01, ed));
+        }
         // condensation drops, catching the sun
         vec2 dq = vec2(z, u) / .045, di = floor(dq); vec2 dfr = fract(dq) - .5 - (vec2(hash(di + .3), hash(di + .9)) - .5) * .5;
         float dr = .1 + .16 * hash(di + 1.7);
@@ -722,8 +696,10 @@
           float cdst = abs(dot(pl - vec2(.3, .9), cn) + .01 * sin(dot(pl, cn.yx) * 23.));
           float cr = smoothstep(fp * 1.2 + .002, 0., cdst) * pow(sd, 10.);
           gl = mix(gl, gl * .75, cr * .4) + vec3(1., .9, .7) * cr * pow(sd, 3.) * 3.; }
-        float ir = iron(z, u, fp);
-        vec3 ic = vec3(.09, .1, .08) * (.8 + .4 * fbm3(vec2(z, u) * 2.)) + vec3(.9, .55, .3) * pow(sd, 4.) * .2;
+        float ir = iron(z, u, fp) * (1. - step(.9, hash(vec2(floor(z / .6), 7.))) * step(.5, fract(u / 3.6)));   // some glazing bars gone
+        // rust run down the glass under the iron
+        gl = mix(gl, gl * vec3(.75, .55, .4), smoothstep(.55, .9, fbm3(vec2(z * 3., u * .4))) * .5);
+        vec3 ic = mix(vec3(.09, .1, .08), vec3(.28, .13, .06), smoothstep(.4, .75, fbm3(vec2(z, u) * 1.3))) * (.8 + .4 * fbm3(vec2(z, u) * 2.)) + vec3(.9, .55, .3) * pow(sd, 4.) * .2;   // flaking paint and rust
         vec3 gc = mix(gl, ic, ir);
         gc += vec3(1., .85, .6) * ir * (1. - ir) * 4. * pow(sd, 8.) * 2.;   // the bars' edges catching the light
         // the vines: stems up the glass, then leaves and flowers against the light
