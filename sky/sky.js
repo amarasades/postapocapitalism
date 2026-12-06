@@ -56,7 +56,7 @@
   const img = url => fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
     const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; const x = cv.getContext("2d"); x.drawImage(bm, 0, 0);
     return { w: cv.width, h: cv.height, d: x.getImageData(0, 0, cv.width, cv.height).data }; });
-  // the scenes that aren't skies (sky/scenes.js: deep, orbit, strata, greenhouse) bring their own shader, drawing and images
+  // the scenes that aren't skies (sky/scenes.js: deep, orbit, greenhouse) bring their own shader, drawing and images
   const SC = (window.SKYSCENES || {})[SK.name] || null, SA = {};
   if (SC && SC.assets) Promise.all(Object.entries(SC.assets).map(([k, f]) => fetch(BASE + f).then(r => r.ok ? r.blob() : Promise.reject())
     .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {});

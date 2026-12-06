@@ -56,7 +56,7 @@
 // ?sky=dust|sunset|night forces one, ?sky=random picks one (never the same twice in a row). flip SKY_ROTATE to make the
 // plain URL rotate
 (q => {
-  const SKY_ROTATE = false, LIVE = ["dust", "sunset", "night", "smoke", "bloom", "deep", "orbit", "strata", "greenhouse"];
+  const SKY_ROTATE = false, LIVE = ["dust", "sunset", "night", "smoke", "bloom", "deep", "orbit", "greenhouse"];
   const P = {
     dust: { stops: [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]] },
     // the same dying sun, going down: plum overhead, rose, coral, a gold band on the horizon; a bigger, lower, redder disc
@@ -79,7 +79,6 @@
     // 2: Earth from orbit at night, the lights going out, satellites and dead ones
     orbit: { stops: [[0, [2, 3, 8]], [.3, [3, 4, 10]], [.56, [6, 8, 18]], [.82, [10, 14, 30]], [1, [8, 10, 20]]], light: 1, glow: ["240,246,255", "200,220,255", "160,190,255"] },
     // 4: a cut through the ground: the layers we leave, the Anthropocene on top
-    strata: { stops: [[0, [70, 52, 40]], [.3, [96, 70, 50]], [.56, [80, 60, 46]], [.82, [60, 46, 36]], [1, [44, 34, 28]]], light: 1, glow: ["255,244,228", "255,214,170", "255,180,120"] },
     // 6: looking up into a broken glass palm house that the plants took back
     greenhouse: { stops: [[0, [200, 150, 100]], [.3, [196, 140, 92]], [.56, [180, 128, 84]], [.82, [150, 110, 70]], [1, [110, 90, 60]]], glow: ["255,250,236", "250,236,190", "236,220,150"] }
   };
@@ -144,14 +143,17 @@
   html.sky-night .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(225,234,255,.07), rgba(210,222,255,.012) 45%, rgba(210,222,255,.035)); }
   html.sky-sunset .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(255,226,214,.08), rgba(255,210,200,.012) 45%, rgba(255,200,180,.04)); }
   /* the inherited forecast on the dark skies (owner, Dec 6: make it stand out): the 2133 reds lit instead of dark; the glass stays the sky's normal tint (owner: "why the fuck is it orange") */
-  html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(225,234,255,.15), rgba(210,222,255,.05) 45%, rgba(210,222,255,.08)); }
+  html.sky-night .tele:not(.now), html.sky-orbit .tele:not(.now), html.sky-deep .tele:not(.now) { background: linear-gradient(160deg, rgba(225,234,255,.15), rgba(210,222,255,.05) 45%, rgba(210,222,255,.08)); }
   html.sky-sunset .tele:not(.now) { background: linear-gradient(160deg, rgba(255,232,222,.2), rgba(255,214,200,.07) 45%, rgba(255,205,185,.1)); }
   /* the headline a little brighter on the dark skies (owner, Dec 6: sunset +20%, night +10%; the glow on "futures." too, via SKY.bright) */
   html.sky-sunset .hero h1 { color: #fffaf4; text-shadow: 0 0 34px rgba(255,236,222,.28); } html.sky-night .hero h1 { color: #f8f2ea; text-shadow: 0 0 30px rgba(236,242,255,.14); }
-  html.sky-sunset .tele:not(.now) .hot, html.sky-night .tele:not(.now) .hot { color: #ff5536; text-shadow: 0 0 22px rgba(255,70,40,.55); }
-  html.sky-sunset .tele:not(.now) .sico, html.sky-night .tele:not(.now) .sico { color: #ff8a6a; }
-  html.sky-sunset .tele:not(.now) .bio .track, html.sky-night .tele:not(.now) .bio .track { stroke: rgba(255,110,80,.2); }
-  html.sky-sunset .tele:not(.now) .bio .fill, html.sky-night .tele:not(.now) .bio .fill { stroke: #ff4a2c; filter: drop-shadow(0 0 4px rgba(255,60,30,.7)); }
+  /* greenhouse: the planting behind the forecast is dark and busy, so its glass is frosted paler for the dark ink, and the slogan gets a soft pale halo */
+  html.sky-greenhouse .tele { background: linear-gradient(160deg, rgba(255,246,232,.52), rgba(255,240,222,.38) 45%, rgba(255,236,214,.44)); }
+  html.sky-greenhouse .hero-foot p { text-shadow: 0 0 14px rgba(255,240,214,.9), 0 0 4px rgba(255,240,214,.7); }
+  html.ink-light .tele:not(.now) .hot { color: #ff5536; text-shadow: 0 0 22px rgba(255,70,40,.55); }
+  html.ink-light .tele:not(.now) .sico { color: #ff8a6a; }
+  html.ink-light .tele:not(.now) .bio .track { stroke: rgba(255,110,80,.2); }
+  html.ink-light .tele:not(.now) .bio .fill { stroke: #ff4a2c; filter: drop-shadow(0 0 4px rgba(255,60,30,.7)); }
   /* night: the words over the sky turn light. the letter's own surface keeps its dark ink (a ground's light ink still wins) */
   html.ink-light { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .74); --ink-dim: rgba(241, 233, 223, .5); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; }
   :where(html.ink-light) .paper { --ink: #1a120d; --ink-soft: rgba(26, 18, 13, .7); --ink-dim: rgba(26, 18, 13, .45); --ink-line: rgba(26, 18, 13, .28); --ink-rgb: 26, 18, 13; color: var(--ink); }

@@ -4,7 +4,7 @@
              tone(), px() = css pixel from the top left, dith())
      draw()  sets its uniforms, draws, then paints anything 2D on top; returns the light's screen spot (for the scratches)
      assets  images it needs (loaded as ImageBitmaps, then the picture is painted again)
-   ?sky=deep | orbit | strata | greenhouse */
+   ?sky=deep | orbit | greenhouse */
 (() => {
   const S = window.SKYSCENES = {};
   const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -64,6 +64,38 @@
         float dd = length(g + o - f); if (dd < m1) { m2 = m1; m1 = dd; } else if (dd < m2) m2 = dd; }
       return exp(-(m2 - m1) * 6.);
     }
+    // giant kelp up the boulevard: one slice facing us every 14 m, a few stalks in each, swaying, blades alternating up them,
+    // a gas float at each blade's foot. returns colour and cover (premultiplied); fp = a pixel's size there, in metres
+    vec4 kelp(vec3 hp, float k, float fp){
+      float cw = 7., ci = floor(hp.x / cw); vec4 acc = vec4(0.);
+      for (int m = -1; m <= 1; m++) {
+        float id = ci + float(m), hk = hash(vec2(id, k * 1.7 + uSeed));
+        if (hk > .26 || abs((id + .5) * cw) > 34.) continue;
+        float top = 14. + 55. * hash(vec2(id, k + 3.3)), y = hp.y; if (y > top + 3. || y < 0.) continue;
+        float ph = hash(vec2(id, k + 7.1)) * 6.28, x0 = (id + .2 + .6 * hash(vec2(id, k + 5.))) * cw;
+        float sx = x0 + sin(y * .07 + ph) * 2.2 * (y / 60.) + sin(y * .21 + ph * 2.) * .5;
+        float aa = fp * 1.2 + .01, cov = 0.;
+        cov = max(cov, smoothstep(.18 + aa, .18, abs(hp.x - sx)) * step(y, top));
+        // blades: long wavy ribbons streaming off the stalk with the current (all to one side, a little up), a float at each foot
+        float j = floor(y / 1.1);
+        for (int b = 0; b < 5; b++) {
+          float jb = j - float(b), yb = jb * 1.1, hb = hash(vec2(jb, id + k));
+          if (yb < 1.5 || yb > top || hb < .25) continue;
+          float bx = x0 + sin(yb * .07 + ph) * 2.2 * (yb / 60.) + sin(yb * .21 + ph * 2.) * .5;
+          vec2 q = vec2(hp.x - bx, y - yb); float an = .75 + .55 * hb + (yb > top - 6. ? -.5 : 0.);
+          vec2 ax = vec2(sin(an), cos(an)); float t = dot(q, ax), L = 2.8 + 2.5 * hash(vec2(jb, id + 2.));
+          float wd = dot(q, vec2(ax.y, -ax.x)) - sin(t * 1.2 + hb * 6.) * .35 * (t / L);
+          float wb = .3 * pow(sin(3.1416 * clamp(t / L, 0., 1.)), .6) * (1. + .25 * sin(t * 11. + hb * 9.));
+          cov = max(cov, smoothstep(aa, -aa, abs(wd) - wb) * step(0., t) * step(t, L) * .85);
+          cov = max(cov, smoothstep(.16 + aa, .16, length(q - ax * .12)));
+        }
+        acc.a = max(acc.a, cov * (.9 - .5 * smoothstep(top - 8., top + 3., y) * 0.));
+      }
+      // olive brown, glowing gold where the light comes through from above
+      float dl = exp(-(SURF - hp.y) * .0075);
+      vec3 col = vec3(.035, .04, .015) + vec3(.4, .36, .1) * dl * (.35 + .65 * smoothstep(0., 60., hp.y));
+      return vec4(col * acc.a, acc.a);
+    }
     void main(){
       vec2 p = px(); float W = uR.x, H = uR.y;
       vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tan(uFov * .5);
@@ -83,9 +115,21 @@
         if (o.y + d.y * tc > 360. || tc > 3200.) break;
         if (tM.x < tM.y) { tM.x += tD.x; cell.x += sg.x; } else { tM.y += tD.y; cell.y += sg.y; }
       }
+      // what was left in the road: cars and a bus or two, silted over, some on their sides
+      float carT = 1e9; vec3 carN = vec3(0.);
+      for (int i = 0; i < 18; i++) {
+        float fi = float(i), zc = floor(o.z / 22.) * 22. + 20. + fi * 22., hc = hash(vec2(fi + floor(o.z / 22.), 4.4 + uSeed));
+        if (hc < .25) continue;
+        float xc = (hash(vec2(fi, 9.1 + floor(o.z / 22.))) - .5) * 60., bus = step(.9, hc), side = step(.8, hc) * (1. - bus);
+        vec3 sz = bus > .5 ? vec3(2.6, 3.2, 12.) : vec3(1.9, 1.5, 4.6); if (side > .5) sz = vec3(1.5, 1.9, 4.6);
+        if (hash(vec2(fi, 2.2)) > .6) sz = sz.zyx;                                       // turned across the road
+        vec3 nn; float tc = box(o, d, vec3(xc, -.3, zc) - vec3(sz.x, 0., sz.z) * .5, vec3(xc, -.3, zc) + vec3(sz.x * .5, sz.y, sz.z * .5), nn);
+        if (tc > 0. && tc < carT) { carT = tc; carN = nn; }
+      }
+      if (carT < 1e8 && (tHit < 0. || carT < tHit)) { tHit = carT; nH = carN; part = 4.; }
       // the floor of the boulevard: silt over the old road
       float tF = d.y < 0. ? -o.y / d.y : 1e9;
-      if (tF < 1e8 && (tHit < 0. || tF < tHit)) { tHit = tF; nH = vec3(0., 1., 0.); part = 3.; }
+      if (tF < 1e8 && (tHit < 0. || tF < tHit) && part < 3.5) { tHit = tF; nH = vec3(0., 1., 0.); part = 3.; }
       vec3 med = medium(d), c;
       float tS = d.y > 0. ? (SURF - o.y) / d.y : 1e9;
       float sig = .0062 * (1. - .55 * smoothstep(.05, .95, d.y));       // the murk is thickest sideways; the light comes from above
@@ -93,7 +137,10 @@
       if (tHit > 0. && (o.y + d.y * tHit) < SURF) {
         vec3 hp = o + d * tHit, n = nH; float y = hp.y;
         vec3 alb;
-        if (part > 2.5) {
+        if (part > 3.5) {
+          // a car under silt: dark body, silt lying on whatever faces up, a few windows
+          alb = mix(vec3(.12, .13, .12), vec3(.26, .26, .2), smoothstep(.3, .9, n.y + fbm3(hp.xz * .8) * .4));
+        } else if (part > 2.5) {
           float sr = noise(hp.xz * vec2(.9, .25)) * .6 + fbm3(hp.xz * .05) * .8;
           alb = vec3(.20, .21, .17) * (.7 + .5 * sr);
         } else {
@@ -105,15 +152,20 @@
           float win = sty == 1. ? step(.05, g.x) * step(g.x, .95) * step(.08, g.y) * step(g.y, .94)
                      : sty == 2. ? step(.2, g.x) * step(g.x, .8) * step(.2, g.y) * step(g.y, .8)
                                  : step(.15, g.x) * step(g.x, .85) * step(.3, g.y) * step(g.y, .88);
-          float gone = step(.84, hash(gi + cH * 3.1));                                  // panes gone: black holes into the floors
+          float brk = step(.55, h1(cH + 61.)) * smoothstep(topH - 45., topH - 5., y);       // the top floors of some towers broken open
+          float gone = step(.84 - .62 * brk, hash(gi + cH * 3.1));                       // panes gone: black holes into the floors
           vec3 wall = sty == 2. ? vec3(.36, .34, .3) : mix(vec3(.32, .33, .31), vec3(.24, .27, .29), h1(cH + 7.)) * (.8 + .4 * hash(cH + 1.3));
           vec3 glass = mix(vec3(.10, .22, .24), vec3(.02, .04, .05), gone) * (.8 + .4 * hash(gi + 4.));
           alb = mix(wall, glass, win);
+          if (sty == 0.) { alb = mix(alb, wall * 1.35, step(g.y, .07)); alb = mix(alb, alb * .45, step(.07, g.y) * step(g.y, .14) * (1. - win)); }   // floor ledges and their shadows
+          alb *= 1. - .6 * brk * step(.5, hash(gi + 7.7 + cH));                         // floors open to the water, dark inside
           if (part > 1.5) alb = vec3(.25, .26, .25);
           // what grows on it: weed and silt thick low down, thinning up; streaks hanging off the ledges
           float gr = fbm(vec2(u, y) * .06 + cH) * 1.3 - smoothstep(5., 140., y) * .85 + .25;
           float streak = smoothstep(.5, .85, fbm(vec2(u * .45, y * .015) + cH * 2.));
           alb = mix(alb, vec3(.11, .15, .07), clamp(gr, 0., 1.) * .8);
+          float cor = smoothstep(.72, .8, noise(vec2(u, y) * 1.6 + cH)) * clamp(gr * 1.4, 0., 1.);
+          alb = mix(alb, mix(vec3(.55, .3, .24), vec3(.62, .55, .4), hash(floor(vec2(u, y) * 1.6))), cor * .7);     // coral and sponge on the low walls
           alb = mix(alb, alb * .55, streak * .6);
           alb *= 1. - .35 * smoothstep(topH - 3., topH, y) * 0.;
         }
@@ -140,6 +192,20 @@
         if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);                  // a tower out of the water, broken by the ripples
         c = mix(med, cs, exp(-tS * sig * .9));
       } else c = med;
+      // the kelp in front of everything else, slice by slice from the nearest
+      vec4 ka = vec4(0.); float tEnd = tHit > 0. ? tHit : min(tS, 900.), pxw = 2. * tan(uFov * .5) / H;
+      float kz0 = (floor(o.z / 14.) + 1.) * 14.;
+      for (int k = 0; k < 16; k++) {
+        if (ka.a > .98) break;
+        float zk = kz0 + float(k) * 14., tk = (zk - o.z) / d.z;
+        if (tk <= 0. || tk > tEnd) break;
+        vec3 kp = o + d * tk;
+        if (kp.y > 75. || kp.y < 0.) continue;
+        vec4 kv = kelp(kp, floor(zk / 14.), tk * pxw);
+        float kf = exp(-tk * sig); kv.rgb = mix(med * kv.a, kv.rgb, kf); kv *= .35 + .65 * kf;
+        ka.rgb += kv.rgb * (1. - ka.a); ka.a += kv.a * (1. - ka.a);
+      }
+      c = ka.rgb + c * (1. - ka.a);
       // shafts of light falling from the surface, fanning from the sun's spot; stronger through more water
       vec2 v = p - uSunS; float an = atan(v.x, v.y), r = length(v) / H;
       float sh = smoothstep(.5, .95, fbm3(vec2(an * 6. + uSeed, 1.3)) * .55 + fbm3(vec2(an * 19. + uSeed * 1.7, 4.2)) * .6);
@@ -166,6 +232,21 @@
         const sx = r() * w, sy = r() * h, near = Math.pow(r(), 6), rad = .6 + near * 3, a = (.05 + .2 * r()) * (1 - .5 * near);
         const g = x.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(190,235,225,${a})`); g.addColorStop(1, "rgba(190,235,225,0)");
         x.fillStyle = g; x.fillRect(sx - rad, sy - rad, rad * 2, rad * 2);
+      }
+      // schools of small fish milling in the light: each fish a dark sliver along the swirl, silver on the back near the sun
+      const schools = phone ? [[.62, .2, .16, 70, 1], [.28, .46, .1, 40, .7]] : [[.56, .3, .085, 110, 1], [.8, .12, .05, 60, .6]];
+      for (const [fx, fy, fr, n, sc] of schools) {
+        const cx = fx * w, cy = fy * h, R = fr * w, rot = r() * 6.28;
+        for (let i = 0; i < n; i++) {
+          const a = r() * 6.28, rr = Math.sqrt(r()) * R, ex = Math.cos(a) * rr, ey = Math.sin(a) * rr * .45;
+          const px = cx + ex * Math.cos(rot) - ey * Math.sin(rot), py = cy + ex * Math.sin(rot) + ey * Math.cos(rot);
+          const hd = a + Math.PI / 2 + rot + (r() - .5) * .5, L = (2.6 + 2 * r()) * sc * (phone ? .8 : 1), dl = Math.exp(-Math.hypot(px - ss[0], py - ss[1]) / h * 2);
+          x.save(); x.translate(px, py); x.rotate(hd);
+          x.fillStyle = `rgba(8,26,30,${(.45 + .3 * r()) * sc})`; x.beginPath(); x.ellipse(0, 0, L, L * .28, 0, 0, 7); x.fill();
+          x.beginPath(); x.moveTo(-L, 0); x.lineTo(-L * 1.5, -L * .3); x.lineTo(-L * 1.5, L * .3); x.fill();
+          x.fillStyle = `rgba(200,235,230,${(.15 + .5 * dl) * sc * r()})`; x.fillRect(-L * .6, -L * .25, L * 1.2, Math.max(.5, L * .12));
+          x.restore();
+        }
       }
       x.restore();
       return { x: ss[0], y: ss[1] };
@@ -382,302 +463,270 @@
     for (let i = 0; i < 7; i++) { const [u, v] = P([20 + 90 * r(), -30 + 60 * r(), -20 * r()]); x.fillStyle = `rgba(230,190,110,${.4 + .5 * r()})`; x.fillRect(u, v, 1.2 + r() * 1.6, 1 + r()); }
   }
 
-  /* ---------- 4. strata: a cut through the ground, seen straight on, lit from the upper left ----------
-     from the top: the crust of 2133, dark topsoil with roots, the Anthropocene (rubble fill: concrete, brick, rebar,
-     plastic, bottle caps, a can, a bone), a thin ash line, Holocene clays laid down year on year, a river gravel,
-     cross-bedded sand, and bedrock. a survey scale down the right edge */
-  const LAY = phone => phone ? [0, .035, .085, .4, .412, .6, .7, .83, 1.01] : [0, .03, .08, .36, .372, .58, .68, .82, 1.01];
-  S.strata = {
-    fs: `
-    uniform float uB[9];
-    float bnd(int i, float x){
-      float b = 0.;
-      for (int k = 0; k < 9; k++) if (k == i) b = uB[k];
-      float H = uR.y, W = uR.x;
-      float amp = i == 1 ? .008 : i == 2 ? .02 : i == 3 ? .016 : i == 4 ? .016 : i >= 5 ? .03 : 0.;
-      float dip = i >= 5 ? .03 * (x / W - .5) : 0.;
-      return (b + dip) * H + amp * H * (fbm3(vec2(x / W * (3. + float(i)), float(i) * 7.1 + uSeed)) * 2. - 1.) * 1.6;
-    }
-    // voronoi: F1 distance, the edge distance (F2 − F1, for angular chunks) and the nearest cell's id
-    vec4 vor(vec2 q){
-      vec2 i = floor(q), f = fract(q); float m1 = 9., m2 = 9.; vec2 id = vec2(0.);
-      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = vec2(hash(i + g), hash(i + g + 5.3)) * .9 + .05;
-        vec2 r = g + o - f; float d = length(r); if (d < m1) { m2 = m1; m1 = d; id = i + g; } else if (d < m2) m2 = d; }
-      return vec4(m1, m2 - m1, id);
-    }
-    float layer(vec2 p){ float L = 0.; for (int i = 1; i < 9; i++) if (p.y > bnd(i, p.x)) L = float(i); return L; }
-    // the face at a point: colour and height. everything muted, smeared by the spade, as a real cut looks
-    vec4 face(vec2 p, float L){
-      float n = fbm(p * .06), g = noise(p * 1.1), m = fbm3(p * .012), hgt = n * 1.6 + g * .5; vec3 c;
-      // the spade's scrape: faint horizontal streaks over everything
-      float scr = noise(vec2(p.x * .01, p.y * .7)) * .6 + noise(vec2(p.x * .03, p.y * 1.9)) * .4;
-      if (L < .5) {                     // the crust of 2133: compacted, pale, cemented
-        c = vec3(.40, .36, .31) * (.82 + .3 * n); hgt += smoothstep(.62, .8, noise(p * vec2(.05, .2))) * 1.5;
-      } else if (L < 1.5) {             // topsoil: dark, crumbly, organic
-        vec4 v = vor(p * .25); c = vec3(.14, .10, .075) * (.75 + .5 * n); hgt += smoothstep(0., .25, v.y) * 1.5;
-      } else if (L < 2.5) {             // the Anthropocene: made ground. angular concrete and brick, sparse, in a dark sooty matrix
-        vec3 mat = vec3(.19, .165, .14) * (.75 + .5 * n) * (.9 + .2 * m);
-        vec4 v = vor(p * vec2(.045, .055)); float k = hash(v.zw), pick = hash(v.zw + 9.), sz = .5 + .5 * hash(v.zw + 4.);
-        float chunk = smoothstep(.03, .2, v.y * (1.2 - .5 * sz)) * step(pick, .34) * smoothstep(.7, .4, v.x + .25 * (n - .5));
-        vec3 cl = k < .55 ? vec3(.47, .46, .43) * (.82 + .3 * hash(v.zw + 1.)) : k < .8 ? vec3(.42, .24, .17) * (.8 + .35 * hash(v.zw + 2.)) : vec3(.24, .23, .22);
-        cl *= .85 + .3 * g; cl = mix(cl, mat, .25 * smoothstep(.4, .9, n));       // soil smeared over the chunks
-        c = mix(mat, cl, chunk); hgt += chunk * (1.4 + 1.6 * smoothstep(0., .35, v.y));
-        vec4 v2 = vor(p * .35); float grit = smoothstep(.06, .12, v2.y) * step(hash(v2.zw), .3) * (1. - chunk);
-        c = mix(c, vec3(.34, .31, .27) * (.8 + .4 * hash(v2.zw)), grit * .7); hgt += grit * .7;
-      } else if (L < 3.5) {             // ash: a thin black line, the fires
-        c = vec3(.07, .065, .06) * (.8 + .5 * n);
-      } else if (L < 4.5) {             // Holocene clays: faint laminations, grey and tan, iron-stained mottles and old root channels
-        float w = p.y + fbm3(p * vec2(.006, .03)) * 22.;
-        float lam = smoothstep(.2, .8, noise(vec2(p.x * .004, w * .35))) * .6 + .4 * noise(vec2(p.x * .01, w * 1.3));
-        c = mix(vec3(.40, .35, .29), vec3(.33, .31, .28), lam) * (.88 + .2 * n);
-        float mot = smoothstep(.6, .85, fbm(p * .03 + 7.)); c = mix(c, vec3(.5, .34, .2), mot * .35);
-        float rc = smoothstep(.97, 1., noise(vec2(p.x * .12, p.y * .012))); c = mix(c, vec3(.5, .4, .3), rc * .5);
-        hgt = n * 1.1 + lam * .5;
-      } else if (L < 5.5) {             // river gravel: rounded pebbles packed in sand
-        vec4 v = vor(p * .085); float sz = smoothstep(.5, .28, v.x), k = hash(v.zw);
-        vec3 peb = mix(mix(vec3(.47, .44, .4), vec3(.31, .3, .3), k), vec3(.5, .4, .3), step(.78, k)) * (.85 + .3 * n);
-        c = mix(vec3(.42, .36, .27) * (.85 + .3 * g), peb, sz); hgt += sz * 3.6 * sqrt(max(0., 1. - v.x * v.x * 3.6));
-      } else if (L < 6.5) {             // sand: cross-bedded, but only faintly
-        float set = floor((p.y + fbm3(p * .008) * 40.) / 60.), dir = hash(vec2(set, 3.)) < .5 ? -1. : 1.;
-        float lam = noise(vec2((p.y + p.x * .3 * dir) * .45, set * 3.)) ;
-        c = mix(vec3(.55, .45, .32), vec3(.48, .39, .27), lam) * (.9 + .16 * g) * (.92 + .15 * m); hgt = g * .8 + lam * .3;
-      } else {                          // bedrock: weathered limestone, beds and the odd joint
-        float bed = fract((p.y + fbm3(p * .01) * 30.) / 70.);
-        float jt = smoothstep(.012, .0, .5 - abs(fract(p.x / 210. + hash(vec2(floor((p.y + fbm3(p * .01) * 30.) / 70.), 2.)) + fbm3(p * .02) * .08) - .5));
-        c = vec3(.50, .47, .41) * (.8 + .35 * n) * (1. - .35 * smoothstep(.05, .0, bed)) * (1. - .6 * jt);
-        hgt = n * 2.2 - 1.2 * smoothstep(.06, .0, bed);
-      }
-      c *= .93 + .12 * scr;
-      return vec4(c, hgt);
-    }
-    void main(){
-      vec2 p = px(); float W = uR.x, H = uR.y;
-      float L = layer(p + vec2(0., (noise(p * .12) - .5) * 3.));
-      vec4 f0 = face(p, L), fx = face(p + vec2(1.2, 0.), L), fy = face(p + vec2(0., 1.2), L);
-      vec3 nrm = normalize(vec3(f0.a - fx.a, f0.a - fy.a, 2.6));
-      vec3 Ld = normalize(vec3(-.55, -.6, .58));                  // light from the upper left (y down on screen)
-      float dif = max(dot(nrm, Ld), 0.), amb = .5;
-      vec3 c = f0.rgb * (amb + dif * .75);
-      // boundaries: a darker seam where layers meet; the cut face damper and darker toward the bottom
-      float seam = 1e3; for (int i = 1; i < 9; i++) seam = min(seam, abs(p.y - bnd(i, p.x)));
-      c *= .9 + .1 * smoothstep(0., 2.5, seam);
-      c *= 1. - .25 * smoothstep(.55, 1., p.y / H);
-      c *= .92 + .16 * smoothstep(0., .5, fbm3(p * .004 + 2.));
-      // light falling off toward the edges, like a lamp on a trench wall
-      vec2 q = p / uR - vec2(.42, .3); c *= 1. - .35 * dot(q, q);
-      gl_FragColor = vec4(tone(c * 1.15) + dith(), 1.);
-    }`,
-    draw({ gl, u, w, h, K, x, seed }) {
-      const phone = w < 700, B = LAY(phone);
-      gl.uniform1fv(u("uB"), new Float32Array(B));
-      gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(gl.canvas, 0, 0);
-      x.save(); x.scale(K, K); const r = rng(5 + Math.round(seed * 100));
-      // roots from the topsoil down into the fill, thinning and fading
-      x.lineCap = "round";
-      for (let i = 0; i < w / 18; i++) {
-        let px = r() * w, py = h * (B[1] + .01), wd = .6 + 1.6 * r(), an = Math.PI / 2 + (r() - .5) * .8; const len = h * (.05 + .22 * Math.pow(r(), 1.5));
-        x.beginPath(); x.moveTo(px, py); let l = 0;
-        while (l < len) { an += (r() - .5) * .5; an = Math.PI / 2 + (an - Math.PI / 2) * .9; const st = 4 + 4 * r(); px += Math.cos(an) * st; py += Math.sin(an) * st; l += st; x.lineTo(px, py); }
-        x.strokeStyle = `rgba(74,54,36,${.5 + .3 * r()})`; x.lineWidth = wd; x.stroke();
-        x.strokeStyle = "rgba(160,130,95,.18)"; x.lineWidth = wd * .4; x.stroke();
-      }
-      // what we left in the fill
-      const y0 = h * B[2], y1 = h * B[3];
-      for (let i = 0; i < (phone ? 9 : 16); i++) junk(x, r() * w, y0 + (y1 - y0) * (.1 + .8 * r()), r, phone ? .8 : 1);
-      // the survey scale down the right edge: depth ticks and the names of the layers
-      const font = (px, wgt) => `${wgt || 500} ${px}px "Chakra Petch", ui-monospace, monospace`;
-      const X = w - (phone ? 10 : 22);
-      x.strokeStyle = "rgba(240,230,215,.35)"; x.fillStyle = "rgba(240,230,215,.55)"; x.lineWidth = 1;
-      x.beginPath(); x.moveTo(X, h * .02); x.lineTo(X, h); x.stroke();
-      for (let m = 0; m <= 12; m++) { const yy = h * .02 + (h * .98) * m / 12; x.beginPath(); x.moveTo(X, yy); x.lineTo(X - (m % 2 ? 4 : 8), yy); x.stroke();
-        }
-      const names = [["2133", 0], ["TOPSOIL", 1], ["ANTHROPOCENE · 1950–2133", 2], ["ASH", 3], ["HOLOCENE · 11 700 YRS", 4], ["PLEISTOCENE GRAVEL", 5], ["SAND", 6], ["BEDROCK", 7]];
-      x.font = font(phone ? 8 : 9.5, 600); x.textAlign = "right"; x.fillStyle = "rgba(245,236,222,.62)";
-      // names run down beside the scale (vertical), so they stay clear of the page's panels
-      names.forEach(([t, i]) => { const y0 = h * B[i] + 6, room = h * ((B[i + 1] || 1) - B[i]) - 10; if (i === 3 || y0 > h - 20) return;
-        const label = phone ? t.split(" ·")[0] : t; if (x.measureText(label).width > room) return;
-        x.save(); x.translate(X - (phone ? 6 : 10), y0); x.rotate(Math.PI / 2); x.textAlign = "left"; x.fillText(label, 0, 0); x.restore(); });
-      x.restore();
-      return { x: w * .1, y: -h * .2 };
-    },
-    init({ emit }) { if (document.fonts) document.fonts.ready.then(() => setTimeout(emit, 50)); }
-  };
-
-  // one piece of junk in the fill, partly buried: rebar, plastic, a cap, a can, a bone, a cable, a phone, a bottle neck
-  function junk(x, cx, cy, r, k) {
-    const t = Math.floor(r() * 8), an = (r() - .5) * 2.2;
-    x.save(); x.translate(cx, cy); x.rotate(an); x.scale(k, k);
-    x.shadowColor = "rgba(0,0,0,.55)"; x.shadowBlur = 3; x.shadowOffsetX = 1.5; x.shadowOffsetY = 2;
-    const lin = (c0, c1, y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, c0); g.addColorStop(1, c1); return g; };
-    if (t === 0) {        // rebar, rusted, ribbed, bent
-      const L = 40 + 70 * r(), bend = (r() - .5) * .9;
-      x.strokeStyle = lin("#a0603a", "#4a2a18", -3, 3); x.lineWidth = 5; x.lineCap = "round";
-      x.beginPath(); x.moveTo(-L / 2, 0); x.quadraticCurveTo(0, L * bend * .3, L / 2, 0); x.stroke(); x.shadowColor = "transparent";
-      x.strokeStyle = "rgba(40,20,10,.6)"; x.lineWidth = 1; for (let i = -L / 2 + 3; i < L / 2; i += 4) { const yy = (1 - Math.pow(2 * i / L, 2)) * L * bend * .15; x.beginPath(); x.moveTo(i, yy - 2.5); x.lineTo(i + 1.5, yy + 2.5); x.stroke(); }
-      x.fillStyle = "rgba(190,110,60,.5)"; for (let i = 0; i < 6; i++) x.fillRect(-L / 2 + L * r(), -1.5 + r() * 3, 2, 1.5);
-    } else if (t === 1) { // a shard of plastic, sun-bleached colour
-      const col = [["#5a7c98", "#2c3e4e"], ["#a2544a", "#5a2c24"], ["#c9c4b4", "#7d796c"], ["#5e8468", "#334a39"], ["#b89a52", "#6a5628"]][Math.floor(r() * 5)];
-      x.fillStyle = lin(col[0], col[1], -8, 8); x.beginPath(); const n = 5 + Math.floor(r() * 3);
-      for (let i = 0; i < n; i++) { const a = i / n * 6.28, rr = 6 + 9 * r(); i ? x.lineTo(Math.cos(a) * rr * 1.5, Math.sin(a) * rr * .6) : x.moveTo(Math.cos(a) * rr * 1.5, Math.sin(a) * rr * .6); }
-      x.closePath(); x.fill(); x.shadowColor = "transparent"; x.strokeStyle = "rgba(255,255,255,.25)"; x.lineWidth = .7; x.stroke();
-    } else if (t === 2) { // bottle cap, crimped, seen edge-on
-      x.fillStyle = lin("#d8d2c0", "#7c766a", -4, 4); x.beginPath(); for (let i = 0; i <= 20; i++) x.lineTo(-8 + i * .8, -4 + (i % 2) * 1.2); x.lineTo(8, 4); x.lineTo(-8, 4); x.closePath(); x.fill();
-      x.shadowColor = "transparent"; x.fillStyle = "rgba(170,40,30,.8)"; x.fillRect(-7, -1, 14, 2.5);
-    } else if (t === 3) { // a crushed can
-      x.fillStyle = lin("#d9d6cf", "#6e6b66", -7, 7); x.beginPath(); x.moveTo(-14, -6); x.lineTo(-4, -8); x.lineTo(3, -3); x.lineTo(12, -6); x.lineTo(14, 5); x.lineTo(2, 7); x.lineTo(-6, 3); x.lineTo(-14, 6); x.closePath(); x.fill();
-      x.shadowColor = "transparent"; x.fillStyle = "rgba(180,30,40,.75)"; x.beginPath(); x.moveTo(-12, -2); x.lineTo(-3, -4); x.lineTo(3, 0); x.lineTo(11, -2); x.lineTo(12, 2); x.lineTo(2, 4); x.lineTo(-5, 1); x.lineTo(-12, 3); x.fill();
-      x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = .8; x.beginPath(); x.moveTo(-4, -8); x.lineTo(3, -3); x.stroke();
-    } else if (t === 4) { // a bone: a chicken's, the Anthropocene's own fossil
-      x.fillStyle = lin("#efe6cf", "#9c917a", -3, 3); x.beginPath(); x.moveTo(-14, -1.6); x.lineTo(14, -1.4); x.arc(15, -2.5, 2.6, Math.PI * .8, Math.PI * 2.3); x.arc(15, 2.3, 2.4, -Math.PI * .3, Math.PI * 1.1);
-      x.lineTo(-14, 1.6); x.arc(-15, 2.4, 2.6, -Math.PI * .1, Math.PI * 1.3); x.arc(-15, -2.4, 2.4, Math.PI * .7, Math.PI * 2.1); x.closePath(); x.fill();
-    } else if (t === 5) { // a cable, insulation split, copper showing
-      const L = 50 + 60 * r(); x.lineCap = "round"; x.strokeStyle = "#1c1c1e"; x.lineWidth = 3.5;
-      x.beginPath(); x.moveTo(-L / 2, 0); x.bezierCurveTo(-L / 6, -14 * r(), L / 6, 14 * r(), L / 2, (r() - .5) * 10); x.stroke(); x.shadowColor = "transparent";
-      x.strokeStyle = "#c8783a"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(L / 2 - 1, 0); x.lineTo(L / 2 + 6, 2); x.moveTo(L / 2 - 1, 0); x.lineTo(L / 2 + 5, -2); x.stroke();
-      x.strokeStyle = "rgba(255,255,255,.18)"; x.lineWidth = .8; x.beginPath(); x.moveTo(-L / 2, -1); x.bezierCurveTo(-L / 6, -14 * r() - 1, L / 6, 14 * r() - 1, L / 2, -1); x.stroke();
-    } else if (t === 6) { // a phone, screen cracked
-      x.fillStyle = "#111214"; x.beginPath(); x.roundRect ? x.roundRect(-8, -15, 16, 30, 3) : x.rect(-8, -15, 16, 30); x.fill(); x.shadowColor = "transparent";
-      x.fillStyle = lin("#2a3340", "#0c0f14", -14, 14); x.fillRect(-7, -13, 14, 26);
-      x.strokeStyle = "rgba(220,230,240,.45)"; x.lineWidth = .6; x.beginPath(); x.moveTo(-3, -4); x.lineTo(-7, -9); x.moveTo(-3, -4); x.lineTo(6, -11); x.moveTo(-3, -4); x.lineTo(2, 12); x.moveTo(-3, -4); x.lineTo(-7, 6); x.stroke();
-    } else {              // the neck of a brown bottle, broken off
-      x.fillStyle = lin("rgba(120,60,20,.9)", "rgba(50,22,8,.95)", -6, 6); x.beginPath(); x.moveTo(-14, -6); x.lineTo(2, -5); x.lineTo(6, -3); x.lineTo(16, -3); x.lineTo(16, 3); x.lineTo(6, 3); x.lineTo(2, 5); x.lineTo(-12, 7); x.lineTo(-10, 1); x.lineTo(-15, -1); x.closePath(); x.fill();
-      x.shadowColor = "transparent"; x.strokeStyle = "rgba(255,210,160,.5)"; x.lineWidth = .9; x.beginPath(); x.moveTo(-10, -4); x.lineTo(14, -2); x.stroke();
-    }
-    x.restore();
-    // half-buried: crumbs of the fill over its edges
-    x.save(); x.fillStyle = "rgba(38,32,26,.85)";
-    for (let i = 0; i < 10; i++) { const a = r() * 6.28, d = 6 + 10 * r(); x.beginPath(); x.arc(cx + Math.cos(a) * d * 1.4 * k, cy + Math.sin(a) * d * .6 * k, (1 + 2.4 * r()) * k, 0, 7); x.fill(); }
-    x.restore();
-  }
-
-  /* ---------- 6. greenhouse: lying on the floor of a Victorian palm house, looking straight up into its dome ----------
-     the dome's iron ribs run out from a lantern off to the upper right, rings and glazing bars between them; the panes
-     are grimy, cracked, green with algae, some gone (clean sky through the hole); 2133's dust sky above; vines up the
-     ribs and palm fronds over the edges of the frame, all lit from behind */
+  /* ---------- 6. greenhouse (try 1 of 2; owner, Dec 6: walls, floor, everything covered in vines and flowers, detail where the sun is) ----------
+     standing in the main aisle of an abandoned Victorian palm house, looking along it and up into the barrel vault. all ray cast:
+     the tiled aisle, three banks of planting each side (low border, middle, tall), the glass walls and vault with vines climbing
+     the glass and the ribs and flowering in it. every leaf and flower is a shape in the shader (three layers of scattered leaves
+     per surface: backlit on the glass, sunlit on the banks and the floor). the sun is traced: its light through the glass is
+     stopped by the iron and the vines, which throws the bars' shadows and the dapples on the banks and the floor, and the same
+     test summed along the view ray makes the shafts in the damp air. round the sun: glare, grime and drops on the panes lit
+     from behind, cracks flaring, the bars' edges catching it, glossy leaves glinting */
   S.greenhouse = {
     fs: `
     uniform vec3 uO, uF, uRt, uUp, uSunD; uniform float uFov;
-    const float RV = 15., AX = 11., PI = 3.1415927;
-    // the sky beyond the glass: 2133's dust, the sun a pale disc in it
+    const float RV = 12., AX = 7., PI = 3.1415927, AE = 1.5;
     vec3 skyAt(vec3 d){
-      float e = clamp(d.y, -.2, 1.);
-      vec3 c = mix(vec3(.95, .55, .3), vec3(1.05, .82, .58), smoothstep(-.1, .7, e));
-      float s = max(dot(d, uSunD), 0.);
-      return c + vec3(1., .85, .6) * (pow(s, 8.) * .35 + pow(s, 400.) * 1.2);
+      float e = clamp(d.y, -.2, 1.), s = max(dot(d, uSunD), 0.);
+      vec3 c = mix(vec3(.95, .46, .22), vec3(1.08, .7, .42), smoothstep(-.1, .8, e));
+      return c + vec3(1., .86, .62) * (pow(s, 6.) * .5 + pow(s, 60.) * 1.4 + pow(s, 1500.) * 8.);
+    }
+    // where a ray from inside leaves the house: x = t, y = u, the distance up the glass from the floor (walls, then the vault's arc)
+    vec2 shell(vec3 o, vec3 d){
+      float tw = d.x > 0. ? (RV - o.x) / d.x : d.x < 0. ? (-RV - o.x) / d.x : 1e9;
+      float yw = o.y + d.y * tw;
+      if (yw < AX) return vec2(tw, yw);
+      vec2 oc = vec2(o.x, o.y - AX), dc = d.xy; float a = max(dot(dc, dc), 1e-6), b = dot(oc, dc), c = dot(oc, oc) - RV * RV;
+      float tv = (-b + sqrt(max(b * b - a * c, 0.))) / a; vec3 hv = o + d * tv;
+      return vec2(tv, AX + RV * (PI * .5 - atan(abs(hv.x), max(hv.y - AX, 0.))));
+    }
+    // the ironwork: arched ribs every 5 m, glazing bars every .6 m, purlins every 1.8 m round, the eaves beam. antialiased by footprint
+    float iron(float z, float u, float fp){
+      float aa = fp * 1.2 + .002;
+      float ir = 1. - smoothstep(.09, .09 + aa, abs(fract(z / 5.) - .5) * 5.);
+      float ib = (1. - smoothstep(.018, .018 + aa, abs(fract(z / .6) - .5) * .6)) * min(1., .036 / max(aa, .036));
+      float ip = (1. - smoothstep(.022, .022 + aa, abs(fract(u / 1.8) - .5) * 1.8)) * min(1., .044 / max(aa, .044));
+      float ea = 1. - smoothstep(.15, .15 + aa, abs(u - AX));
+      return max(max(ir, ea), max(ib * .8, ip * .7));
+    }
+    // how thick the vines are on the glass: full on the walls, thinning up the vault, thicker along the ribs they climb
+    float gdens(float z, float u, float side){
+      float up = u < AX ? 1.2 - u / AX * .2 : 1.1 - (u - AX) / (RV * PI * .5) * .45;
+      float rib = abs(fract(z / 5.) - .5) * 5.;
+      return clamp(up + (fbm3(vec2(z * .06, u * .09) + side * 7.) - .5) * 1.8 + smoothstep(1.4, .2, rib) * .5, 0., 1.);
+    }
+    // the sun through the roof at a point: 1 in the open, less behind iron and vines
+    float trans(vec3 p){
+      vec2 sh = shell(p, uSunD); vec3 q = p + uSunD * sh.x;
+      float ir = iron(q.z, sh.y, .05);
+      float g = gdens(q.z, sh.y, (q.x < 0. && sh.y < AX) ? 1. : 0.);
+      float oc = smoothstep(.3, .85, g + (noise(vec2(q.z, sh.y) * 2.3) - .5) * .6);
+      return (1. - ir * .92) * (1. - oc * .93);
+    }
+    // scattered leaves and flowers on a surface, three layers deep. p in metres on the surface (y = up), dens 0-1.2, sc leaf
+    // size, fp footprint of a pixel there, lit = the light on it, back 1 = seen against the light (on the glass). premultiplied
+    vec4 leaves(vec2 p, float dens, float sc, float fp, float lit, float back, float sd){
+      vec4 acc = vec4(0.);
+      for (int i = 0; i < 3; i++) {
+        float fl = float(2 - i), s = sc * (1. + .3 * fl);
+        vec2 q = p / s + fl * vec2(3.7, 1.9) + sd;
+        vec2 ci = floor(q), cf = fract(q);
+        float aa = fp / s * 1.3 + .004, bz = -1.; vec4 bc = vec4(0.);
+        float deep = 1. - fl * .2;
+        for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+          vec2 g = vec2(float(k), float(j)), id = ci + g + fl * 31.;
+          float h = hash(id * 1.31 + sd);
+          if (h > dens * .95) continue;
+          vec2 rel = cf - g - vec2(hash(id + .37), hash(id + .71));
+          float h2 = hash(id + 2.3), h3 = hash(id + 4.1), h4 = hash(id + 6.7), hv = hash(id + 9.7);
+          float cov = 0.; vec3 col = vec3(0.);
+          if (h3 < .09 + .05 * back) {
+            // a flower: five or six petals round a centre
+            float rr = length(rel), fr = .2 + .13 * h2, an = atan(rel.y, rel.x) + h4 * 6.28, np = h4 > .5 ? 5. : 6.;
+            float pe = pow(abs(cos(an * np * .5)), .7);
+            cov = smoothstep(aa, -aa, rr - fr * (.5 + .5 * pe));
+            if (cov <= 0.) continue;
+            float pk = hash(id + 13.3);
+            vec3 pc = pk < .25 ? vec3(.9, .12, .42) : pk < .45 ? vec3(.97, .93, .86) : pk < .62 ? vec3(1., .42, .1) : pk < .76 ? vec3(1., .58, .68) : pk < .88 ? vec3(.52, .24, .72) : vec3(1., .8, .16);
+            col = pc * mix(.3 + lit * 1.2, .5 + lit * 1.3, back) * (.7 + .3 * pe) * (.75 + .25 * smoothstep(0., fr, rr));
+            col = mix(col, vec3(.95, .75, .2) * (.3 + lit), smoothstep(fr * .2, fr * .12, rr));
+            col += vec3(1., .95, .85) * lit * (1. - back) * pow(pe, 6.) * smoothstep(fr * .9, fr * .4, rr) * .25;
+          } else {
+            // a leaf: base at the cell point, pointed tip, widest a third of the way along
+            float a = 1.5708 + (h4 - .5) * 2.8 + (h4 > .86 ? 3.1416 : 0.);
+            vec2 r = vec2(cos(a), sin(a));
+            vec2 lc = vec2(dot(rel, r), dot(rel, vec2(-r.y, r.x)));
+            float L = .55 + .4 * h2, t = lc.x / L;
+            if (t <= 0. || t >= 1.) continue;
+            float w = L * (.18 + .18 * hash(id + 8.9)) * pow(sin(PI * pow(t, .7)), .9);
+            float e = w - abs(lc.y);
+            cov = smoothstep(-aa, aa, e);
+            if (cov <= 0.) continue;
+            float kk = clamp(e / max(w, 1e-3), 0., 1.), ay = abs(lc.y) / L;
+            vec3 gc = mix(vec3(.14, .3, .05), vec3(.42, .56, .1), hv);
+            if (hv > .94) gc = vec3(.55, .38, .12);
+            float vein = smoothstep(.035, .0, ay) * (1. - t * .5);
+            float side = smoothstep(.1, .0, abs(fract(t * 6. - ay * 4.) - .5)) * step(.025, ay) * smoothstep(.0, .3, kk);
+            // seen against the light: bright where it's thin, veins and rim darker
+            vec3 cb = gc * lit * (1.5 + .8 * kk) * (1. - side * .35) * (1. - vein * .4) * (.5 + .5 * smoothstep(0., .3, kk));
+            // in the sun: each leaf turned its own way, the midrib paler, a gloss on some
+            float nl = .25 + .75 * hash(id + 3.3);
+            vec3 cf2 = gc * (.16 + lit * nl * 1.5) * (1. + vein * .5) * (.75 + .25 * smoothstep(0., .4, kk)) * (1. - side * .12);
+            cf2 += vec3(1., .95, .8) * lit * pow(hash(id + 12.1), 8.) * smoothstep(.15, .7, kk) * (1. - vein) * .9;
+            col = mix(cf2, cb, back);
+          }
+          if (h > bz) { bz = h; bc = vec4(col * deep, cov); }
+        }
+        // too small to draw leaf by leaf: the average of the layer instead
+        float far = smoothstep(3.5, 1.2, s / max(fp, 1e-4));
+        vec3 avg = mix(vec3(.26, .4, .08) * (.16 + lit * .9), vec3(.26, .4, .08) * lit * 1.6, back) * deep;
+        bc = mix(bc, vec4(avg, clamp(dens * .8, 0., .9)), far);
+        acc.rgb = bc.rgb * bc.a + acc.rgb * (1. - bc.a); acc.a = bc.a + acc.a * (1. - bc.a);
+      }
+      return acc;
+    }
+    vec3 floorCol(vec3 hp, float fp, float tr){
+      vec2 q = hp.xz / .28, id = floor(q), f = fract(q); float aa = fp / .28 + .004;
+      float ch = mod(id.x + id.y, 2.);
+      vec3 tc = ch > .5 ? vec3(.5, .2, .11) : vec3(.74, .64, .48);
+      float lz = abs(f.x - .5) + abs(f.y - .5);
+      if (ch < .5) tc = mix(tc, vec3(.1, .08, .07), smoothstep(.22 + aa, .22, lz) * .9);
+      tc *= .78 + .3 * hash(id + 2.);
+      tc = mix(tc, vec3(.3, .24, .16), smoothstep(.4, .8, fbm3(hp.xz * 1.3)) * .6);
+      float gd = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y));
+      tc = mix(tc, vec3(.12, .16, .06), smoothstep(.04 + aa, .04, gd));
+      float moss = smoothstep(.5, .8, fbm3(hp.xz * .7) + abs(hp.x) / AE * .3);
+      tc = mix(tc, vec3(.2, .32, .07) * (.7 + .6 * noise(hp.xz * 25.)), moss);
+      float lit = .7 * tr * max(uSunD.y, 0.) * 1.6;
+      vec3 c = tc * (.26 + lit * 1.4);
+      vec4 lv = leaves(hp.zx, smoothstep(.55, 1.4, abs(hp.x)) * 1.1 + .12 * smoothstep(.55, .8, fbm3(hp.xz * .4 + 7.)), .12, fp, lit, 0., 3. + fract(uSeed * .013) * 40.);
+      return lv.rgb + c * (1. - lv.a);
+    }
+    vec4 bank(vec3 hp, int k, float sg, float fp){
+      float H = k == 0 ? .55 + .7 * fbm3(vec2(hp.z * .3, sg * 3.)) : k == 1 ? 1.2 + 1.8 * fbm3(vec2(hp.z * .17, sg * 5. + 9.)) : 2.6 + 3.5 * fbm3(vec2(hp.z * .1, sg * 7. + 4.));
+      // shrubs: a rounded mound every couple of metres, some much taller (a tree fern, a banana)
+      float cw = k == 0 ? 1.1 : k == 1 ? 2.2 : 3.6, ci = floor(hp.z / cw);
+      for (int m = -1; m <= 1; m++) { float id = ci + float(m), hh = hash(vec2(id, float(k) * 7. + sg));
+        float c = (id + .5 + (hash(vec2(id, 3.1 + sg)) - .5) * .6) * cw, rr = cw * (.45 + .5 * hash(vec2(id, 5.3))), q = (hp.z - c) / rr;
+        if (abs(q) < 1.) H = max(H, (k == 0 ? .6 : k == 1 ? 1.4 : 2.8) * (.5 + hh * 1.3) * sqrt(1. - q * q) + (k == 0 ? .5 : 1.)); }
+      H += (noise(vec2(hp.z * 2.5, float(k) + sg)) - .5) * (k == 0 ? .25 : .6);
+      float dens = clamp((H - hp.y) / .9 + .3, 0., 1.25);
+      if (dens <= 0.) return vec4(0.);
+      float tr = trans(hp);
+      float lit = tr * (.45 + .55 * max(dot(vec3(-sg, 0., 0.), uSunD), 0.)) * (.3 + .7 * smoothstep(H - 2.2, H, hp.y)) * 1.3;
+      float sc = k == 0 ? .13 : k == 1 ? .27 : .5;
+      vec4 lv = leaves(vec2(hp.z, hp.y), dens, sc, fp, lit, 0., float(k) * 13. + sg * 5. + fract(uSeed * .013) * 40.);
+      // the dark inside of the bank, between the leaves
+      float inn = smoothstep(.55, 1.05, dens) * .97;
+      vec3 ic = vec3(.04, .055, .02) * (1. + lit);
+      return vec4(lv.rgb + ic * inn * (1. - lv.a), lv.a + inn * (1. - lv.a));
     }
     void main(){
-      vec2 p = px(); float W = uR.x, H = uR.y;
-      float tf = tan(uFov * .5);
+      vec2 p = px(); float W = uR.x, H = uR.y, tf = tan(uFov * .5);
       vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tf;
       vec3 d = normalize(uF + uRt * s.x + uUp * s.y), o = uO;
-      float pxw = 2. * tf / H;                      // world size of one pixel per metre of distance
-      // the house: glass walls at x = ±RV up to AX, a half-cylinder vault above (axis along z), the floor at 0
-      float t = 1e9, u = 0.; float onWall = 0.;
-      float tw = d.x > 0. ? (RV - o.x) / d.x : d.x < 0. ? (-RV - o.x) / d.x : 1e9;
-      vec3 hw = o + d * tw;
-      if (tw > 0. && hw.y < AX && hw.y > 0.) { t = tw; onWall = 1.; u = hw.y; }
-      else {
-        // vault: (x)^2 + (y-AX)^2 = RV^2 from inside
-        vec2 oc = vec2(o.x, o.y - AX), dc = vec2(d.x, d.y); float a = dot(dc, dc), b = dot(oc, dc), c = dot(oc, oc) - RV * RV;
-        float tv = (-b + sqrt(max(b * b - a * c, 0.))) / a; vec3 hv = o + d * tv;
-        if (hv.y >= AX) { t = tv; u = AX + RV * atan(abs(hv.x), hv.y - AX) * -1. + RV * PI * .5; }   // arc length from the eaves
+      float pxw = 2. * tf / H, sg = d.x >= 0. ? 1. : -1., sd = max(dot(d, uSunD), 0.);
+      vec3 mist = vec3(.86, .6, .38);
+      vec4 acc = vec4(0.); float tHit = 60.;
+      // 1. the aisle floor, if this ray comes down on it
+      float t0 = 1e9; vec3 fh = vec3(0.);
+      if (d.y < 0.) { float tt = -o.y / d.y; fh = o + d * tt; if (abs(fh.x) < AE) t0 = tt; }
+      vec2 shl = shell(o, d);
+      // 2. the beds either side, as slices facing the camera every .55 m down the house: each a cross-section of the planting
+      // (low at the aisle, climbing toward the walls, tall clumps of tree fern and banana), so the leaves face us and stack in depth
+      float lim = min(min(t0, shl.x), 36.), dz = .55, z0 = (floor(o.z / dz) + 1.) * dz, so = fract(uSeed * .013) * 40.;
+      for (int n = 0; n < 64; n++) {
+        if (acc.a > .985) break;
+        float zn = z0 + float(n) * dz, tb = (zn - o.z) / d.z;
+        if (tb > lim) break;
+        vec3 hp = o + d * tb; float ax = abs(hp.x);
+        if (ax < AE - .35) continue;
+        if (hp.y < 0.) {
+          // down between the plants: the bed itself, dark soil and undergrowth
+          float tg = -o.y / d.y; vec3 gp = o + d * tg; float fpg = tg * pxw / max(-d.y, .12);
+          vec4 lv = leaves(gp.zx, .9, .15, fpg, trans(gp) * .3, 0., 17.);
+          vec3 gc = lv.rgb + vec3(.04, .035, .022) * (.7 + .6 * noise(gp.xz * 6.)) * (1. - lv.a);
+          acc.rgb += mix(gc, mist, 1. - exp(-tg * .012)) * (1. - acc.a); acc.a = 1.; if (tHit > 59.) tHit = tg; break;
+        }
+        float e = ax - AE;
+        float Hb = (.75 + e * .55) * (.5 + .9 * fbm3(vec2(ax * .22 + 3., zn * .18 + sg * 5.)));
+        Hb += 3.8 * smoothstep(.6, .78, noise(vec2(ax * .35, zn * .3 + sg * 9.) + 7.)) * smoothstep(1.9, 4.8, ax);
+        Hb = min(Hb, 9.) * smoothstep(AE - .35, AE + .25, ax);
+        float dens = clamp((Hb - hp.y) / .8 + .3, 0., 1.25);
+        if (dens <= 0.) continue;
+        float lit = trans(hp) * (.35 + .65 * smoothstep(Hb - 2.2, Hb, hp.y)) * 1.35;
+        vec4 lv = leaves(vec2(hp.x, hp.y), dens, ax < AE + 1. ? .13 : .24, tb * pxw, lit, 0., float(n) * 7.31 + sg * 3. + so);
+        float inn = smoothstep(.75, 1.2, dens) * .85;
+        vec3 ic = vec3(.035, .05, .018) * (1. + lit);
+        vec4 b = vec4(lv.rgb + ic * inn * (1. - lv.a), lv.a + inn * (1. - lv.a));
+        b.rgb = mix(b.rgb, mist * b.a, 1. - exp(-tb * .012));
+        acc.rgb += b.rgb * (1. - acc.a); acc.a += b.a * (1. - acc.a);
+        if (acc.a > .9 && tHit > 59.) tHit = tb;
       }
-      vec3 c;
-      if (t < 1e8) {
-        vec3 hp = o + d * t; float fp = t * pxw;      // this pixel's footprint on the glass, metres
-        float z = hp.z;
-        // what's behind each pane: the sky, or a pane gone, or grime and algae on it
-        vec2 cell = vec2(floor(z / .62), floor((u + (hp.x < 0. ? 100. : 0.)) / 2.2));
-        float h0 = hash(cell + uSeed), h1 = hash(cell + 3.7), h2 = hash(cell + 8.9);
+      // the aisle: old encaustic tiles, moss, things creeping in from the beds
+      if (acc.a < .999 && t0 < 1e8) {
+        vec3 fc = floorCol(fh, t0 * pxw / max(-d.y, .12), trans(fh));
+        acc.rgb += mix(fc, mist, 1. - exp(-t0 * .012)) * (1. - acc.a); acc.a = 1.; if (tHit > 59.) tHit = t0;
+      }
+      // 3. the glass, the iron and the vines on it
+      if (acc.a < .999) {
+        vec2 sh = shl; vec3 hp = o + d * sh.x; float u = sh.y, z = hp.z, fp = sh.x * pxw * 1.3, side = (hp.x < 0. && u < AX) ? 1. : 0.;
         vec3 sk = skyAt(d);
-        float grime = (.1 + .08 * h1) * (.5 + 1. * fbm(hp.zy * .18 + 2.));
-        vec3 gl = sk * (1. - grime) * (.985 + .03 * h0);
-        gl = mix(gl, gl * vec3(.6, .8, .5), smoothstep(.6, .9, fbm(hp.zy * .25 + 3.)) * .5);
-        gl = mix(gl, sk * 1.05, step(.94, h0));
-        // the iron: arched ribs every 6 m (deep), glazing bars every .62 m along, purlins every .9 m round; antialiased
-        // by the pixel's footprint so they thin out into the distance instead of shimmering
-        float rib = abs(fract(z / 6.) - .5) * 6., wr = .16;
-        float bar = abs(fract(z / .62) - .5) * .62, wb = .025;
-        float pur = abs(fract(u / 2.2) - .5) * 2.2, wp = .03;
-        float aa = fp * 1.2;
-        float ir = smoothstep(wr + aa, wr, 3. - rib) , ib = smoothstep(wb + aa, wb, .31 - bar) * min(1., wb * 2. / max(aa, wb * 2.)) , ip = smoothstep(wp + aa, wp, 1.1 - pur) * min(1., wp * 2. / max(aa, wp * 2.));
-        float iron = max(ir, max(ib * .55, ip * .5));
-        vec3 ic = vec3(.13, .15, .13) * (.8 + .4 * fbm(hp.zy * 2.));
-        c = mix(gl, ic, iron);
-        // the eaves: a heavier beam where the wall meets the vault, and a low brick plinth
-        c = mix(c, ic, smoothstep(.12 + aa, .12, abs(u - AX)) * (1. - onWall * 0.));
-        if (onWall > .5 && u < 1.1) c = vec3(.32, .2, .14) * (.75 + .4 * fbm(hp.zy * 3.));
-        // the warm wet air between: things go misty with distance
-        c = mix(c, vec3(.86, .64, .44), 1. - exp(-t * .012));
-      } else c = vec3(.86, .64, .44);
-      // the floor (below the walls) never shows: the palms stand in front of it
-      c *= .9 + .1 * smoothstep(1.2, 0., abs(s.x));
-      gl_FragColor = vec4(tone(c * 1.05) + dith(), 1.);
+        vec2 cell = vec2(floor(z / .6), floor(u / 1.8) + side * 100.);
+        float h0 = hash(cell + uSeed), h1 = hash(cell + 3.7);
+        // grime and algae on the panes, lit up from behind when the sun is near
+        float grime = (.12 + .1 * h1) * (.4 + 1.2 * fbm3(vec2(z, u) * .2 + 2.));
+        vec3 gl = sk * (1. - grime) * (.97 + .06 * h0) + vec3(1., .82, .55) * grime * pow(sd, 3.) * 2.2;
+        gl = mix(gl, gl * vec3(.55, .8, .45), smoothstep(.55, .85, fbm3(vec2(z, u) * .3 + 3.)) * .45);
+        if (h0 > .95) gl = sk * 1.06;
+        // condensation drops, catching the sun
+        vec2 dq = vec2(z, u) / .045, di = floor(dq); vec2 dfr = fract(dq) - .5 - (vec2(hash(di + .3), hash(di + .9)) - .5) * .5;
+        float dr = .1 + .16 * hash(di + 1.7);
+        float drop = smoothstep(dr, dr * .4, length(dfr)) * step(.5, hash(di + 4.4)) * smoothstep(.05, .012, fp);
+        gl += vec3(1., .92, .75) * drop * (pow(sd, 5.) * 3. + .04);
+        // a crack across some panes: a hairline that flares toward the sun
+        vec2 pl = vec2(fract(z / .6) * .6, fract(u / 1.8) * 1.8);
+        if (h1 > .9) { float ca = h0 * 6.28; vec2 cn = vec2(cos(ca), sin(ca));
+          float cdst = abs(dot(pl - vec2(.3, .9), cn) + .01 * sin(dot(pl, cn.yx) * 23.));
+          float cr = smoothstep(fp * 1.2 + .002, 0., cdst) * pow(sd, 10.);
+          gl = mix(gl, gl * .75, cr * .4) + vec3(1., .9, .7) * cr * pow(sd, 3.) * 3.; }
+        float ir = iron(z, u, fp);
+        vec3 ic = vec3(.09, .1, .08) * (.8 + .4 * fbm3(vec2(z, u) * 2.)) + vec3(.9, .55, .3) * pow(sd, 4.) * .2;
+        vec3 gc = mix(gl, ic, ir);
+        gc += vec3(1., .85, .6) * ir * (1. - ir) * 4. * pow(sd, 8.) * 2.;   // the bars' edges catching the light
+        // the vines: stems up the glass, then leaves and flowers against the light
+        float gd = gdens(z, u, side);
+        float sx = z * .45 + (fbm3(vec2(z * .2, u * .25) + side * 5.) - .5) * 2.2;
+        float stem = smoothstep(.03 + fp, .03, abs(fract(sx) - .5) / .45) * step(.15, gd);
+        float lum = dot(sk, vec3(.3, .55, .15));
+        gc = mix(gc, vec3(.07, .055, .03) * lum, stem * .9);
+        vec4 lv = leaves(vec2(z, u), gd, .3, fp, lum, 1., side * 21. + fract(uSeed * .013) * 40.);
+        gc = lv.rgb + gc * (1. - lv.a);
+        gc = mix(gc, mist, (1. - exp(-sh.x * .012)) * (1. - pow(sd, 40.)));
+        acc.rgb += gc * (1. - acc.a); acc.a = 1.;
+        if (tHit > 59.) tHit = sh.x;
+      }
+      vec3 c = acc.rgb;
+      // shafts: the same sun test summed along the view through the damp air
+      float tm = min(tHit, 40.), sum = 0., j = hash(gl_FragCoord.xy + uSeed);
+      for (int i = 0; i < 12; i++) sum += trans(o + d * (tm * (float(i) + j) / 12.));
+      float ph = .2 + 2.4 * pow(sd, 8.);
+      c += vec3(1., .8, .55) * (sum / 12.) * ph * (1. - exp(-tm * .035)) * .8;
+      // round the sun: glare over everything and a six-point star
+      vec3 dd = d - uSunD * dot(d, uSunD); float rr = length(dd), an = atan(dot(dd, uUp), dot(dd, uRt));
+      c += vec3(1., .85, .62) * (pow(sd, 30.) * 1.1 + pow(sd, 6.) * .1);
+      c += vec3(1., .9, .75) * pow(abs(cos(an * 3.)), 400.) * exp(-rr * 9.) * 1.2;
+      gl_FragColor = vec4(tone(c * 1.02) + dith(), 1.);
     }`,
     draw({ gl, u, w, h, K, x, seed }) {
-      const phone = w < 700, pitch = (phone ? 38 : 30) * Math.PI / 180, yaw = (phone ? -8 : -14) * Math.PI / 180, fov = (phone ? 82 : 70) * Math.PI / 180;
+      const D = Math.PI / 180, phone = w < 700, pitch = (phone ? 21 : 15) * D, yaw = (phone ? 3 : 6) * D, fov = (phone ? 80 : 68) * D;
       const F = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
       const Rt = [Math.cos(yaw), 0, -Math.sin(yaw)], Up = [F[1] * Rt[2] - F[2] * Rt[1], F[2] * Rt[0] - F[0] * Rt[2], F[0] * Rt[1] - F[1] * Rt[0]];
-      const sd = (() => { const e = 48 * Math.PI / 180, a = yaw + .35; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; })();
-      gl.uniform3f(u("uO"), 4, 1.7, 0); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
+      // the sun is placed on the screen (above the forecast on desktop, top right on phones) and turned into a direction
+      const sx = w * (phone ? .7 : .6), sy = h * (phone ? .1 : .12), tf = Math.tan(fov / 2);
+      const a = (sx - w / 2) / (h / 2) * tf, b = (h / 2 - sy) / (h / 2) * tf;
+      let sd = [F[0] + Rt[0] * a + Up[0] * b, F[1] + Rt[1] * a + Up[1] * b, F[2] + Rt[2] * a + Up[2] * b]; const n = Math.hypot(...sd); sd = sd.map(v => v / n);
+      gl.uniform3f(u("uO"), -.35, 1.55, (seed % 7) * 5); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
       gl.uniform1f(u("uFov"), fov); gl.uniform3f(u("uSunD"), ...sd);
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(gl.canvas, 0, 0);
+      // motes in the light, thickest near the sun
       x.save(); x.scale(K, K); const r = rng(9 + Math.round(seed * 100));
-      // what took the house back: vines hanging off the arches, and a bank of big leaves along the bottom, dark against the light
-      const leaf = (cx, cy, an, L, Wd, tone) => { x.save(); x.translate(cx, cy); x.rotate(an);
-        const g = x.createLinearGradient(0, -Wd, 0, Wd); g.addColorStop(0, `rgba(${34 + tone * 40 | 0},${48 + tone * 50 | 0},${22 + tone * 14 | 0},.97)`); g.addColorStop(.5, `rgba(${50 + tone * 60 | 0},${70 + tone * 64 | 0},${28 + tone * 18 | 0},.97)`); g.addColorStop(1, `rgba(${26 + tone * 30 | 0},${38 + tone * 40 | 0},${18 + tone * 10 | 0},.97)`);
-        x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(L * .25, -Wd, L * .75, -Wd * .9, L, 0); x.bezierCurveTo(L * .75, Wd * .9, L * .25, Wd, 0, 0); x.fill();
-        x.strokeStyle = `rgba(${140 + tone * 60 | 0},${160 + tone * 50 | 0},80,.22)`; x.lineWidth = .9; x.beginPath(); x.moveTo(0, 0); x.lineTo(L * .96, 0);
-        for (let i = 1; i < 6; i++) { const t = i / 6.5; x.moveTo(L * t, 0); x.quadraticCurveTo(L * (t + .06), -Wd * .45, L * (t + .14), -Wd * .7 * (1 - t * .5)); x.moveTo(L * t, 0); x.quadraticCurveTo(L * (t + .06), Wd * .45, L * (t + .14), Wd * .7 * (1 - t * .5)); }
-        x.stroke(); x.restore(); };
-      // the bank: banana and elephant-ear leaves, overlapping, darkest at the bottom
-      const bankY = h * (phone ? .86 : .8);
-      for (let i = 0; i < (phone ? 26 : 46); i++) {
-        const cx = r() * w * 1.1 - w * .05, cy = bankY + (h - bankY) * (.2 + .9 * r()) + 20, L = (phone ? 70 : 110) * (.6 + .8 * r()), an = -Math.PI / 2 + (r() - .5) * 2.2;
-        leaf(cx, cy, an, L, L * (.22 + .2 * r()), r() * .7 * (1 - (cy - bankY) / (h - bankY + 40)));
-      }
-      // vines down from the vault: a stem in a slow curve, leaves turned toward the light
-      for (let k = 0; k < (phone ? 4 : 7); k++) {
-        let px = w * (.05 + .9 * r()), py = -10; const len = h * (.15 + .35 * r()), dx = (r() - .5) * .5;
-        x.strokeStyle = "rgba(30,36,20,.9)"; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px, py);
-        const pts = []; for (let l = 0; l < len; l += 6) { px += dx * 6 + Math.sin(l * .03 + k) * 1.5; py += 6; x.lineTo(px, py); pts.push([px, py]); }
-        x.stroke();
-        pts.forEach(([a, b], i) => { if (i % 3 === 0 && r() < .9) { const sz = (phone ? 12 : 16) * (.6 + .7 * r()); leaf(a, b, Math.PI / 2 + (i % 2 ? .9 : -.9) + (r() - .5) * .5, sz, sz * .45, .4 + .5 * r()); } });
+      for (let i = 0; i < (phone ? 180 : 340); i++) {
+        const px = r() * w, py = r() * h, dist = Math.hypot(px - sx, py - sy) / h, al = .55 * Math.exp(-dist * 2.6) * r();
+        if (al < .03) continue;
+        x.fillStyle = `rgba(255,242,215,${al.toFixed(3)})`; x.beginPath(); x.arc(px, py, .5 + r() * 1.1, 0, 7); x.fill();
       }
       x.restore();
-      return { x: w * .6, y: h * .1 };
+      return { x: sx, y: sy };
     }
   };
-  // a heart-shaped leaf seen from below against the light: bright where it's thin, darker at the veins' shoulders and the rim
-  function leafHeart(x, px, py, an, sz, r) {
-    x.save(); x.translate(px, py); x.rotate(an);
-    const g = x.createRadialGradient(sz * .45, 0, sz * .05, sz * .5, 0, sz * .7);
-    g.addColorStop(0, `rgba(${150 + 40 * r() | 0},${170 + 30 * r() | 0},60,.95)`); g.addColorStop(.75, "rgba(70,100,30,.95)"); g.addColorStop(1, "rgba(30,48,16,.95)");
-    x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(sz * .2, -sz * .55, sz * .9, -sz * .45, sz, 0); x.bezierCurveTo(sz * .9, sz * .45, sz * .2, sz * .55, 0, 0); x.fill();
-    x.strokeStyle = "rgba(210,220,120,.35)"; x.lineWidth = .8; x.beginPath(); x.moveTo(0, 0); x.lineTo(sz * .95, 0);
-    for (let i = 1; i < 4; i++) { const t = i / 4; x.moveTo(sz * t, 0); x.lineTo(sz * (t + .15), -sz * .25 * (1 - t * .6)); x.moveTo(sz * t, 0); x.lineTo(sz * (t + .15), sz * .25 * (1 - t * .6)); }
-    x.stroke(); x.restore();
-  }
-  // a palm frond: a curved rachis with long leaflets both sides, drooping, translucent where single, dark where they overlap
-  function frond(x, bx, by, an, L, r) {
-    const n = 34, pts = [];
-    for (let i = 0; i <= n; i++) { const t = i / n, a = an + t * .55 * Math.sin(an * 3) + t * t * .5; const d = L * t;
-      pts.push([bx + Math.cos(a) * d, by + Math.sin(a) * d, a]); }
-    x.lineCap = "round";
-    for (let i = 2; i < n; i++) {
-      const [qx, qy, a] = pts[i], t = i / n, ll = L * (.42 * Math.sin(Math.PI * Math.min(1, t * 1.1)) + .08) * (.85 + .3 * r());
-      for (const sd of [-1, 1]) {
-        const la = a + sd * (1.05 - .35 * t) + (r() - .5) * .15, droop = sd * .35;
-        const ex = qx + Math.cos(la) * ll, ey = qy + Math.sin(la) * ll, mx = qx + Math.cos(la + droop * .4) * ll * .55, my = qy + Math.sin(la + droop * .4) * ll * .55;
-        const wd = ll * .085;
-        const g = x.createLinearGradient(qx, qy, ex, ey); g.addColorStop(0, "rgba(26,36,14,.96)"); g.addColorStop(.55, `rgba(${70 + 40 * r() | 0},${96 + 34 * r() | 0},30,.92)`); g.addColorStop(1, "rgba(40,58,20,.9)");
-        x.fillStyle = g; x.beginPath(); x.moveTo(qx, qy);
-        x.quadraticCurveTo(mx + Math.cos(la + Math.PI / 2) * wd, my + Math.sin(la + Math.PI / 2) * wd, ex, ey);
-        x.quadraticCurveTo(mx - Math.cos(la + Math.PI / 2) * wd, my - Math.sin(la + Math.PI / 2) * wd, qx, qy); x.fill();
-        x.strokeStyle = "rgba(200,210,110,.28)"; x.lineWidth = .8; x.beginPath(); x.moveTo(qx, qy); x.quadraticCurveTo(mx, my, ex, ey); x.stroke();
-        if (r() < .25) { x.fillStyle = "rgba(120,80,30,.5)"; x.beginPath(); x.arc(ex - Math.cos(la) * ll * .1, ey - Math.sin(la) * ll * .1, wd * .8, 0, 7); x.fill(); }   // a dead tip
-      }
-    }
-    x.strokeStyle = "rgba(30,40,16,.95)"; x.lineWidth = Math.max(2, L * .012); x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke();
-  }
 })();
