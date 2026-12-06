@@ -2776,7 +2776,7 @@
         paths.push(pts); };
       if (long) { run(W * .955, -4, 1.6, H / 2.2 + 8, 4.2, 0); run(W + 4, H * .945, Math.PI + .015, W / 2.2, 3.2, 0); ALG = [W * .38, H * .87, 95, 58]; }
       else { run(-4, H * .03, .04, W / 2.2 + 8, 3.6, 0); run(W * .89, H + 4, -Math.PI / 2 - .01, H / 2.2, 3, 0); ALG = [W * .8, H * .08, 60, 36]; }
-      const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
+      const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = "round"; g.lineJoin = "miter"; g.miterLimit = 3; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
       CK = mask(g => paths.forEach(p => { for (let n = 1; n < p.length; n++) { g.lineWidth = p[n][2]; g.beginPath(); g.moveTo(p[n - 1][0], p[n - 1][1]); g.lineTo(p[n][0], p[n][1]); g.stroke(); } }));
       HL = mask(g => paths.forEach(p => { g.lineWidth = 11; g.beginPath(); p.forEach(([a1, b1], n) => n ? g.lineTo(a1, b1) : g.moveTo(a1, b1)); g.stroke(); }));
     }
@@ -2984,37 +2984,57 @@
         crack.push([x, y, (2.6 + 1.8 * (vn(t / 14, 3, 5) * .5 + .5)) * mmC * (1 - .7 * ss(.6, 1, t / len))]); } }
     const branch = []; { const b0 = crack[Math.floor(crack.length * .38)]; let a = long ? -.5 : .9, x = b0[0], y = b0[1];
       for (let t = 0; t < 26 * mmC + 30; t += 1.6) { a += (R() - .5) * .5; x += Math.cos(a) * 1.6; y += Math.sin(a) * 1.6; branch.push([x, y, 1.6 * mmC * (1 - t / (26 * mmC + 34))]); } }
-    const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
+    const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = "round"; g.lineJoin = "miter"; g.miterLimit = 3; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
     const stroke = (g, p, wk, add) => { for (let n = 1; n < p.length; n++) { g.lineWidth = p[n][2] * wk + add; g.beginPath(); g.moveTo(p[n - 1][0], p[n - 1][1]); g.lineTo(p[n][0], p[n][1]); g.stroke(); } };
     // alligator cracking, but only one to three big plates (owner: "1, 2, 3", not a mesh): an irregular closed break
     // round a plate, one crack across it and a short one off that, so it reads as two or three loose slabs
-    const plates = []; { const PR = rng(613), [cx, cy, ax, ay] = ALG;
+    const plates = [], plateV = []; { const PR = rng(613), [cx, cy, ax, ay] = ALG;
       // a crack is a wandering run between two points, ragged in width
       const walk = (x0, y0, x1, y1, w) => { const pts = [], L = Math.hypot(x1 - x0, y1 - y0), st = Math.max(2, Math.ceil(L / 1.6)), nx = -(y1 - y0) / L, ny = (x1 - x0) / L; let o = 0, v = 0;
         for (let n = 0; n <= st; n++) { const t = n / st; v += (PR() - .5) * .5; v *= .9; o += v; const sw = Math.sin(t * Math.PI);
           pts.push([x0 + (x1 - x0) * t + nx * o * sw, y0 + (y1 - y0) * t + ny * o * sw, w * (.7 + .6 * (vn(n / 8, x0 * .01, 605) * .5 + .5))]); } return pts; };
       // the plate outline is a polygon (fatigue cracks run straight-ish and turn at corners), running off the card's edge
       const V = [[-1, -.55], [-.35, -.95], [.55, -.8], [1.1, -.3], [.9, .55], [.15, .95], [-.7, .7]].map(([u, v2]) => [cx + u * ax * .6 + (PR() - .5) * ax * .12, cy + v2 * ay * .6 + (PR() - .5) * ay * .12]);
-      for (let n = 0; n < V.length; n++) { const a = V[n], b = V[(n + 1) % V.length]; plates.push(walk(a[0], a[1], b[0], b[1], 2 * mmC)); }
+      plateV.push(...V);
+      for (let n = 0; n < V.length; n++) { const a = V[n], b = V[(n + 1) % V.length]; plates.push(walk(a[0], a[1], b[0], b[1], 1.1 * mmC)); }
       // across it: one crack corner to corner and a short one off it, so two or three slabs
       const M2 = [(V[1][0] + V[4][0]) / 2 + (PR() - .5) * ax * .1, (V[1][1] + V[4][1]) / 2];
-      plates.push(walk(V[1][0], V[1][1], M2[0], M2[1], 1.8 * mmC), walk(M2[0], M2[1], V[4][0], V[4][1], 1.8 * mmC), walk(M2[0], M2[1], V[6][0], V[6][1], 1.4 * mmC));
+      plates.push(walk(V[1][0], V[1][1], M2[0], M2[1], 1 * mmC), walk(M2[0], M2[1], V[4][0], V[4][1], 1 * mmC), walk(M2[0], M2[1], V[6][0], V[6][1], .8 * mmC));
       // two tails run on from corners and die out
-      for (const [k2, dx, dy] of [[3, 1, -.4], [5, -.3, 1]]) { const a = V[k2], q = walk(a[0], a[1], a[0] + dx * ax * .5, a[1] + dy * ay * .5, 1.6 * mmC); q.forEach((pt, n) => pt[2] *= 1 - n / q.length); plates.push(q); } }
-    const CK = mask(g => { stroke(g, crack, 1, 0); stroke(g, branch, 1, 0); plates.forEach(q => stroke(g, q, 1, 0)); });
-    const NB = mask(g => { g.globalAlpha = .35; stroke(g, crack, 1, 9 * mmC); g.globalAlpha = .5; stroke(g, crack, 1, 4 * mmC); stroke(g, branch, 1, 4 * mmC); plates.forEach(q => stroke(g, q, 1, 4 * mmC)); });
-    const MZ = mask(g => { g.globalAlpha = .5; plates.forEach(q => stroke(g, q, 1, 5 * mmC)); g.globalAlpha = 1; plates.forEach(q => stroke(g, q, 1, 1.5 * mmC)); });
+      for (const [k2, dx, dy] of [[3, 1, -.4], [5, -.3, 1]]) { const a = V[k2], q = walk(a[0], a[1], a[0] + dx * ax * .5, a[1] + dy * ay * .5, .9 * mmC); q.forEach((pt, n) => pt[2] *= 1 - n / q.length); plates.push(q); } }
+    // owner (Dec 6, photos): a crack is a sharp, narrow, jagged break with chipped edges, not a traced line. The paths
+    // above stay the centrelines (the weeds sit on them); what's drawn is a run of short straight pieces that turn
+    // hard at each grain, 1.5–4 mm long
+    const JR = rng(1213), jag = (pts, k) => { const out = []; let acc = 0, nxt = 0;
+      for (let n = 1; n < pts.length; n++) { const [x0, y0] = pts[n - 1], [x1, y1, w] = pts[n], L = Math.hypot(x1 - x0, y1 - y0) || 1; acc += L;
+        if (acc >= nxt || n === pts.length - 1) { const o = (JR() - .5) * 1.5 * mmC * (n === pts.length - 1 ? 0 : 1);
+          out.push([x1 - (y1 - y0) / L * o, y1 + (x1 - x0) / L * o, w * k * (.6 + .8 * JR())]); nxt = acc + (1.5 + 2.5 * JR()) * mmC; } }
+      out.unshift([pts[0][0], pts[0][1], pts[0][2] * k]); return out; };
+    const crackJ = jag(crack, .55), branchJ = jag(branch, .6), platesJ = plates.map(q => jag(q, 1));
+    const CK = mask(g => { stroke(g, crackJ, 1, 0); stroke(g, branchJ, 1, 0); platesJ.forEach(q => stroke(g, q, 1, 0)); });
+    // the lips either side, where the edge has spalled off in bites
+    const CP = mask(g => { stroke(g, crackJ, 1, 2.4 * mmC); stroke(g, branchJ, 1, 1.6 * mmC); platesJ.forEach(q => stroke(g, q, 1, 2 * mmC)); });
+    const NB = mask(g => { g.globalAlpha = .35; stroke(g, crackJ, 1, 5 * mmC); stroke(g, branchJ, 1, 3 * mmC); platesJ.forEach(q => stroke(g, q, 1, 3 * mmC)); });
+    // the plates (photo: alligator cracking): a darker band where binder and dirt have worked up along every joint,
+    // the plates' middles pale and oxidised. Halo = stacked strokes, so no canvas blur (Safari)
+    const HA = mask(g => { g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; for (const [wd, al] of [[10, .18], [6.5, .22], [3.5, .3], [1, .3]]) { g.globalAlpha = al; platesJ.forEach(q => stroke(g, q, 1, wd * mmC)); } });
+    const PZ = mask(g => { g.fillStyle = "#fff"; g.beginPath(); plateV.forEach(([px, py], n) => n ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill(); });
 
     // ---- the height field (canvas px, height in canvas px) and albedo ----
-    const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), top = new Uint8Array(N);
+    // ---- the height field (canvas px, height in canvas px) and albedo ----
+    // the strap (owner: "perfect. Don't ever change that"): under it and a few mm round it the surface stays the one it
+    // was approved on (round 5's binder and stones, same seeds, same draws), so its relief and flakes don't move
+    const BD = new Float32Array(N), ZR = (LW / 2 + 6 * mmC) * s, ZF = 3 * mm; let zx0 = cw, zx1 = -1, zy0 = ch, zy1 = -1;
+    for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) { const v = BD[p] = Math.abs(bandD(i / s, j / s)) * s; if (v < ZR) { if (i < zx0) zx0 = i; if (i > zx1) zx1 = i; if (j < zy0) zy0 = j; if (j > zy1) zy1 = j; } }
+    const hgt0 = new Float32Array(N), alb0 = new Uint8ClampedArray(N * 3), top0 = new Uint8Array(N);
     const BIN = [66, 65, 63];
-    for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
+    for (let j = zy0; j <= zy1; j++) for (let i = zx0, p = j * cw + zx0; i <= zx1; i++, p++) {
       const X = i / s, Y = j / s, mx = X / mmC, my = Y / mmC;
       // binder: a little lower than the stones' shoulders, rough with sand (single grains 0.3–1 mm)
       const sand = hs(i, j, 3), g2 = vn(mx * 2.2, my * 2.2, 7);
-      hgt[p] = mm * (.04 * g2 + .04 * vn(mx * .7, my * .7, 9)) + (sand > .8 ? mm * .05 : 0);
+      hgt0[p] = mm * (.04 * g2 + .04 * vn(mx * .7, my * .7, 9)) + (sand > .8 ? mm * .05 : 0);
       const l = 1 + .1 * g2 + (sand > .86 ? .55 * (sand - .86) / .14 : 0) - (sand < .05 ? .25 : 0), w = .03 * vn(mx * .9, my * .9, 11);
-      alb[3 * p] = BIN[0] * l * (1 + w); alb[3 * p + 1] = BIN[1] * l; alb[3 * p + 2] = BIN[2] * l * (1 - w);
+      alb0[3 * p] = BIN[0] * l * (1 + w); alb0[3 * p + 1] = BIN[1] * l; alb0[3 * p + 2] = BIN[2] * l * (1 - w);
     }
     // the aggregate: crushed stone, angular chips. coarse 5–12 mm, then the fine fraction in between
     const KIND = [[100, 99, 96], [92, 91, 89], [78, 78, 79], [114, 111, 106], [102, 94, 88], [96, 92, 85], [126, 123, 117]], KW = [.26, .22, .16, .12, .1, .1, .04];
@@ -3025,22 +3045,64 @@
       for (let n = 0; n < nv; n++) { const a = (n + .25 + SR() * .5) / nv * 6.283, rr = r * (.78 + SR() * .34); const px = Math.cos(a) * rr, py = Math.sin(a) * rr * el;
         vx.push(cx + px * Math.cos(rot) - py * Math.sin(rot)); vy.push(cy + px * Math.sin(rot) + py * Math.cos(rot)); }
       const ex = [], ey = [], eo = []; for (let n = 0; n < nv; n++) { const m = (n + 1) % nv, dx = vx[m] - vx[n], dy = vy[m] - vy[n], L = Math.hypot(dx, dy) || 1; ex.push(dy / L); ey.push(-dx / L); eo.push((dy * vx[n] - dx * vy[n]) / L); }
+      if (cx + r < zx0 || cx - r > zx1 || cy + r < zy0 || cy - r > zy1) { SR(); SR(); SR(); SR(); SR(); return; }
       const rin = r * el * .7, ht = r * (.05 + .05 * SR())   /* owner: stones sunk in the binder, 5-10% poking out */, col = pickKind(SR()), coat = SR() * SR(), tone = .86 + .28 * SR();
       const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(cw - 1, Math.ceil(cx + r + 1)), y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(ch - 1, Math.ceil(cy + r + 1));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         let d = -1e9; for (let n = 0; n < nv; n++) { const e = ex[n] * x + ey[n] * y - eo[n]; if (e > d) d = e; }
         if (d >= 0) continue;
         const t = Math.min(1, -d / rin), h = ht * t * t * (3 - 2 * t) + mm * .02, p = y * cw + x;   // owner: soft shoulders, the edges read too raised
-        if (h <= hgt[p]) continue;
-        hgt[p] = h; top[p] = t * t * 255;
+        if (h <= hgt0[p]) continue;
+        hgt0[p] = h; top0[p] = t * t * 255;
         // binder still clings at the shoulders; old stones are dusty, worn faces show the stone
         const e2 = ss(0, .25, t) * (1 - coat * .6), gr = 1 + .1 * (hs(x, y, 17) - .5);
-        for (let c = 0; c < 3; c++) alb[3 * p + c] = BIN[c] + (col[c] * tone * gr - BIN[c]) * e2;
+        for (let c = 0; c < 3; c++) alb0[3 * p + c] = BIN[c] + (col[c] * tone * gr - BIN[c]) * e2;
       }
     };
     const area = cw * ch, ac = Math.PI * (4.1 * mm) ** 2 * .7, af = Math.PI * (1.25 * mm) ** 2 * .7;
     for (let n = 0, M = area * .42 / ac; n < M; n++) stone(SR() * cw, SR() * ch, (2.2 + 2.8 * SR() ** 1.6) * mm);
     for (let n = 0, M = area * .3 / af; n < M; n++) stone(SR() * cw, SR() * ch, (.6 + 1.5 * SR()) * mm);
+
+
+    // everywhere else (owner, Dec 6, with photos: "the rocks need to be smaller and even less visible", dry not wet):
+    // a dense, fine, dry surface. Small chips packed tight and coated in binder, so it reads as texture lit from the
+    // side rather than as stones; a few pale grains; the odd bigger chip barely showing
+    const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), top = new Uint8Array(N);
+    const BN = [67, 66, 63];
+    for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
+      const X = i / s, Y = j / s, mx = X / mmC, my = Y / mmC;
+      const sand = hs(i, j, 5), g2 = vn(mx * 3, my * 3, 8);
+      hgt[p] = mm * (.03 * g2 + .03 * vn(mx * .8, my * .8, 10)) + (sand > .82 ? mm * .04 : 0);
+      const l = 1 + .06 * g2 + (sand > .95 ? .5 * (sand - .95) / .05 : 0) - (sand < .06 ? .3 : 0), w = .025 * vn(mx * .9, my * .9, 12);
+      alb[3 * p] = BN[0] * l * (1 + w); alb[3 * p + 1] = BN[1] * l; alb[3 * p + 2] = BN[2] * l * (1 - w);
+    }
+    const CH = [[96, 95, 92], [90, 89, 86], [78, 78, 79], [104, 100, 95], [94, 88, 83], [114, 111, 105]], CW = [.28, .24, .18, .12, .1, .08];
+    const pickCh = r => { let a = 0; for (let n = 0; n < CW.length; n++) { a += CW[n]; if (r < a) return CH[n]; } return CH[0]; };
+    const CR = rng(5003);
+    const chip = (cx, cy, r, hk, col, ek) => {
+      const nv = 5 + Math.floor(CR() * 3), rot = CR() * 6.283, el = .6 + CR() * .4, vx = [], vy = [];
+      for (let n = 0; n < nv; n++) { const a = (n + .25 + CR() * .5) / nv * 6.283, rr = r * (.75 + CR() * .4); const px = Math.cos(a) * rr, py = Math.sin(a) * rr * el;
+        vx.push(cx + px * Math.cos(rot) - py * Math.sin(rot)); vy.push(cy + px * Math.sin(rot) + py * Math.cos(rot)); }
+      const ex = [], ey = [], eo = []; for (let n = 0; n < nv; n++) { const m = (n + 1) % nv, dx = vx[m] - vx[n], dy = vy[m] - vy[n], L = Math.hypot(dx, dy) || 1; ex.push(dy / L); ey.push(-dx / L); eo.push((dy * vx[n] - dx * vy[n]) / L); }
+      const rin = Math.max(.8, r * el * .45), ht = r * hk * (.7 + .6 * CR()), e = ek * (.4 + .6 * CR()), tone = .9 + .2 * CR();
+      const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(cw - 1, Math.ceil(cx + r + 1)), y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(ch - 1, Math.ceil(cy + r + 1));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        let d = -1e9; for (let n = 0; n < nv; n++) { const q = ex[n] * x + ey[n] * y - eo[n]; if (q > d) d = q; }
+        if (d >= 0) continue;
+        const t = Math.min(1, -d / rin), p = y * cw + x, h = ht * t * t * (3 - 2 * t) + mm * .015;
+        if (h <= hgt[p]) continue;
+        hgt[p] = h; top[p] = t * t * 255;
+        const e2 = ss(0, .3, t) * e;
+        for (let c = 0; c < 3; c++) alb[3 * p + c] = BN[c] + (col[c] * tone - BN[c]) * e2;
+      }
+    };
+    { const area = cw * ch, A = r => Math.PI * (r * mm) ** 2 * .7;
+      for (let n = 0, M = area * .1 / A(2); n < M; n++) chip(CR() * cw, CR() * ch, (1.5 + 1.1 * CR()) * mm, .12, pickCh(CR()), .45);
+      for (let n = 0, M = area * .7 / A(.85); n < M; n++) chip(CR() * cw, CR() * ch, (.45 + 1.1 * CR() ** 1.5) * mm, .26, pickCh(CR()), .6);
+      for (let n = 0, M = area * .015 / A(.45); n < M; n++) chip(CR() * cw, CR() * ch, (.25 + .4 * CR()) * mm, .2, [158, 153, 142], .85); }
+    // hand over to the strap's surface: fully the approved one under it, faded over 3 mm outside it
+    for (let j = zy0; j <= zy1; j++) for (let i = zx0, p = j * cw + zx0; i <= zx1; i++, p++) { const k = ss(ZR, ZR - ZF, BD[p]); if (!k) continue;
+      hgt[p] += (hgt0[p] - hgt[p]) * k; if (k > .5) top[p] = top0[p]; for (let c = 0; c < 3; c++) alb[3 * p + c] += (alb0[3 * p + c] - alb[3 * p + c]) * k; }
 
     // ---- paint, the crack (all before the light, so the light sees them) ----
     const gloss = new Uint8Array(N), dusty = new Float32Array(N);
@@ -3060,21 +3122,24 @@
           for (let c = 0; c < 3; c++) alb[3 * p + c] += (PC[c] - alb[3 * p + c]) * pc;
           hgt[p] += (.15 * mm + Math.max(0, -hgt[p]) * .5) * pc; }
       }
-      // the crack: a break through the binder that goes round the stones (it can't cut a stone's core), dark, dirt in it;
-      // round it the surface has ravelled (stones loose, sand washed in)
-      const cv = CK[4 * p] / 255, nb = NB[4 * p] / 255;
-      if (cv || nb) {
-        const core = top[p] / 255, jag = vn(mx * 2.4, my * 2.4, 51) * .5 + vn(mx * .8, my * .8, 53) * .35;
-        const k2 = cl((cv + jag * nb * .9 - .5 - core * .45) * 3);
-        if (k2) { const deep = .5 + .5 * cl(cv * 1.6 - .5), dc = 40 - 14 * deep + 8 * vn(mx * 2, my * 2, 55);
-          hgt[p] += (-1.8 * mm * deep - hgt[p]) * k2; alb[3 * p] += (dc * 1.12 - alb[3 * p]) * k2; alb[3 * p + 1] += (dc - alb[3 * p + 1]) * k2; alb[3 * p + 2] += (dc * .86 - alb[3 * p + 2]) * k2; }
-        dusty[p] = nb;
+      // the cracks (owner's photos): a narrow black gap, jagged, a little dirt down in it; its lips spalled off in
+      // crisp angular bites (cells ~1.3 mm), each bite a step down
+      const cv = CK[4 * p] / 255, cp = CP[4 * p] / 255, nb = NB[4 * p] / 255;
+      if (cv || cp || nb) {
+        if (cp > .05) { const [cid, ce] = cell(mx / 1.3, my / 1.3, 59); if (cid < .55 * cp) { const k = ss(0, .1, ce);
+          hgt[p] -= mm * (.5 + .5 * cid) * k; top[p] *= 1 - k; for (let c = 0; c < 3; c++) alb[3 * p + c] *= 1 - .28 * k; } }
+        const k2 = cl((cv - .35 - top[p] / 255 * .3) * 4);
+        if (k2) { const dirt = hs(i, j, 61) > .9 ? 1 : 0, dc = 20 + 10 * vn(mx * 2, my * 2, 55) + 40 * dirt;
+          hgt[p] += (-2.2 * mm - hgt[p]) * k2; alb[3 * p] += (dc * 1.1 - alb[3 * p]) * k2; alb[3 * p + 1] += (dc - alb[3 * p + 1]) * k2; alb[3 * p + 2] += (dc * .88 - alb[3 * p + 2]) * k2; }
+        dusty[p] = nb * .5;
       }
-      // moss in the plates' joints: in patches, not a continuous green line, spilling a little over the edges
-      { const mz = MZ[4 * p] / 255; if (mz) { const moss = mz * ss(.05, .4, fbm(mx / 12, my / 12, 3, 89) + .3 * vn(mx * 1.4, my * 1.4, 91));
-        if (moss > .02) { const mc = .72 + .5 * (vn(mx * 2.6, my * 2.6, 93) * .5 + .5), yl = vn(mx / 5, my / 5, 95) > .4 ? .35 : 0;
-          alb[3 * p] += ((58 + 60 * yl) * mc - alb[3 * p]) * moss; alb[3 * p + 1] += ((82 + 30 * yl) * mc - alb[3 * p + 1]) * moss; alb[3 * p + 2] += ((30 + 10 * yl) * mc - alb[3 * p + 2]) * moss;
-          hgt[p] += mm * .7 * moss * (vn(mx * 3.2, my * 3.2, 97) * .5 + .6); } } }
+      // the plates: dark binder-rich bands along the joints, pale oxidised middles with lobed edges, a slight slump
+      // toward each joint. dry: no gloss
+      const hv = HA[4 * p] / 255, pz = PZ[4 * p] / 255;
+      if (hv || pz) { const nz = .6 * fbm(mx / 7, my / 7, 3, 71) + .3 * vn(mx * .9, my * .9, 73);
+        const dark = ss(.3, .9, hv * (.3 + 1.3 * ss(-.4, .5, nz))), pale = pz * ss(.35, .05, hv + .5 * nz) * (1 - dark), f = (1 - .2 * dark) * (1 + .16 * pale);
+        alb[3 * p] *= f * (1 + .02 * dark); alb[3 * p + 1] *= f; alb[3 * p + 2] *= f * (1 - .02 * dark + .02 * pale);
+        hgt[p] -= mm * .25 * ss(.75, 1.1, hv); }
     }
 
     // ---- occlusion: the height blurred over ~2 mm (two box passes) ----
