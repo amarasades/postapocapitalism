@@ -507,14 +507,17 @@
     }
     // how thick the vines are on the glass: full on the walls, thinning up the vault, thicker along the ribs they climb
     float gdens(float z, float u, float side){
-      float up = u < AX ? 1.2 - u / AX * .2 : 1.1 - (u - AX) / (RV * PI * .5) * .45;
+      // owner: thick and sporadic, on the outer edges (the walls and the low vault), the crown mostly clear glass
+      float up = u < AX ? 1.25 - u / AX * .15 : 1.15 - (u - AX) / 5.;
       float rib = abs(fract(z / 5.) - .5) * 5.;
-      return clamp(up + (fbm3(vec2(z * .06, u * .09) + side * 7.) - .5) * 1.8 + smoothstep(1.4, .2, rib) * .5, 0., 1.);
+      float clump = smoothstep(.35, .7, fbm3(vec2(z * .045, u * .07) + side * 7.));
+      float g = up * (.15 + 1.1 * clump) + (fbm3(vec2(z * .2, u * .25) + 3.) - .5) * .5 + smoothstep(1.4, .2, rib) * .3 * step(u, AX + 2.5);
+      return clamp(smoothstep(.3, .75, g) * 1.15, 0., 1.15);
     }
     // the sun through the roof at a point: 1 in the open, less behind iron and vines
     float trans(vec3 p){
       vec2 sh = shell(p, uSunD); vec3 q = p + uSunD * sh.x;
-      float ir = iron(q.z, sh.y, .05);
+      float ir = iron(q.z, sh.y, .16) * .8;
       float g = gdens(q.z, sh.y, (q.x < 0. && sh.y < AX) ? 1. : 0.);
       float oc = smoothstep(.3, .85, g + (noise(vec2(q.z, sh.y) * 2.3) - .5) * .6);
       return (1. - ir * .92) * (1. - oc * .93);
@@ -528,7 +531,7 @@
         vec2 q = p / s + fl * vec2(3.7, 1.9) + sd;
         vec2 ci = floor(q), cf = fract(q);
         float aa = fp / s * 1.3 + .004, bz = -1.; vec4 bc = vec4(0.);
-        float deep = 1. - fl * .2;
+        float deep = 1. - fl * .3;
         for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
           vec2 g = vec2(float(k), float(j)), id = ci + g + fl * 31.;
           float h = hash(id * 1.31 + sd);
@@ -549,27 +552,37 @@
             col += vec3(1., .95, .85) * lit * (1. - back) * pow(pe, 6.) * smoothstep(fr * .9, fr * .4, rr) * .25;
           } else {
             // a leaf: base at the cell point, pointed tip, widest a third of the way along
-            float a = 1.5708 + (h4 - .5) * 2.8 + (h4 > .86 ? 3.1416 : 0.);
+            float a = -1.5708 + (h4 - .5) * 2.6 + (h4 > .8 ? 3.1416 : 0.);
             vec2 r = vec2(cos(a), sin(a));
             vec2 lc = vec2(dot(rel, r), dot(rel, vec2(-r.y, r.x)));
-            float L = .3 + .75 * h2 * h2 + .1 * hv, t = lc.x / L;
+            float L = .3 + .75 * h2 * h2 + .1 * hv, t = lc.x / L, ay = abs(lc.y) / L;
+            // a short stalk behind the blade
+            if (t > -.16 && t <= 0.) { cov = smoothstep(.014 + aa / L, .008, ay) * .9; if (cov <= 0.) continue;
+              col = mix(vec3(.12, .16, .05) * (.2 + lit), vec3(.06, .08, .02) * lit, back); if (h > bz) { bz = h; bc = vec4(col * deep, cov); } continue; }
             if (t <= 0. || t >= 1.) continue;
-            float w = L * (.18 + .18 * hash(id + 8.9)) * pow(sin(PI * pow(t, .7)), .9);
-            float e = w - abs(lc.y);
+            // three kinds: ivy-like hearts with shallow lobes and a notch at the stalk, broad ovals, long lances; toothed edges
+            float kind = hash(id + 8.9), w;
+            if (kind < .4) w = L * .44 * sin(PI * pow(t, .55)) * (1. + .13 * sin(t * 3. * PI + .6)) - L * .12 * smoothstep(.13, 0., t) * smoothstep(.1, .0, ay);
+            else if (kind < .8) w = L * .3 * pow(sin(PI * pow(t, .72)), .85);
+            else w = L * .13 * pow(sin(PI * pow(t, .6)), .7);
+            float e = w - abs(lc.y) - L * .009 * abs(fract(t * (kind < .4 ? 14. : 24.)) - .5);
             cov = smoothstep(-aa, aa, e);
             if (cov <= 0.) continue;
-            float kk = clamp(e / max(w, 1e-3), 0., 1.), ay = abs(lc.y) / L;
-            vec3 gc = mix(vec3(.14, .3, .05), vec3(.42, .56, .1), hv);
-            if (hv > .72) gc = mix(vec3(.42, .3, .1), vec3(.3, .24, .14), hash(id + 1.9));     // a quarter of them dying, brown and dry
-            else if (hv > .55) gc = mix(gc, vec3(.4, .38, .1), .5);                                // yellowing
+            float kk = clamp(e / max(w, 1e-3), 0., 1.);
+            vec3 gc = mix(vec3(.13, .28, .05), vec3(.3, .46, .08), hv);
+            if (hv > .86) gc = mix(vec3(.42, .3, .1), vec3(.3, .24, .14), hash(id + 1.9));     // a quarter of them dying, brown and dry
+            else if (hv > .74) gc = mix(gc, vec3(.4, .38, .1), .4);                                // yellowing
+            gc *= .82 + .36 * noise(lc / L * 9. + id);                                            // blotchy, never one flat colour
             float vein = smoothstep(.035, .0, ay) * (1. - t * .5);
             float side = smoothstep(.1, .0, abs(fract(t * 6. - ay * 4.) - .5)) * step(.025, ay) * smoothstep(.0, .3, kk);
             // seen against the light: bright where it's thin, veins and rim darker
             vec3 cb = gc * lit * (1.5 + .8 * kk) * (1. - side * .35) * (1. - vein * .4) * (.5 + .5 * smoothstep(0., .3, kk));
             // in the sun: each leaf turned its own way, the midrib paler, a gloss on some
-            float nl = .25 + .75 * hash(id + 3.3);
-            vec3 cf2 = gc * (.16 + lit * nl * 1.5) * (1. + vein * .5) * (.75 + .25 * smoothstep(0., .4, kk)) * (1. - side * .12);
-            cf2 += vec3(1., .95, .8) * lit * pow(hash(id + 12.1), 8.) * smoothstep(.15, .7, kk) * (1. - vein) * .9;
+            float nl = .55 + .45 * hash(id + 3.3);
+            float fold = lc.y > 0. ? 1.1 : .8;                                                    // folded a little along the midrib: one half catches more light
+            vec3 cf2 = gc * (.16 + lit * nl * 1.5 * fold) * (1. + vein * .5) * (.7 + .3 * smoothstep(0., .4, kk)) * (1. - side * .12);
+            float sh2 = pow(max(0., 1. - abs(t - .35 - .4 * hash(id + 12.1)) * 2.5), 3.) * smoothstep(.1, .6, kk) * step(0., lc.y);
+            cf2 += vec3(.9, .95, .8) * lit * sh2 * .35 * (1. - vein) * (hv > .74 ? .3 : 1.);
             col = mix(cf2, cb, back);
           }
           if (h > bz) { bz = h; bc = vec4(col * deep, cov); }
@@ -582,26 +595,44 @@
       }
       return acc;
     }
+    // the aisle (owner: no tiles): packed dirt, darker where it's damp, grit and pebbles, moss, fallen leaves; the grass is in the slices
     vec3 floorCol(vec3 hp, float fp, float tr){
-      vec2 q = hp.xz / .28, id = floor(q), f = fract(q); float aa = fp / .28 + .004;
-      float ch = mod(id.x + id.y, 2.);
-      vec3 tc = ch > .5 ? vec3(.42, .22, .14) : vec3(.6, .54, .43);
-      float lz = abs(f.x - .5) + abs(f.y - .5);
-      if (ch < .5) tc = mix(tc, vec3(.1, .08, .07), smoothstep(.22 + aa, .22, lz) * .9);
-      tc *= .78 + .3 * hash(id + 2.);
-      tc = mix(tc, vec3(.3, .24, .16), smoothstep(.4, .8, fbm3(hp.xz * 1.3)) * .6);
-      float gd = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y));
-      tc = mix(tc, vec3(.12, .16, .06), smoothstep(.04 + aa, .04, gd));
-      float moss = smoothstep(.5, .8, fbm3(hp.xz * .7) + abs(hp.x) / AE * .3);
-      tc = mix(tc, vec3(.2, .32, .07) * (.7 + .6 * noise(hp.xz * 25.)), moss);
-      if (hash(id + 31.) > .9) tc = vec3(.08, .07, .05) * (.7 + .6 * noise(hp.xz * 30.));      // tiles lifted out: dirt
+      vec2 q = hp.xz;
+      vec3 tc = mix(vec3(.24, .18, .12), vec3(.36, .29, .2), fbm3(q * 1.6));
+      tc *= .8 + .4 * fbm3(q * 6. + 2.);
+      tc = mix(tc, vec3(.13, .1, .07), smoothstep(.55, .8, fbm3(q * .5 + 4.)) * .55);                 // damp patches
+      tc *= .85 + .3 * noise(q * 40.) * smoothstep(.02, .005, fp);                                        // grit
+      vec2 pq = q / .06, pi = floor(pq); float ph = hash(pi + 2.7);
+      float peb = step(.93, ph) * smoothstep(.42, .25, length(fract(pq) - .5 - (vec2(hash(pi), hash(pi + 1.)) - .5) * .3));
+      tc = mix(tc, vec3(.42, .38, .32) * (.7 + .5 * hash(pi + 5.)), peb * smoothstep(.03, .01, fp));
+      float moss = smoothstep(.72, .95, fbm3(q * .7) + abs(hp.x) / AE * .3) * .8;
+      tc = mix(tc, vec3(.16, .26, .06) * (.7 + .6 * noise(q * 25.)), moss);
       float lit = .7 * tr * max(uSunD.y, 0.) * 1.6;
       vec3 c = tc * (.26 + lit * 1.4);
-      // fallen glass: shards on the tiles, a glint where one catches the sun
-      vec2 sq = hp.xz / .05, si = floor(sq); float sh = hash(si + 9.1);
-      c += vec3(1., .95, .85) * step(.985, sh) * smoothstep(.35, .1, length(fract(sq) - .5)) * lit * 3. * smoothstep(.02, .005, fp);
-      vec4 lv = leaves(hp.zx, smoothstep(.55, 1.4, abs(hp.x)) * 1.1 + .12 * smoothstep(.55, .8, fbm3(hp.xz * .4 + 7.)), .12, fp, lit, 0., 3. + fract(uSeed * .013) * 40.);
+      vec2 sq = q / .05, si = floor(sq); float sh = hash(si + 9.1);
+      c += vec3(1., .95, .85) * step(.99, sh) * smoothstep(.35, .1, length(fract(sq) - .5)) * lit * 3. * smoothstep(.02, .005, fp);   // a shard of glass
+      vec4 lv = leaves(hp.zx, smoothstep(.6, 1.45, abs(hp.x)) * 1.1 + .25 * smoothstep(.5, .8, fbm3(q * .4 + 7.)), .12, fp, lit, 0., 3. + fract(uSeed * .013) * 40.);
       return lv.rgb + c * (1. - lv.a);
+    }
+    // grass in the aisle, drawn in the slices so the blades stand up: tufts where the dirt lets them, thin blades bending over
+    vec4 grass(vec3 hp, float n, float fp, float lit){
+      if (hp.y > .45) return vec4(0.);
+      float patch = smoothstep(.42, .66, fbm3(vec2(hp.x * 1.4, n * .11 * 1.4) + 11.)) * .9 + smoothstep(AE - .9, AE - .2, abs(hp.x)) * .7;
+      if (patch <= 0.) return vec4(0.);
+      float cw = .022, ci = floor(hp.x / cw); vec4 acc = vec4(0.);
+      for (int m = -2; m <= 2; m++) {
+        float id = ci + float(m), hb = hash(vec2(id, n + 3.3));
+        if (hb > patch * .85) continue;
+        float ht = (.05 + .22 * pow(hash(vec2(id, n + 1.7)), 1.5)) * min(1., patch), x0 = (id + .5) * cw, bend = (hash(vec2(id, n + 8.)) - .5) * .5;
+        float t = hp.y / ht; if (t > 1.) continue;
+        float bx = x0 + bend * ht * t * t, wd = .0035 * (1. - t) + .0008;
+        float cov = smoothstep(wd + fp, wd, abs(hp.x - bx));
+        if (cov <= 0.) continue;
+        vec3 gcol = mix(vec3(.14, .24, .05) * (.8 + .4 * hash(vec2(id, n + 6.1))), vec3(.36, .31, .16), step(.72, hash(vec2(id, n + 4.4))));      // green, or dry straw
+        vec3 col = gcol * (.12 + lit * (.3 + .7 * t)) * (.5 + .5 * t);
+        acc = vec4(col * cov, cov) + acc * (1. - cov);
+      }
+      return acc;
     }
     vec4 bank(vec3 hp, int k, float sg, float fp){
       float H = k == 0 ? .55 + .7 * fbm3(vec2(hp.z * .3, sg * 3.)) : k == 1 ? 1.2 + 1.8 * fbm3(vec2(hp.z * .17, sg * 5. + 9.)) : 2.6 + 3.5 * fbm3(vec2(hp.z * .1, sg * 7. + 4.));
@@ -635,13 +666,28 @@
       vec2 shl = shell(o, d);
       // 2. the beds either side, as slices facing the camera every .55 m down the house: each a cross-section of the planting
       // (low at the aisle, climbing toward the walls, tall clumps of tree fern and banana), so the leaves face us and stack in depth
+      // 2a. the aisle's grass and weeds, in close slices so the tufts don't line up in rows
+      if (d.y < -.02 && t0 < 1e8) {
+        float gz = .11, g0 = (floor(o.z / gz) + 1.) * gz;
+        for (int n = 0; n < 90; n++) {
+          if (acc.a > .985) break;
+          float zn = g0 + float(n) * gz, tb = (zn - o.z) / d.z;
+          if (tb > t0 || tb > 14.) break;
+          vec3 hp = o + d * tb;
+          if (hp.y > .45 || abs(hp.x) > AE + .15) continue;
+          vec4 gv = grass(hp, floor(zn / gz), tb * pxw, trans(hp) * 1.2); gv.rgb = mix(gv.rgb, mist * gv.a, 1. - exp(-tb * .012));
+          acc.rgb += gv.rgb * (1. - acc.a); acc.a += gv.a * (1. - acc.a);
+        }
+      }
       float lim = min(min(t0, shl.x), 36.), dz = .55, z0 = (floor(o.z / dz) + 1.) * dz, so = fract(uSeed * .013) * 40.;
       for (int n = 0; n < 64; n++) {
         if (acc.a > .985) break;
         float zn = z0 + float(n) * dz, tb = (zn - o.z) / d.z;
         if (tb > lim) break;
         vec3 hp = o + d * tb; float ax = abs(hp.x);
-        if (ax < AE - .35) continue;
+        if (ax < AE - .35) {
+          continue;
+        }
         if (hp.y < 0.) {
           // down between the plants: the bed itself, dark soil and undergrowth
           float tg = -o.y / d.y; vec3 gp = o + d * tg; float fpg = tg * pxw / max(-d.y, .12);
@@ -651,7 +697,7 @@
         }
         float e = ax - AE;
         float Hb = (.75 + e * .55) * (.5 + .9 * fbm3(vec2(ax * .22 + 3., zn * .18 + sg * 5.)));
-        Hb += 3.8 * smoothstep(.6, .78, noise(vec2(ax * .35, zn * .3 + sg * 9.) + 7.)) * smoothstep(1.9, 4.8, ax);
+        Hb += 3.2 * smoothstep(.5, .8, noise(vec2(ax * .2, zn * .13 + sg * 9.) + 7.)) * smoothstep(1.9, 4.8, ax);
         Hb = min(Hb, 9.) * smoothstep(AE - .35, AE + .25, ax);
         float dens = clamp((Hb - hp.y) / .8 + .3, 0., 1.25);
         if (dens <= 0.) continue;
@@ -704,8 +750,10 @@
         gc += vec3(1., .85, .6) * ir * (1. - ir) * 4. * pow(sd, 8.) * 2.;   // the bars' edges catching the light
         // the vines: stems up the glass, then leaves and flowers against the light
         float gd = gdens(z, u, side);
-        float sx = z * .45 + (fbm3(vec2(z * .2, u * .25) + side * 5.) - .5) * 2.2;
-        float stem = smoothstep(.03 + fp, .03, abs(fract(sx) - .5) / .45) * step(.15, gd);
+        // stems: thick old woody vines, a few, wandering up and branching
+        float sx = z * .28 + (fbm3(vec2(z * .15, u * .2) + side * 5.) - .5) * 2.6, sx2 = z * .7 + (fbm3(vec2(z * .4, u * .5) + side * 9.) - .5) * 3.;
+        float sw = .07 + .05 * noise(vec2(z, u) * .8);
+        float stem = max(smoothstep(sw + fp, sw, abs(fract(sx) - .5) / .28) * step(.3, gd), smoothstep(.03 + fp, .03, abs(fract(sx2) - .5) / .7) * step(.45, gd));
         float lum = dot(sk, vec3(.3, .55, .15));
         gc = mix(gc, vec3(.07, .055, .03) * lum, stem * .9);
         vec4 lv = leaves(vec2(z, u), gd, .3, fp, lum, 1., side * 21. + fract(uSeed * .013) * 40.);
