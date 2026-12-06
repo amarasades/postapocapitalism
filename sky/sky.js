@@ -220,6 +220,99 @@
     bloom: { top: [.10, .20, .17], mid: [.46, .62, .38], low: [.82, .86, .52], sun: [1.45, 1.5, 1.05], glow: [.5, .6, .3], pl: [.7, .9, 0], band: [.72, .86, .66], ring: 1, at: [.74, .27], r: .022 },
   };
 
+  /* smoke, round 2 (owner, Dec 6: "a more smoky smoke"): its own shader, so bloom (HAZE, baked) is untouched. the old one
+     stays at ?sky=smoke&smoke=0. thick wildfire smoke in layers, back to front: a high stratified pall, billows rolling
+     off a plume that rises from a fire behind the far ridge and shears right across the sun, and low smoke drifting along
+     the ground. each layer is domain-warped fbm at its own scale and drift; its edges are lit by comparing its density a
+     step toward the sun (lit side glows orange, the thick cores stay brown-grey), thin parts near the sun glow with the
+     light coming through, low parts take the fire's glow from below. the sun is a dim red coin the layers pass over */
+  const SMOKE = HEAD + `
+    uniform vec2 uSun; uniform float uSr, uPx; uniform vec4 uQ;
+    float ridge(float x, float base, float amp, float f, float o){ return base - amp * (fbm3(vec2(x * f + o, o)) * 1.25 - .2); }
+    float fbm5(vec2 p){ float a = .5, s = 0.; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 5; i++) { s += a * noise(p); p = m * p; a *= .5; } return s; }
+    // one layer's density at q (q in screen heights), and the same a step toward the light (for the lit edges)
+    vec2 dens(vec2 q, vec2 l, float sc, vec2 st, float o){
+      vec2 s = q * sc * st + o;
+      vec2 w = vec2(fbm3(s * .55 + vec2(1.7, o)), fbm3(s * .55 + vec2(9.2, -o))) - .5;
+      s += w * 1.1;
+      return vec2(fbm5(s), fbm5(s + l * sc * st * .028));
+    }
+    void main(){
+      vec2 p = px(); float W = uR.x, H = uR.y, t = p.y / H, xn = p.x / W;
+      vec2 q = p / H * mix(1.3, 1., smoothstep(.6, 1.2, W / H));   // a little finer on a tall phone screen
+      vec2 toS = uSun - p; float ds = length(toS) / H; vec2 L = toS / max(1., length(toS));
+      // behind everything: a smoke-dimmed sky, darker and browner overhead, amber toward the horizon, warmest round the sun
+      vec3 c = mix(vec3(.26, .13, .08), vec3(.78, .40, .17), smoothstep(.0, .62, t));
+      c = mix(c, vec3(.98, .52, .20), smoothstep(.55, .95, t));
+      c += vec3(.9, .38, .10) * (exp(-ds / .07) * .6 + exp(-ds / .30) * .35);
+      // the fire below the horizon: a red glow along the bottom, brighter in patches
+      float fire = .45 + .9 * fbm3(vec2(xn * 5. + uPx, 2.3));
+      c += vec3(1.1, .32, .06) * exp(-(1. - t) / .09) * fire * .9;
+      // the sun: a red coin, no white core
+      float d = length(p - uSun), Rs = uSr;
+      float disc = smoothstep(Rs + 1.2, Rs - 1.2, d);
+      // streaks of smoke in front of it take bites out of the disc
+      float tr = mix(.15, 1., smoothstep(.36, .62, fbm5(vec2(q.x * 2.4, q.y * 13.) + uPx * .7)));
+      c = mix(c, vec3(1.55, .36, .10) * (1. - .3 * pow(d / Rs, 2.)), disc * tr);
+      // where the plume stands: rising off the ridge right of centre, widening and bending right with the wind, under a
+      // pall that covers the top of the sky, and low smoke along the ground
+      float px0 = .52 + .04 * sin(uPx * 1.7), up = 1. - t;
+      float pc = px0 + .16 * up * up + .03 * sin(up * 7. + uPx);
+      float pw = .045 + .17 * up;
+      float plume = exp(-pow((xn - pc) / pw, 2.)) * smoothstep(.0, .15, up);
+      float pall = 1. - smoothstep(.06, .40, t);
+      float low = smoothstep(.70, .95, t);
+      // where the headline sits (uQ: x0, y0, x1, y1 as fractions of the screen) the smoke is thinner, so the dark ink reads
+      float quiet = smoothstep(uQ.x - .08, uQ.x + .04, xn) * smoothstep(uQ.z + .1, uQ.z - .06, xn) * smoothstep(uQ.y - .1, uQ.y + .04, t) * smoothstep(uQ.w + .08, uQ.w - .04, t);
+      // and the sun shows through: the layers thin out round it, the nearest one can still cross it
+      float sunc = smoothstep(Rs * 5., Rs * 1.3, d);
+      // layers, far to near: [scale, stretch, offset, base cover, mask weight, darkness]
+      for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        float sc = i == 0 ? 1.1 : i == 1 ? 1.9 : i == 2 ? 2.8 : 4.2;
+        vec2 st = i == 0 ? vec2(.45, 1.6) : i == 1 ? vec2(.8, 1.1) : i == 2 ? vec2(1., 1.) : vec2(.9, 1.15);
+        vec2 dr = vec2(i == 1 ? -1.3 : 1.1, i == 3 ? .7 : -.4) * fi;
+        float m = i == 0 ? .55 * pall + .25 * low + .18
+                : i == 1 ? .75 * pall + .55 * plume + .2 * low
+                : i == 2 ? .85 * plume + .45 * pall
+                : .7 * plume * smoothstep(.15, .5, t) + .6 * low + .35 * pall * (1. - smoothstep(.0, .2, t));
+        vec2 dd = dens(q + dr, L, sc, st, uPx * 3.1 + fi * 17.3);
+        float n = dd.x + m * .55 - .62;
+        n -= quiet * (i == 0 ? .04 : .12);
+        float a = smoothstep(.0, .07, n) * (1. - (i == 3 ? .25 : .7) * sunc);
+        float core = smoothstep(.04, .3, n) * (1. - .55 * quiet);
+        float lit = clamp((dd.x - dd.y) * 14. + .4, 0., 1.);
+        // the light that reaches this layer: the sun, through thin smoke, strongest near it
+        float sun = exp(-ds / (.22 + .1 * fi)) ;
+        float near = fi / 3.;                                                     // nearer layers: darker, more contrast
+        vec3 shade = mix(vec3(.40, .24, .15), vec3(.20, .135, .10), near) * (.85 + .3 * t);   // the thick inside: brown-grey
+        vec3 edge = vec3(1.05, .52, .20);                                         // the sun-side edge: orange
+        vec3 col = mix(shade, edge * (.55 + .9 * sun), lit * (1. - .6 * core));
+        col += vec3(1.3, .55, .18) * sun * (1. - core) * .75;                    // thin smoke near the sun glows
+        col += vec3(.9, .25, .05) * exp(-(1. - t) / .14) * fire * (1. - .5 * core) * .7;   // the fire, from below
+        col *= .9 + .2 * fbm3(q * 9. + fi);
+        c = mix(c, col, a * (i == 0 ? .75 : .92));
+      }
+      // fine veils between the billows: long thin streaks of smoke drifting across
+      float v = fbm5(vec2(q.x * 1.3 + uPx, q.y * 9. + fbm3(q * 2.) * 2.));
+      c = mix(c, c * vec3(.86, .80, .76) + vec3(.06, .03, .01), smoothstep(.5, .75, v) * .5);
+      // the light that comes through all of it, round the sun
+      c += vec3(.55, .2, .05) * exp(-ds / .045) * .35 * (1. - disc);
+      // the far ridge in the haze, and a near treeline of burnt snags along the bottom
+      float rf = ridge(xn, H * .955, H * .03, 3.4, 5.1 + uPx);
+      if (p.y > rf) c = mix(c, vec3(.42, .18, .08) + vec3(.6, .18, .04) * fire * .6, .55 + .2 * fbm3(vec2(xn * 14., t * 30.)));
+      float rn = ridge(xn, H * .99, H * .022, 1.7, 1.9);
+      rn -= 5. * fbm3(vec2(p.x / 9., 4.2)) + 3. * noise(vec2(p.x / 2.5, 7.7));    // a ragged burnt undergrowth
+      // dead trunks standing out of it, a few with a broken branch
+      float cw = 13., ci = floor(p.x / cw), h1 = hash(vec2(ci, 3.1)), h2 = hash(vec2(ci, 8.7)), h3 = hash(vec2(ci, 1.3));
+      float tx0 = (ci + .2 + .6 * h2) * cw, th = H * (.008 + .026 * h3 * h3) + 5.;
+      float tw = (.6 + .9 * h2) * (1. - .7 * clamp((rn - p.y) / th, 0., 1.));
+      float snag = (h1 > .66 && abs(p.x - tx0) < tw && p.y > rn - th) ? 1. : 0.;
+      if (p.y > rn || snag > 0.) c = vec3(.05, .025, .02) + vec3(.5, .12, .03) * smoothstep(3., 0., p.y - rn) * fire * (1. - snag);
+      gl_FragColor = vec4(tone(c) + dith(), 1.);
+    }`;
+  const SMOKE2 = SK.name === "smoke" && Q.get("smoke") !== "0";
+
   const NIGHT = HEAD + `
     uniform float uLat, uLst, uS; uniform vec3 uF, uRt, uUp; uniform vec3 uMoon; uniform float uMk; uniform sampler2D uMW; uniform float uMWa;
     void main(){
@@ -263,7 +356,7 @@
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o);
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.warn("sky shader", gl.getShaderInfoLog(o)); dbg("shader: " + String(gl.getShaderInfoLog(o)).slice(0, 300)); } return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SC ? HEAD + SC.fs : SK.name === "night" ? NIGHT : HAZES[SK.name] ? HAZE : SUNSET)); gl.linkProgram(pr);
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SC ? HEAD + SC.fs : SK.name === "night" ? NIGHT : SMOKE2 ? SMOKE : HAZES[SK.name] ? HAZE : SUNSET)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { dbg("link failed: " + String(gl.getProgramInfoLog(pr)).slice(0, 200)); return null; }
     gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -340,7 +433,7 @@
   const phash = str => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15); }
     return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + str.length.toString(36); };
   const PCACHE = SK.name !== "night" && !(SC && (SC.assets || SC.place || SC.stars || SC.init)) && !Q.has("skydebug") && !Q.has("skynocache") && !!window.caches;
-  const PSRC = PCACHE ? phash([PV, SK.name, SC ? HEAD + SC.fs + String(SC.draw) : SK.name === "sunset" ? SUNSET : HAZE + JSON.stringify(HAZES[SK.name]), String(render0), String(finish), location.search].join("#")) : "";
+  const PSRC = PCACHE ? phash([PV, SK.name, SC ? HEAD + SC.fs + String(SC.draw) : SK.name === "sunset" ? SUNSET : SMOKE2 ? SMOKE + String(smokeDraw) : HAZE + JSON.stringify(HAZES[SK.name]), String(render0), String(finish), location.search].join("#")) : "";
   const pmem = new Map(), pmiss = new Set(), pwait = new Map();
   const preq = k => new Request(location.origin + "/__sky/" + k + ".png");
   const pstub = () => { const c = document.createElement("canvas"); c.width = 1; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
@@ -411,6 +504,34 @@
     gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
     return { x: sun[0], y: sun[1] };
   }
+  // smoke round 2: the shader, then a few embers and ash flakes drifting up through it (2D, sparse, fixed per seed)
+  function smokeDraw(gl, u, w, h, x, P) {
+    const sun = [w * .76, h * .30], sr = Math.max(12, Math.min(w, h) * .028), seed = SK.seed || 0;
+    gl.uniform2f(u("uSun"), ...sun); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uPx"), (seed * 7.31) % 10);
+    gl.uniform4f(u("uQ"), ...(w < 700 ? [0, .33, 1, .66] : [.05, .2, .56, .92]));   // the headline's box on the first screen
+    gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
+    let r = (Math.floor(seed * 1000) % 2147483646) + 1; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+    const K = x.canvas.width / w; x.save(); x.scale(K, K); x.globalCompositeOperation = "lighter";
+    const n = Math.round(w * h / 26000);
+    for (let i = 0; i < n; i++) {
+      const fy = Math.pow(rnd(), .55), ex = rnd() * w, ey = h * fy, ember = rnd() < .55;
+      if (ember) {   // a glowing ember: more of them low, near the fire; a short streak where it's rising fast
+        const s = (.5 + rnd() * 1.1) * (.5 + fy * .7), a = (.25 + rnd() * .6) * (.3 + .7 * fy), ang = -Math.PI / 2 + (rnd() - .3) * 1.1, len = s * (1 + rnd() * 5);
+        const g = x.createRadialGradient(ex, ey, 0, ex, ey, s * 4); g.addColorStop(0, `rgba(255,170,70,${a * .5})`); g.addColorStop(1, "rgba(255,90,20,0)");
+        x.fillStyle = g; x.beginPath(); x.arc(ex, ey, s * 4, 0, 7); x.fill();
+        x.strokeStyle = `rgba(255,${190 + rnd() * 50 | 0},${110 + rnd() * 60 | 0},${a})`; x.lineWidth = s; x.lineCap = "round";
+        x.beginPath(); x.moveTo(ex, ey); x.lineTo(ex + Math.cos(ang) * len, ey + Math.sin(ang) * len); x.stroke();
+      }
+    }
+    x.globalCompositeOperation = "source-over";
+    for (let i = 0; i < n * .8; i++) {   // ash: pale grey flakes, a few px, tumbling (drawn as small tilted ellipses)
+      const ex = rnd() * w, ey = rnd() * h, s = .6 + rnd() * 1.6, a = .12 + rnd() * .25;
+      x.fillStyle = `rgba(${200 + rnd() * 30 | 0},${185 + rnd() * 25 | 0},${170 + rnd() * 20 | 0},${a})`;
+      x.beginPath(); x.ellipse(ex, ey, s, s * (.3 + rnd() * .5), rnd() * 3.14, 0, 7); x.fill();
+    }
+    x.restore();
+    return { x: sun[0], y: sun[1] };
+  }
   function render0(w, h, K) {
     const P = painter(); if (!P) return null;
     const W = Math.round(w * K), Hh = Math.round(h * K), { gl, u } = P;
@@ -426,6 +547,8 @@
       gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uCov"), Q.get("clouds") === "few" ? .13 : Q.get("clouds") === "calm" ? .2 : 0); gl.uniform1f(u("uCalm"), Q.get("clouds") === "calm" ? 1 : 0);   // calm (owner, Dec 6: "give me calmer sunset"): fewer clouds, softer rays, fainter cirrus, the deck less contrasty; few = fewer clouds only
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
       light = { x: sun[0], y: sun[1] };
+    } else if (SMOKE2) {
+      light = smokeDraw(gl, u, w, h, x, P);
     } else if (HAZES[SK.name]) {
       light = hazeDraw(gl, u, w, h, x, P);
     } else {
