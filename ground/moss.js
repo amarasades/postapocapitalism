@@ -35,7 +35,8 @@
     for (let n; (n = tw.nextNode());) { if (!n.textContent.trim()) continue; rg.selectNodeContents(n);
       for (const q of rg.getClientRects()) if (q.width > 2) { t0 = Math.min(t0, q.left - cr.left); t1 = Math.max(t1, q.right - cr.left); u0 = Math.min(u0, q.top - cr.top); u1 = Math.max(u1, q.bottom - cr.top); } }
     const labs = [...card.querySelectorAll(".num")].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.left - cr.left, q.top - cr.top, q.right - cr.left, q.bottom - cr.top]);
-    const quiet = (X, Y) => { const dx = Math.max(t0 - 20 - X, 0, X - t1 - 20), dy = Math.max(u0 - 20 - Y, 0, Y - u1 - 20); return Math.max(0, 1 - Math.hypot(dx, dy) / (long ? 60 : 36)); };
+    // owner, Dec 6: no dark zone behind the text, the text is legible on the moss as it is (whiter ink in CSS)
+    const quiet = () => 0, quiet0 = (X, Y) => { const dx = Math.max(t0 - 20 - X, 0, X - t1 - 20), dy = Math.max(u0 - 20 - Y, 0, Y - u1 - 20); return Math.max(0, 1 - Math.hypot(dx, dy) / (long ? 60 : 36)); };
     // where the letter lies: the open sheet, ~175 x 145 mm round the mark's centre, a touch askew
     const LX = (mk.left - cr.left + mk.width / 2) / mmC, LY = (mk.top - cr.top + mk.height / 2) / mmC, LA = .05, LCa = Math.cos(LA), LSa = Math.sin(LA);
     const pressed = (mx, my) => { const dx = mx - LX, dy = my - LY; if (dx * dx + dy * dy > 15000) return 0; const u = dx * LCa + dy * LSa, v = -dx * LSa + dy * LCa, e = 4 * vn(mx / 9, my / 9, 501);

@@ -411,8 +411,10 @@
       gl.uniform3f(u("uO"), phone ? -22 : -6, 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
       gl.uniform1f(u("uFov"), fov); gl.uniform3f(u("uSunD"), ...sd); gl.uniform2f(u("uSunS"), ...ss);
       // the towers are a heavy shader: draw it in strips, flushed one by one, so a phone's GPU watchdog never sees one long draw
-      const cw = gl.drawingBufferWidth, chh = gl.drawingBufferHeight, n = 8; gl.enable(gl.SCISSOR_TEST);
-      for (let i = 0; i < n; i++) { const y0 = Math.floor(chh * i / n), y1 = Math.floor(chh * (i + 1) / n); gl.scissor(0, y0, cw, y1 - y0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
+      // (Dec 6: 8 strips with flush() wasn't enough on the owner's device, deep showed only the gradient. flush() only
+      // hints; finish() makes each strip its own GPU job. strips sized by pixels, ~40k each: 33 on a phone, ~130 on a 2x desktop)
+      const cw = gl.drawingBufferWidth, chh = gl.drawingBufferHeight, n = Math.max(8, Math.min(chh, Math.ceil(cw * chh / 40000))); gl.enable(gl.SCISSOR_TEST);
+      for (let i = 0; i < n; i++) { const y0 = Math.floor(chh * i / n), y1 = Math.floor(chh * (i + 1) / n); gl.scissor(0, y0, cw, y1 - y0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); if (gl.isContextLost()) break; }
       gl.disable(gl.SCISSOR_TEST); x.drawImage(gl.canvas, 0, 0);
       // marine snow: specks drifting in the water, a few near ones soft and big
       x.save(); x.scale(K, K); const r = rng(1 + Math.round(seed * 100));

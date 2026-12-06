@@ -234,10 +234,10 @@
     const cv = document.createElement("canvas"), gl = cv.getContext("webgl", { antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
     if (!gl) return null;
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o);
-      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn("sky shader", gl.getShaderInfoLog(o)); return o; };
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.warn("sky shader", gl.getShaderInfoLog(o)); dbg("shader: " + String(gl.getShaderInfoLog(o)).slice(0, 300)); } return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SC ? HEAD + SC.fs : SK.name === "night" ? NIGHT : HAZES[SK.name] ? HAZE : SUNSET)); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { dbg("link failed: " + String(gl.getProgramInfoLog(pr)).slice(0, 200)); return null; }
     gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
@@ -296,7 +296,19 @@
 
   /* ---------- render ---------- */
   let last = null;
+  // if the GPU gives up on a heavy scene (context lost: a watchdog on a slow GPU), start a new painter and try again at
+  // 1x, then stop trying (the page keeps its gradient). ?skydebug shows what happened, for checking on a real phone
+  let lost = 0; const dbg = Q.has("skydebug") ? (() => { const d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;font:11px/1.4 monospace;color:#fff;background:rgba(0,0,0,.7);padding:6px 8px;border-radius:6px;max-width:90vw;white-space:pre-wrap;pointer-events:none";
+    const add = () => document.body && document.body.append(d); document.body ? add() : addEventListener("DOMContentLoaded", add); return t => { d.textContent += t + "\n"; }; })() : () => {};
   function render(w, h, K) {
+    if (lost) K = 1; if (lost > 2) return null;
+    const t0 = performance.now(), r = render0(w, h, K), P = pg;
+    if (P && P.gl.isContextLost()) { lost++; pg = null; dbg(`${SK.name}: GPU context lost (try ${lost}), retrying at 1x`); setTimeout(emit, 400); return null; }
+    dbg(`${SK.name}: ${w}x${h} @${K} ${r ? "ok" : "no picture"} ${Math.round(performance.now() - t0)} ms`);
+    return r;
+  }
+  function render0(w, h, K) {
     const P = painter(); if (!P) return null;
     const W = Math.round(w * K), Hh = Math.round(h * K), { gl, u } = P;
     P.cv.width = W; P.cv.height = Hh; gl.viewport(0, 0, W, Hh);

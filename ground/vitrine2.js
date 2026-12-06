@@ -15,6 +15,13 @@
      corners (no posts), reflections of the gallery's ceiling (a track with spots and a long light, each with a faint
      ghost from the lid's underside), dust caught in the light, two fingerprints and a wipe on the front edge;
    - label: a printed card with paper tooth and a hairline contact shadow on the lid, its shadow far below on the bed.
+   Round 2 (owner: push the realism further, same layout and label): every glass edge is a band of the pane's thickness
+   with what's behind seen squeezed and shifted through it, tinted green, its arris lit unevenly along its length with
+   short glints (no uniform stroke); vertical corners are two pane edges with a silicone bead between; walls show a faint
+   double image; the lid reflects an LED panel and a three-head track (soft, wobbled by the float glass, a second image
+   from the underside); the plinth face has a crisp lit arris, floor bounce, an occlusion band and shoe scuffs; the floor
+   has trowel arcs, one saw-cut joint (desktop) and the plinth mirrored in the polish; what's seen through the walls is
+   baked green and dimmer (side walls most). Each surface's pixel code is its own function (V8 deopt, see rubble.js).
    Per-pixel 2D canvas + canvas shapes, no svg, no canvas filter (CLAUDE.md §2b). */
 (() => {
   if (window.GROUND_N !== 7) return;
@@ -71,86 +78,125 @@
                     : [[W * .08, H * .02, 90, 50, .16], [W * .95, H * .3, 70, 130, .08], [W * .15, H * .99, 120, 60, .1]];
     // the floor's slow terms (trowel clouds, uneven polish) on a coarse grid, read back bilinearly: a third of the time
     const G = 4, gw = Math.ceil(cw / G) + 2, gh = Math.ceil(ch / G) + 2, LF = new Float32Array(gw * gh), SF = new Float32Array(gw * gh);
+    // trowel arcs: the power trowel's blades left faint burnished sweeps, overlapping arcs of slightly lighter polish
+    const AR = []; { const R = rng(301); for (let k = 0; k < 16; k++) AR.push([R() * W * 1.2 - W * .1, R() * H * 1.2 - H * .1, (90 + 160 * R()) * mmC / 1.3, (5 + 9 * R()) * mmC / 1.3, R() * 6.283, 1.2 + 1.6 * R(), (R() < .7 ? 1 : -.6) * (.018 + .02 * R())]); }
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const X = i * G / s, Y = j * G / s, mx = X / mmC, my = Y / mmC;
-      LF[j * gw + i] = fbm(X / 220, Y / 170, 4, 3) * .14 + fbm(mx / 10, my / 10, 3, 5) * .05; SF[j * gw + i] = 1 + .5 * fbm(X / 40, Y / 40, 2, 31); }
+      let tr = 0; for (const [ax, ay, aR, aw, a0, al, aa] of AR) { const ex = X - ax, ey = Y - ay, eo = aR + aw * 3; if (ex > eo || ex < -eo || ey > eo || ey < -eo) continue; const dr = Math.hypot(ex, ey) - aR; if (Math.abs(dr) > aw * 3) continue;
+        let da = Math.atan2(Y - ay, X - ax) - a0; da = ((da % 6.283) + 6.283) % 6.283; if (da > al) continue;
+        tr += aa * Math.exp(-((dr / aw) ** 2)) * Math.sin(da / al * 3.1416) ** .7 * (.6 + .4 * vn(X / 25, Y / 25, 303)); }
+      LF[j * gw + i] = fbm(X / 220, Y / 170, 4, 3) * .14 + fbm(mx / 10, my / 10, 3, 5) * .05 + tr * (1 - .7 * quiet(X, Y)); SF[j * gw + i] = 1 + .5 * fbm(X / 40, Y / 40, 2, 31); }
+    const tGrid = performance.now();
+    // the glass walls' footprints on screen: what's seen through them is tinted (side walls: two panes, near grazing, green)
+    // (rasterised once into a mask: R side walls, G front wall, B back wall; anti-aliased edges blend)
+    const WM = (() => { const mc = document.createElement("canvas"); mc.width = cw; mc.height = ch; const m = mc.getContext("2d"); m.scale(s, s); m.globalCompositeOperation = "lighter";
+      const fq = (q, col) => { m.beginPath(); q.forEach((p2, n) => n ? m.lineTo(p2[0], p2[1]) : m.moveTo(p2[0], p2[1])); m.closePath(); m.fillStyle = col; m.fill(); };
+      fq([cB[0], cB[3], cT[3], cT[0]], "#f00"); fq([cB[1], cB[2], cT[2], cT[1]], "#f00"); fq([cB[3], cB[2], cT[2], cT[3]], "#0f0"); fq([cB[0], cB[1], cT[1], cT[0]], "#00f");
+      return m.getImageData(0, 0, cw, ch).data; })();
+    // the floor's saw-cut joint: one, at the slab's edge, right of everything (desktop) (dead straight, a hair off vertical)
+    const jx0 = long ? W * .935 : -1e4, jsl = .004;                     // phones: none (it read as the card's border)
+    // shoe scuffs at the plinth's foot: [x as a fraction of the face, height above the floor in mm, length mm, curve, strength]
+    const SC = [[.27, 5.5, 11, .05, .26], [.31, 3.2, 6, -.08, .16], [.74, 2.6, 8, .03, .2]];
     const bil = (A, i, j) => { const fx = i / G, fy = j / G, i0 = fx | 0, j0 = fy | 0, u = fx - i0, v = fy - j0, k0 = j0 * gw + i0;
       return (A[k0] * (1 - u) + A[k0 + 1] * u) * (1 - v) + (A[k0 + gw] * (1 - u) + A[k0 + gw + 1] * u) * v; };
+    // each surface in its own function (one giant loop body deoptimises in V8 and slows every redraw)
+    const PX = new Float64Array(3);
+    const bedPx = (i, j, X, Y, mx, my) => {
+      // ---- the felt bed ----
+      const fz = fbm(mx / 1.3, my / 1.3, 3, 41) * .07 + vn(mx * 1.9, my * 1.9, 43) * .045 + (hs(i, j, 45) - .5) * .07 + fbm(mx / 14, my / 14, 3, 47) * .05;
+      const rr = Math.hypot((X - spx) / SR, (Y - spy) / (SR * .97)) + fbm(X / 60, Y / 60, 2, 49) * .04;
+      const pool = ss(1.08, .55, rr), core = ss(.75, 0, rr);
+      let L = .62 + .78 * pool + .22 * core;
+      // the walls: shade along the foot of each, deeper in the corners; the glass the light comes through (left, back)
+      // throws a soft shadow with a faint caustic line at its edge
+      const el = X - B[0], er = B[2] - X, et = Y - B[1], eb = B[3] - Y, e = Math.min(el, er, et, eb);
+      L *= 1 - .3 * Math.exp(-e / (2.2 * mmC)) - .12 * Math.exp(-(Math.min(el, et) + Math.min(er, eb) * .3) / (9 * mmC));
+      L *= 1 - .07 * ss(14 * mmC, 3 * mmC, el) - .06 * ss(14 * mmC, 3 * mmC, et);
+      L += .05 * (Math.exp(-(((el - 12 * mmC) / (1.4 * mmC)) ** 2)) * ss(0, 40, et) + Math.exp(-(((et - 12 * mmC) / (1.4 * mmC)) ** 2)) * ss(0, 40, el)) * pool;
+      L *= 1 + fz;
+      // warm in the hot centre, cooler grey out of the pool
+      PX[0] = 70 * L * (1 + .07 * core); PX[1] = 64 * L * (1 + .01 * core); PX[2] = 58 * L * (1 - .08 * core);
+    };
+    const topPx = (i, j, X, Y, mx, my) => {
+      // ---- the plinth top: matt painted MDF, roller texture, eased front lip ----
+      const tex = vn(mx * 1.4, my * 1.4, 51) * .012 + (hs(i, j, 53) - .5) * .018 + fbm(mx / 9, my / 9, 2, 55) * .012;
+      const dB = sdb(X, Y, B), lx = (X - P[0]) / (P[2] - P[0]), ly = (Y - P[1]) / (P[3] - P[1]);
+      let L = .95 - .06 * lx - .05 * ly + tex;
+      L *= 1 - .28 * Math.exp(-dB / (1.2 * mmC)) - .1 * Math.exp(-dB / (5 * mmC));                 // occlusion at the glass's foot
+      if (X > B[2] || Y > B[3]) L *= 1 - .07 * Math.exp(-dB / (8 * mmC));                         // the case's faint shadow, front-right
+      L += .05 * Math.exp(-Math.hypot(X - SX, Y - SY) / (hw * 1.4));                                // spill from the spot
+      const lip = P[3] - Y; L += .1 * Math.exp(-lip / .9) - .05 * Math.exp(-(((lip - 2.2) / 1) ** 2));  // the eased front edge catches the light
+      const sl = X - P[0]; L += .05 * Math.exp(-sl / .9);                                            // the left edge too
+      PX[0] = 238 * L; PX[1] = 234 * L; PX[2] = 226 * L;
+    };
+    const facePx = (i, j, X, Y, mx, my, fu) => {
+      // ---- the plinth's front face: in shade, lit a little from the floor's bounce at the bottom, occluded where it meets it ----
+      const tex = vn(mx * 1.4, my * 1.4, 51) * .012 + (hs(i, j, 53) - .5) * .018;
+      const xl = P[0] + (cF[3][0] - P[0]) * fu, xr = P[2] + (cF[2][0] - P[2]) * fu, fx = (X - xl) / (xr - xl);
+      const roll = vn(mx * 3.2, my * 1.6, 57) * .007 + vn(mx * 7, my * 4.5, 59) * .005;            // roller stipple, drawn down the face
+      const up = Y - P[3], dn = yF - Y;
+      let L = .79 - .15 * fu ** .8 - .09 * fx + .04 * Math.exp(-fx * 8) + tex + roll;
+      L += .2 * Math.exp(-up / .55) + .05 * Math.exp(-up / 2.2) - .035 * Math.exp(-(((up - 3.2) / 1.4) ** 2));   // crisp lit arris, then the radius turning away
+      L += .07 * ss(fh * .75, fh * .15, dn) * ss(.3 * mmC, 3 * mmC, dn);                                // bounce off the polished floor
+      L -= .3 * Math.exp(-dn / (.8 * mmC)) + .07 * Math.exp(-dn / (3.5 * mmC));                      // occlusion where it meets the floor
+      L -= .04 * Math.exp(-(xr - X) / 2) - .03 * Math.exp(-(X - xl) / 2);
+      for (const [sx, sy, sl, scv, sa] of SC) { const px2 = xl + (xr - xl) * sx, u = (X - px2) / (sl * mmC); if (u < -.6 || u > .6) continue;
+        const yc = yF - sy * mmC + scv * (X - px2) + u * u * 2 * mmC, d2 = (Y - yc) / (.32 * mmC + .3);
+        L -= sa * Math.exp(-d2 * d2) * Math.cos(u * 2.6) ** 2 * ss(-.2, .45, vn(X / 1.6, Y, 61)); }
+      PX[0] = 226 * L; PX[1] = 222 * L; PX[2] = 214 * L;
+    };
+    const floorPx = (i, j, X, Y, mx, my) => {
+      // ---- the floor: dark polished concrete ----
+      const q = quiet(X, Y);
+      // trowel clouds and the slab's slow tone
+      let L = 1 + bil(LF, i, j) + fbm(mx / 3, my / 3, 2, 9) * .02;
+      // salt and pepper: the sand ground flat by the polishing, mostly grey, some pale, some dark
+      cell(mx / 1.1, my / 1.1, 11, o1);
+      const gr = .22 + .2 * hs(Math.floor(o1.id * 977), 1, 13) + .08 * vn(mx * 2.3, my * 2.3, 15);
+      if (o1.d < gr) { const t = o1.id; L *= t < .22 ? .9 : t > .88 ? 1.13 : 1 + (t - .55) * .06; }
+      // a few cut aggregate stones (polished flat: tone and a rim, no relief)
+      cell(mx / 8 + vn(mx / 3, my / 3, 17) * .14, my / 8 + vn(mx / 3 + 9, my / 3, 19) * .14, 21, o2);
+      const sr = .14 + .14 * o2.id + .06 * vn(mx / 1.1, my / 1.1, 23) + .04 * vn(mx * 1.3, my * 1.3, 29);
+      if (o2.id > .8 && o2.d < sr) { const k2 = hs(Math.floor(o2.id * 7919), 2, 25), e2 = ss(sr, sr * .75, o2.d); L *= 1 + ((k2 < .5 ? -.09 : .07 + .05 * k2) + vn(mx / 1.4, my / 1.4, 27) * .025) * e2; }
+      L += (hs(i, j, 7) - .5) * .03;
+      let R2 = 58 * L, G2 = 57 * L, B2 = 55 * L;
+      // polish: reflections of the ceiling lights, very soft, kept off the text
+      let sh = 0; for (const [lx2, ly2, ax, ay, a2] of fl) sh += a2 * Math.exp(-(((X - lx2) / ax) ** 2 + ((Y - ly2) / ay) ** 2));
+      sh *= bil(SF, i, j);                                                       // the polish isn't even
+      sh *= 1 - .8 * q;
+      R2 += 150 * sh; G2 += 146 * sh; B2 += 140 * sh;
+      // the plinth's occlusion and its soft shadow, thrown front-right by the light from the upper left
+      const dF = sdb(X, Y, F), dS = sdb(X - 22 * mmC, Y - 6 * mmC, [F[0] + 8, F[1], F[2], F[3] - 4]);
+      const occ = 1 - .55 * Math.exp(-Math.max(dF, 0) / (1.6 * mmC)) - .25 * Math.exp(-Math.max(dF, 0) / (10 * mmC)) - .32 * (1 - ss(-10 * mmC, 26 * mmC, dS));
+      R2 *= occ; G2 *= occ; B2 *= occ;
+      // the plinth's front face mirrored in the polish: a soft, blurred, darker copy, dark at the contact (the face's own
+      // occlusion), lighter a little further out, fading and spreading with distance; the polish breaks it up
+      const dy = Y - yF;
+      if (dy > 0 && dy < fh * 1.2) { const blur = 1.5 + dy * .45, hx = ss(F[0] - blur, F[0] + blur, X) * ss(F[2] + blur, F[2] - blur, X);
+        const rf = .13 * hx * ss(0, 2.6 * mmC + dy * .1, dy) * Math.pow(1 - dy / (fh * 1.2), 1.4) * (1 - .1 * (X - F[0]) / (F[2] - F[0])) * bil(SF, i, j) * (1 - .45 * q);
+        R2 += 226 * rf; G2 += 222 * rf; B2 += 214 * rf; }
+      // the saw-cut joint: a 3 mm slot, its arrises chipped here and there; the wall facing the light is lit
+      if (Math.abs(X - jx0 - (Y - H / 2) * jsl) < 6 * mmC) { const jx = jx0 + (Y - H / 2) * jsl, dj = X - jx, hw2 = Math.max(.7, 1.1 * mmC * (1 + .7 * Math.max(0, vn(Y / (5 * mmC), 3, 307) - .45) + .35 * Math.max(0, vn(Y / (1.4 * mmC), 5, 309) - .55)));
+        if (Math.abs(dj) < hw2 + 3 * mmC) { const jq = 1 - .5 * q;
+          if (Math.abs(dj) < hw2) { const k3 = .6 + .08 * vn(Y / 3, dj, 311) + .1 * ss(hw2 * .2, -hw2, dj); R2 = R2 * (1 - jq) + R2 * k3 * jq; G2 = G2 * (1 - jq) + G2 * k3 * jq; B2 = B2 * (1 - jq) + B2 * k3 * jq; }
+          else { const e3 = Math.abs(dj) - hw2, lip = dj > 0 ? .07 * Math.exp(-e3 / .5) : -.05 * Math.exp(-e3 / .7); R2 *= 1 + lip * jq; G2 *= 1 + lip * jq; B2 *= 1 + lip * jq; } } }
+      PX[0] = R2; PX[1] = G2; PX[2] = B2;
+    
+    };
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const X = i / s, Y = j / s, mx = X / mmC, my = Y / mmC, o = 4 * (j * cw + i);
-      let r, g, b;
       const inTop = X >= P[0] && X <= P[2] && Y >= P[1] && Y <= P[3];
       let inFace = false, fu = 0;
       if (!inTop && Y > P[3] && Y <= yF) { fu = (Y - P[3]) / fh; const xl = P[0] + (cF[3][0] - P[0]) * fu, xr = P[2] + (cF[2][0] - P[2]) * fu; inFace = X >= xl && X <= xr; }
-      if (inTop && X >= B[0] && X <= B[2] && Y >= B[1] && Y <= B[3]) {
-        // ---- the felt bed ----
-        const fz = fbm(mx / 1.3, my / 1.3, 3, 41) * .07 + vn(mx * 1.9, my * 1.9, 43) * .045 + (hs(i, j, 45) - .5) * .07 + fbm(mx / 14, my / 14, 3, 47) * .05;
-        const rr = Math.hypot((X - spx) / SR, (Y - spy) / (SR * .97)) + fbm(X / 60, Y / 60, 2, 49) * .04;
-        const pool = ss(1.08, .55, rr), core = ss(.75, 0, rr);
-        let L = .62 + .78 * pool + .22 * core;
-        // the walls: shade along the foot of each, deeper in the corners; the glass the light comes through (left, back)
-        // throws a soft shadow with a faint caustic line at its edge
-        const el = X - B[0], er = B[2] - X, et = Y - B[1], eb = B[3] - Y, e = Math.min(el, er, et, eb);
-        L *= 1 - .3 * Math.exp(-e / (2.2 * mmC)) - .12 * Math.exp(-(Math.min(el, et) + Math.min(er, eb) * .3) / (9 * mmC));
-        L *= 1 - .07 * ss(14 * mmC, 3 * mmC, el) - .06 * ss(14 * mmC, 3 * mmC, et);
-        L += .05 * (Math.exp(-(((el - 12 * mmC) / (1.4 * mmC)) ** 2)) * ss(0, 40, et) + Math.exp(-(((et - 12 * mmC) / (1.4 * mmC)) ** 2)) * ss(0, 40, el)) * pool;
-        L *= 1 + fz;
-        // warm in the hot centre, cooler grey out of the pool
-        r = 70 * L * (1 + .07 * core); g = 64 * L * (1 + .01 * core); b = 58 * L * (1 - .08 * core);
-      } else if (inTop) {
-        // ---- the plinth top: matt painted MDF, roller texture, eased front lip ----
-        const tex = vn(mx * 1.4, my * 1.4, 51) * .012 + (hs(i, j, 53) - .5) * .018 + fbm(mx / 9, my / 9, 2, 55) * .012;
-        const dB = sdb(X, Y, B), lx = (X - P[0]) / (P[2] - P[0]), ly = (Y - P[1]) / (P[3] - P[1]);
-        let L = .95 - .06 * lx - .05 * ly + tex;
-        L *= 1 - .28 * Math.exp(-dB / (1.2 * mmC)) - .1 * Math.exp(-dB / (5 * mmC));                 // occlusion at the glass's foot
-        if (X > B[2] || Y > B[3]) L *= 1 - .07 * Math.exp(-dB / (8 * mmC));                         // the case's faint shadow, front-right
-        L += .05 * Math.exp(-Math.hypot(X - SX, Y - SY) / (hw * 1.4));                                // spill from the spot
-        const lip = P[3] - Y; L += .1 * Math.exp(-lip / .9) - .05 * Math.exp(-(((lip - 2.2) / 1) ** 2));  // the eased front edge catches the light
-        const sl = X - P[0]; L += .05 * Math.exp(-sl / .9);                                            // the left edge too
-        r = 238 * L; g = 234 * L; b = 226 * L;
-      } else if (inFace) {
-        // ---- the plinth's front face: in shade, lit a little from the floor's bounce at the bottom, occluded where it meets it ----
-        const tex = vn(mx * 1.4, my * 1.4, 51) * .012 + (hs(i, j, 53) - .5) * .018;
-        const xl = P[0] + (cF[3][0] - P[0]) * fu, xr = P[2] + (cF[2][0] - P[2]) * fu, fx = (X - xl) / (xr - xl);
-        let L = .8 - .2 * fu ** .8 - .09 * fx + .04 * Math.exp(-fx * 8) + tex;
-        L -= .16 * Math.exp(-(yF - Y) / (2.5 * mmC)) + .05 * Math.exp(-(yF - Y) / (9 * mmC));
-        L += .06 * Math.exp(-(Y - P[3]) / 1.1);                                                         // the eased top edge
-        L -= .04 * Math.exp(-(xr - X) / 2) - .03 * Math.exp(-(X - xl) / 2);
-        r = 226 * L; g = 222 * L; b = 214 * L;
-      } else {
-        // ---- the floor: dark polished concrete ----
-        const q = quiet(X, Y);
-        // trowel clouds and the slab's slow tone
-        let L = 1 + bil(LF, i, j) + fbm(mx / 3, my / 3, 2, 9) * .02;
-        // salt and pepper: the sand ground flat by the polishing, mostly grey, some pale, some dark
-        cell(mx / 1.1, my / 1.1, 11, o1);
-        const gr = .22 + .2 * hs(Math.floor(o1.id * 977), 1, 13) + .08 * vn(mx * 2.3, my * 2.3, 15);
-        if (o1.d < gr) { const t = o1.id; L *= t < .22 ? .9 : t > .88 ? 1.13 : 1 + (t - .55) * .06; }
-        // a few cut aggregate stones (polished flat: tone and a rim, no relief)
-        cell(mx / 8 + vn(mx / 3, my / 3, 17) * .14, my / 8 + vn(mx / 3 + 9, my / 3, 19) * .14, 21, o2);
-        const sr = .14 + .14 * o2.id + .06 * vn(mx / 1.1, my / 1.1, 23) + .04 * vn(mx * 1.3, my * 1.3, 29);
-        if (o2.id > .8 && o2.d < sr) { const k2 = hs(Math.floor(o2.id * 7919), 2, 25), e2 = ss(sr, sr * .75, o2.d); L *= 1 + ((k2 < .5 ? -.09 : .07 + .05 * k2) + vn(mx / 1.4, my / 1.4, 27) * .025) * e2; }
-        L += (hs(i, j, 7) - .5) * .03;
-        let R2 = 58 * L, G2 = 57 * L, B2 = 55 * L;
-        // polish: reflections of the ceiling lights, very soft, kept off the text
-        let sh = 0; for (const [lx2, ly2, ax, ay, a2] of fl) sh += a2 * Math.exp(-(((X - lx2) / ax) ** 2 + ((Y - ly2) / ay) ** 2));
-        sh *= bil(SF, i, j);                                                       // the polish isn't even
-        // the plinth reflected below its front face: blurred, fading with distance
-        const dy = Y - yF;
-        if (dy > 0 && dy < fh * 1.3) { const blur = 2 + dy * .35, hx = ss(F[0] - blur, F[0] + blur, X) * ss(F[2] + blur, F[2] - blur, X);
-          sh += .2 * hx * Math.pow(1 - dy / (fh * 1.3), 1.6) * (.85 + .3 * fbm(X / 30, Y / 12, 2, 33)); }
-        sh *= 1 - .8 * q;
-        R2 += 150 * sh; G2 += 146 * sh; B2 += 140 * sh;
-        // the plinth's occlusion and its soft shadow, thrown front-right by the light from the upper left
-        const dF = sdb(X, Y, F), dS = sdb(X - 22 * mmC, Y - 6 * mmC, [F[0] + 8, F[1], F[2], F[3] - 4]);
-        const occ = 1 - .55 * Math.exp(-Math.max(dF, 0) / (1.6 * mmC)) - .25 * Math.exp(-Math.max(dF, 0) / (10 * mmC)) - .32 * (1 - ss(-10 * mmC, 26 * mmC, dS));
-        R2 *= occ; G2 *= occ; B2 *= occ;
-        r = R2; g = G2; b = B2;
-      }
+      if (inTop && X >= B[0] && X <= B[2] && Y >= B[1] && Y <= B[3]) bedPx(i, j, X, Y, mx, my); else if (inTop) topPx(i, j, X, Y, mx, my); else if (inFace) facePx(i, j, X, Y, mx, my, fu); else floorPx(i, j, X, Y, mx, my);
+      let r = PX[0], g = PX[1], b = PX[2];
+      // seen through the glass walls: green and a little dimmer (side walls most: two panes, near grazing)
+      if (WM[o] | WM[o + 1] | WM[o + 2]) { let ws = WM[o] / 255, wf = WM[o + 1] / 255, wb = WM[o + 2] / 255; if (ws > 0) { wf *= 1 - ws; wb *= 1 - ws; } if (wf > 0) wb *= 1 - wf;
+        r *= 1 - .1 * ws - .07 * wf - .05 * wb; g *= 1 - .035 * ws - .04 * wf - .02 * wb; b *= 1 - .06 * ws - .05 * wf - .035 * wb; }
       // the room's light: brighter toward the upper left, falling off to the far corner
       const lx = X / W, ly = Y / H, Lg = 1.07 - .12 * Math.hypot(lx * .8, ly * 1.1) - .07 * Math.pow(Math.max(Math.abs(lx - .5) * 2, Math.abs(ly - .5) * 2), 6);
       d[o] = r * Lg; d[o + 1] = g * Lg; d[o + 2] = b * Lg; d[o + 3] = 255;
     }
-    x.putImageData(img, 0, 0);
+    x.putImageData(img, 0, 0); const tPix = performance.now();
     // stray fibres on the felt: short curled hairs, lighter in the pool
     { const R = rng(61); x.save(); x.scale(s, s); x.beginPath(); x.rect(B[0], B[1], B[2] - B[0], B[3] - B[1]); x.clip(); x.lineCap = "round";
       const n = Math.round((B[2] - B[0]) * (B[3] - B[1]) / (mmC * mmC) * .25);
@@ -165,27 +211,66 @@
     const ovc = overlay(), y = ovc.getContext("2d"); y.clearRect(0, 0, ovc.width, ovc.height); y.save(); y.scale(s, s);
     const poly = (pts) => { y.beginPath(); pts.forEach((p2, n) => n ? y.lineTo(p2[0], p2[1]) : y.moveTo(p2[0], p2[1])); y.closePath(); };
     const lerp = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t];
-    const tg = Math.max(1.6, 2.6 * mmC * (long ? 1 : .8));                                          // glass thickness on screen
-    // the walls seen near grazing reflect the room: back and sides (the front one comes after the lid)
-    const wall = (n, a1, a2, tint) => { const a = cB[n], b2 = cB[(n + 1) % 4], c2 = cT[(n + 1) % 4], d2 = cT[n]; poly([a, b2, c2, d2]);
+    const tg = Math.max(1.6, 2.6 * mmC * (long ? 1 : .8));                                          // glass thickness on screen (~10 mm pane)
+    // A glass edge seen from above: the pane's thickness shows as a narrow band. Inside it, what's behind is seen squeezed
+    // and shifted (refraction through the polished edge), tinted the green of low-iron glass seen edge-on; its arris
+    // glints where it faces the light, unevenly along its length; a darker line where the faces meet inside. Each band is
+    // composed in a scratch canvas, then masked along its length so no two stretches are the same (no uniform stroke).
+    const sc = document.createElement("canvas"); sc.width = ovc.width; sc.height = ovc.height; const z = sc.getContext("2d"); const BR = rng(401);
+    const band = (a, b2, nx, ny, w, o) => {
+      const q = [a, b2, [b2[0] + nx * w, b2[1] + ny * w], [a[0] + nx * w, a[1] + ny * w]], xq = q.map(p2 => p2[0]), yq = q.map(p2 => p2[1]);
+      const bx0 = Math.max(0, Math.floor(Math.min(...xq) - 3)), by0 = Math.max(0, Math.floor(Math.min(...yq) - 3)), bx1 = Math.min(W, Math.ceil(Math.max(...xq) + 3)), by1 = Math.min(H, Math.ceil(Math.max(...yq) + 3));
+      if (bx1 <= bx0 || by1 <= by0) return;
+      z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(bx0 * s, by0 * s, (bx1 - bx0) * s, (by1 - by0) * s); z.setTransform(s, 0, 0, s, 0, 0);
+      z.save(); z.beginPath(); q.forEach((p2, n) => n ? z.lineTo(p2[0], p2[1]) : z.moveTo(p2[0], p2[1])); z.closePath(); z.clip();
+      if (o.refr) {
+        // screen = m + (I - (1-k) n nᵀ)(src - m) + n·shift: a strip k times wider than the band, squeezed into it and shifted
+        const mx2 = a[0] + nx * w / 2, my2 = a[1] + ny * w / 2, k = .38, A11 = 1 - (1 - k) * nx * nx, A12 = -(1 - k) * nx * ny, A22 = 1 - (1 - k) * ny * ny;
+        z.save(); z.transform(A11, A12, A12, A22, mx2 - (A11 * mx2 + A12 * my2) + nx * o.refr * w, my2 - (A12 * mx2 + A22 * my2) + ny * o.refr * w); z.drawImage(c, 0, 0, W, H); z.restore();
+        z.globalCompositeOperation = "multiply"; z.fillStyle = o.tint || "rgb(150,198,178)"; z.fillRect(bx0, by0, bx1 - bx0, by1 - by0); z.globalCompositeOperation = "source-over";
+      }
+      const g = z.createLinearGradient(a[0], a[1], a[0] + nx * w, a[1] + ny * w);
+      for (const [t, col] of o.prof) g.addColorStop(t, col);
+      z.fillStyle = g; z.fillRect(bx0, by0, bx1 - bx0, by1 - by0); z.restore();
+      // along its length: uneven strength (dust, the polish, the angle to each light), never a flat ruled line
+      z.globalCompositeOperation = "destination-in"; const gm = z.createLinearGradient(a[0], a[1], b2[0], b2[1]), n9 = 14;
+      let v9 = BR(); for (let k = 0; k <= n9; k++) { v9 = .45 * v9 + .55 * BR(); gm.addColorStop(k / n9, `rgba(0,0,0,${o.alpha * (.3 + .7 * v9)})`); }
+      z.fillStyle = gm; z.fillRect(bx0, by0, bx1 - bx0, by1 - by0); z.globalCompositeOperation = "source-over";
+      // glints on the arris: short, tapered, where the edge catches a light
+      if (o.glints) { const gq = [a, b2, [b2[0] + nx * w * .3, b2[1] + ny * w * .3], [a[0] + nx * w * .3, a[1] + ny * w * .3]], gg = z.createLinearGradient(a[0], a[1], b2[0], b2[1]);
+        const st = [[0, 0], [1, 0]]; for (const [t, amp, wd] of o.glints) st.push([t - wd, 0], [t - wd * .3, amp * .7], [t, amp], [t + wd * .4, amp * .6], [t + wd, 0]);
+        st.filter(([t]) => t >= 0 && t <= 1).sort((u, v) => u[0] - v[0]).forEach(([t, amp]) => gg.addColorStop(t, `rgba(255,255,252,${amp})`));
+        z.save(); z.beginPath(); gq.forEach((p2, n) => n ? z.lineTo(p2[0], p2[1]) : z.moveTo(p2[0], p2[1])); z.closePath(); z.fillStyle = gg; z.fill(); z.restore(); }
+      y.drawImage(sc, bx0 * s, by0 * s, (bx1 - bx0) * s, (by1 - by0) * s, bx0, by0, bx1 - bx0, by1 - by0);
+    };
+    const nrm = (a, b2) => { const dx = b2[0] - a[0], dy = b2[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L, dx / L]; };
+    const off = (p2, n, d) => [p2[0] + n[0] * d, p2[1] + n[1] * d];
+    // edge profiles across the band, from the arris inward
+    const PE = (lit, body, dark) => [[0, `rgba(240,250,246,${lit})`], [.1, `rgba(190,224,210,${lit * .35})`], [.3, `rgba(96,156,130,${body * .5})`], [.75, `rgba(52,104,84,${body * .45})`], [1, `rgba(8,24,18,${dark * .6})`]];
+    // the walls' faces: near grazing they reflect the room (Fresnel), and each shows a faint second image of what's
+    // behind it, offset by the pane's thickness (the back face's reflection and the refraction through it)
+    const wall = (n, a1, a2) => { const a = cB[n], b2 = cB[(n + 1) % 4], c2 = cT[(n + 1) % 4], d2 = cT[n];
+      y.save(); poly([a, b2, c2, d2]); y.clip();
+      const wn = nrm(a, b2); y.globalAlpha = .09; y.drawImage(c, -wn[0] * tg * 1.3, -wn[1] * tg * 1.3, W, H); y.globalAlpha = 1;
       const gr2 = y.createLinearGradient(...lerp(a, b2, .5), ...lerp(d2, c2, .5));
-      gr2.addColorStop(0, `rgba(${tint},${a1})`); gr2.addColorStop(.6, `rgba(${tint},${(a1 + a2) / 2})`); gr2.addColorStop(1, `rgba(${tint},${a2})`); y.fillStyle = gr2; y.fill();
-      // the same wall, its far end catches a ceiling light
-      const gl = y.createLinearGradient(...a, ...b2); gl.addColorStop(0, "rgba(255,255,255,0)"); gl.addColorStop(.25, "rgba(255,255,255,.07)"); gl.addColorStop(.45, "rgba(255,255,255,0)"); gl.addColorStop(1, "rgba(255,255,255,0)");
-      poly([a, b2, c2, d2]); y.fillStyle = gl; y.fill(); };
-    wall(0, .05, .1, "205,222,218"); wall(1, .07, .16, "200,218,214"); wall(3, .09, .19, "214,228,224");
-    // the walls' feet on the bed: light piped through the glass shows green at the bottom edge, with a dark contact line
-    const foot = (a, b2) => { y.lineCap = "butt"; y.strokeStyle = "rgba(10,14,12,.35)"; y.lineWidth = 1; y.beginPath(); y.moveTo(...a); y.lineTo(...b2); y.stroke();
-      y.strokeStyle = "rgba(118,170,148,.2)"; y.lineWidth = tg * .6; y.beginPath(); y.moveTo(...a); y.lineTo(...b2); y.stroke(); };
-    foot(cB[0], cB[1]); foot(cB[1], cB[2]); foot(cB[3], cB[0]);
-    // silicone-bonded corners: one pane's green edge butted to the other's face, a thin clear bead in the angle, a glint up top
-    const corner = (n, front) => { const a = cB[n], b2 = cT[n], dx = b2[0] - a[0], dy = b2[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      const side = n === 0 || n === 3 ? 1 : -1, w = tg * (front ? 1.1 : .9);
-      poly([[a[0], a[1]], [b2[0], b2[1]], [b2[0] + nx * w * side, b2[1] + ny * w * side], [a[0] + nx * w * side, a[1] + ny * w * side]]);
-      const gg = y.createLinearGradient(a[0], a[1], a[0] + nx * w * side, a[1] + ny * w * side); gg.addColorStop(0, "rgba(52,96,80,.42)"); gg.addColorStop(.5, "rgba(120,168,148,.22)"); gg.addColorStop(1, "rgba(190,214,204,.1)");
-      y.fillStyle = gg; y.fill();
-      y.strokeStyle = "rgba(225,232,228,.22)"; y.lineWidth = .7; y.beginPath(); y.moveTo(a[0] - nx * .7 * side, a[1] - ny * .7 * side); y.lineTo(b2[0] - nx * .7 * side, b2[1] - ny * .7 * side); y.stroke();
-      const gs = lerp(a, b2, .72), ge = lerp(a, b2, .97); y.strokeStyle = "rgba(255,255,255,.5)"; y.lineWidth = .8; y.beginPath(); y.moveTo(...gs); y.lineTo(...ge); y.stroke(); };
+      gr2.addColorStop(0, `rgba(196,220,212,${a1})`); gr2.addColorStop(.6, `rgba(204,224,218,${(a1 + a2) / 2})`); gr2.addColorStop(1, `rgba(214,230,225,${a2})`); y.fillStyle = gr2; y.fill();
+      // the far end catches a ceiling light, softly
+      const gl = y.createLinearGradient(...a, ...b2); gl.addColorStop(0, "rgba(255,255,255,0)"); gl.addColorStop(.22, "rgba(255,255,255,.055)"); gl.addColorStop(.42, "rgba(255,255,255,0)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+      y.fillStyle = gl; y.fillRect(0, 0, W, H); y.restore(); };
+    wall(0, .04, .08); wall(1, .05, .12); wall(3, .06, .14);
+    // the walls' feet: the pane's bottom edge standing on the plinth, a dark bonded line on its inner face, the outer
+    // arris lit; what's behind (the plinth top) seen squeezed through it
+    const PF = (lit, body) => [[0, "rgba(6,12,10,.42)"], [.18, `rgba(40,80,64,${body * .5})`], [.6, `rgba(110,168,144,${body * .4})`], [.86, `rgba(220,238,230,${lit})`], [1, "rgba(255,255,255,0)"]];
+    const foot = (n, lit, refr) => { const a = cB[n], b2 = cB[(n + 1) % 4], nn = nrm(a, b2); band(a, b2, -nn[0], -nn[1], tg * .8, { prof: PF(lit, .34), alpha: .95, refr, glints: null }); };
+    foot(0, .35, .5); foot(1, .2, .5); foot(3, .45, .5);
+    // the vertical corners: two panes meeting, butt-jointed: the edge of one pane (lit, green), a narrow silicone bead,
+    // then the other pane's edge seen through its face (fainter); bands run parallel up the corner
+    const PS = [[0, "rgba(150,156,150,.1)"], [.35, "rgba(70,76,72,.22)"], [.5, "rgba(230,234,230,.2)"], [.65, "rgba(70,76,72,.2)"], [1, "rgba(150,156,150,.08)"]];
+    const corner = (n, front) => { const a = cB[n], b2 = cT[n], nn = nrm(a, b2), side = n === 0 || n === 3 ? 1 : -1, N = [nn[0] * side, nn[1] * side];
+      const w1 = tg * .55, wb = tg * .32, w2 = tg * .45, lit = n === 0 || n === 3 ? .55 : .25;
+      band(a, b2, N[0], N[1], w1, { prof: PE(lit, .3, .28), alpha: front ? .9 : .8, refr: front ? 0 : .5, glints: [[.78 + .1 * BR(), lit * .8, .12]] });
+      band(off(a, N, w1), off(b2, N, w1), N[0], N[1], wb, { prof: PS, alpha: .9 });
+      band(off(a, N, w1 + wb), off(b2, N, w1 + wb), N[0], N[1], w2, { prof: PE(lit * .4, .2, .16), alpha: .7, refr: front ? 0 : .4 }); };
     corner(0, false); corner(1, false);
 
     // ---- the lid ----
@@ -194,21 +279,36 @@
     // transmission: a breath of low-iron tint; Fresnel: reflects more toward the far (top) side, seen more obliquely
     y.fillStyle = "rgba(200,226,218,.025)"; y.fillRect(lx0, ly0, lw, lh);
     const fr = y.createLinearGradient(0, ly0, 0, ly0 + lh); fr.addColorStop(0, "rgba(225,232,236,.075)"); fr.addColorStop(.45, "rgba(225,232,236,.025)"); fr.addColorStop(1, "rgba(225,232,236,.01)"); y.fillStyle = fr; y.fillRect(lx0, ly0, lw, lh);
-    // the gallery ceiling, reflected: two long linear lights of the ceiling grid, soft-ended, each with a fainter ghost
-    // from the lid's underside offset by the glass's thickness. Placed up and left, off the letter's middle.
-    { const lc = document.createElement("canvas"); lc.width = Math.ceil(lw * s); lc.height = Math.ceil(lh * s); const z = lc.getContext("2d"); z.scale(s, s); z.translate(-lx0, -ly0);
-      const ang = long ? -.52 : -.42, lt = Math.max(3.2, 3.6 * mmC), ln = lw * .75;
-      const strip = (cx1, cy1, a) => { z.save(); z.translate(cx1, cy1); z.rotate(ang);
-        const g1 = z.createLinearGradient(0, -lt * 4, 0, lt * 4); g1.addColorStop(0, "rgba(255,252,246,0)"); g1.addColorStop(.3, `rgba(255,252,246,${.035 * a})`); g1.addColorStop(.46, `rgba(255,252,246,${.26 * a})`);
-        g1.addColorStop(.54, `rgba(255,252,246,${.26 * a})`); g1.addColorStop(.7, `rgba(255,252,246,${.035 * a})`); g1.addColorStop(1, "rgba(255,252,246,0)");
-        z.fillStyle = g1; z.fillRect(-ln / 2, -lt * 4, ln, lt * 8);
-        z.globalCompositeOperation = "destination-out";                                       // soft ends (the fixture's end caps)
-        const e1 = z.createLinearGradient(-ln / 2, 0, -ln / 2 + lt * 6, 0); e1.addColorStop(0, "#000"); e1.addColorStop(1, "rgba(0,0,0,0)"); z.fillStyle = e1; z.fillRect(-ln / 2, -lt * 4, lt * 6, lt * 8);
-        const e2 = z.createLinearGradient(ln / 2, 0, ln / 2 - lt * 6, 0); e2.addColorStop(0, "#000"); e2.addColorStop(1, "rgba(0,0,0,0)"); z.fillStyle = e2; z.fillRect(ln / 2 - lt * 6, -lt * 4, lt * 6, lt * 8);
-        z.restore(); };
-      const ux = Math.sin(-ang), uy = Math.cos(-ang), c1 = [lx0 + lw * (long ? .22 : .2), ly0 + lh * .16], gap = lw * (long ? .3 : .34);
-      for (const [o2, a] of [[0, 1], [gap, .45]]) { strip(c1[0] + ux * o2, c1[1] + uy * o2, a); strip(c1[0] + ux * o2 + tg * .9, c1[1] + uy * o2 + tg * 1.2, a * .3); }
-      y.drawImage(lc, lx0, ly0, lw, lh); }
+    // the gallery ceiling, reflected in the lid: an LED panel in its frame (upper left) and a track with three spot heads
+    // (upper right), soft-edged and faint, wobbled a little by the float glass; each with a fainter second image from the
+    // lid's underside, offset by the glass's thickness. Placed off the letter's middle.
+    { const lc = document.createElement("canvas"); lc.width = Math.ceil(lw * s); lc.height = Math.ceil(lh * s); const z2 = lc.getContext("2d"); z2.scale(s, s); z2.translate(-lx0, -ly0);
+      // the shape drawn far off to the left in DEVICE space, only its blurred shadow lands back in place (any rotation kept)
+      const soft = (blur, col, fn) => { z2.save(); const m = z2.getTransform(); z2.setTransform(1, 0, 0, 1, -1e4 * s, 0); z2.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+        z2.shadowColor = col; z2.shadowBlur = blur * s; z2.shadowOffsetX = 1e4 * s; z2.fillStyle = "#fff"; fn(); z2.restore(); };
+      const rr = (x0, y0, w0, h0, r0) => { z2.beginPath(); z2.roundRect ? z2.roundRect(x0, y0, w0, h0, r0) : z2.rect(x0, y0, w0, h0); z2.fill(); };
+      // the panel: 1200 × 600, an aluminium frame round an opal diffuser, brighter in the middle
+      { const pw = lw * (long ? .32 : .36), ph = pw * .5, pcx = lx0 + lw * (long ? .07 : .1), pcy = ly0 + lh * (long ? .05 : .04);
+        z2.save(); z2.translate(pcx, pcy); z2.rotate(long ? -.09 : -.06);
+        soft(3, "rgba(225,230,234,.035)", () => rr(-pw / 2, -ph / 2, pw, ph, 2));
+        const fr = pw * .04; soft(4.5, "rgba(255,251,242,.1)", () => rr(-pw / 2 + fr, -ph / 2 + fr, pw - 2 * fr, ph - 2 * fr, 1));
+        const hot = z2.createRadialGradient(0, 0, 0, 0, 0, pw * .5); hot.addColorStop(0, "rgba(255,250,240,.06)"); hot.addColorStop(1, "rgba(255,250,240,0)");
+        z2.fillStyle = hot; z2.save(); z2.beginPath(); z2.rect(-pw / 2 + fr, -ph / 2 + fr, pw - 2 * fr, ph - 2 * fr); z2.clip(); z2.fillRect(-pw / 2, -ph / 2, pw, ph); z2.restore();
+        z2.restore(); }
+      // the track: a white rail (faint), three heads at uneven spacing, each lens a small bright blob with a halo
+      { const t0p = long ? [lx0 + lw * .5, ly0 - lh * .03] : [lx0 + lw * .48, ly0 - lh * .03], t1p = long ? [lx0 + lw * 1.06, ly0 + lh * .27] : [lx0 + lw * 1.06, ly0 + lh * .2];
+        const ra = Math.atan2(t1p[1] - t0p[1], t1p[0] - t0p[0]), rl = Math.hypot(t1p[0] - t0p[0], t1p[1] - t0p[1]), rw = Math.max(1.4, 1.8 * mmC);
+        z2.save(); z2.translate(...t0p); z2.rotate(ra); soft(1.2, "rgba(225,228,232,.07)", () => z2.fillRect(0, -rw / 2, rl, rw)); z2.restore();
+        for (const t of [.2, .47, .81]) { const hx = t0p[0] + (t1p[0] - t0p[0]) * t + 3 * mmC, hy = t0p[1] + (t1p[1] - t0p[1]) * t + 5 * mmC, hr = 2.6 * mmC;
+          soft(2, "rgba(215,218,222,.06)", () => { z2.beginPath(); z2.ellipse(hx - mmC, hy - 2 * mmC, hr * 1.9, hr * 1.6, ra, 0, 6.283); z2.fill(); });   // the head's housing
+          const hl = z2.createRadialGradient(hx, hy, 0, hx, hy, hr * 6); hl.addColorStop(0, "rgba(255,248,232,.08)"); hl.addColorStop(.3, "rgba(255,248,232,.022)"); hl.addColorStop(1, "rgba(255,248,232,0)");
+          z2.fillStyle = hl; z2.fillRect(hx - hr * 6, hy - hr * 6, hr * 12, hr * 12);
+          soft(1.2, "rgba(255,250,236,.34)", () => { z2.beginPath(); z2.ellipse(hx, hy, hr * .8, hr * .62, ra, 0, 6.283); z2.fill(); }); } }
+      // float glass isn't flat: copy in thin rows with a slow sideways wobble; the second image, offset and fainter
+      const rowH = 2, wob = Y0 => .55 * Math.sin(Y0 / 23 + 1.3) + .25 * Math.sin(Y0 / 7.3 + .4);
+      for (const [ox, oy, ga] of [[0, 0, 1], [tg * .75, tg * 1.05, .32]]) { y.globalAlpha = ga;
+        for (let r0 = 0; r0 < lh; r0 += rowH) y.drawImage(lc, 0, r0 * s, lc.width, Math.min(rowH, lh - r0) * s, lx0 + ox + wob(r0), ly0 + oy + r0, lw, Math.min(rowH, lh - r0)); }
+      y.globalAlpha = 1; }
     // dust on the lid: fine motes caught by the light, more toward the edges and corners the cloth misses
     { const R = rng(71), n = Math.round(lw * lh / (mmC * mmC) * .05);
       for (let k = 0; k < n; k++) { const px = lx0 + R() * lw, py = ly0 + R() * lh, e = Math.min(px - lx0, lx0 + lw - px, py - ly0, ly0 + lh - py) / Math.min(lw, lh);
@@ -230,31 +330,27 @@
       const wp = y.createLinearGradient(0, cT[3][1] - 26 * mmC, 0, cT[3][1]); wp.addColorStop(0, "rgba(230,228,222,0)"); wp.addColorStop(.5, "rgba(230,228,222,.03)"); wp.addColorStop(1, "rgba(230,228,222,0)");
       y.strokeStyle = wp; y.lineWidth = 11 * mmC; y.beginPath(); y.moveTo(lx0 + lw * .4, cT[3][1] - 4 * mmC); y.quadraticCurveTo(lx0 + lw * .55, cT[3][1] - 22 * mmC, lx0 + lw * .72, cT[3][1] - 8 * mmC); y.stroke(); }
     y.restore();
-    // the walls' top edges, seen through the lid just inside its rim: green, the colour of the glass's thickness
-    { const inset = (p2) => lerp(p2, [lx0 + lw / 2, ly0 + lh / 2], tg * 1.2 / Math.min(lw, lh));
-      y.strokeStyle = "rgba(96,140,122,.16)"; y.lineWidth = tg * .7; poly(cT.map(inset)); y.stroke(); }
-    // the lid's own edge: green seen through the thickness, a bright arris where it faces the light, darker inside
-    { const edge = (a, b2, w, top) => { const dx = b2[0] - a[0], dy = b2[1] - a[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
-        poly([a, b2, [b2[0] + nx * w, b2[1] + ny * w], [a[0] + nx * w, a[1] + ny * w]]);
-        const gg = y.createLinearGradient(a[0], a[1], a[0] + nx * w, a[1] + ny * w); gg.addColorStop(0, "rgba(170,206,190,.4)"); gg.addColorStop(.35, "rgba(76,124,104,.42)"); gg.addColorStop(1, "rgba(40,70,60,.18)");
-        y.fillStyle = gg; y.fill();
-        y.strokeStyle = `rgba(255,255,255,${top})`; y.lineWidth = .9; y.beginPath(); y.moveTo(...a); y.lineTo(...b2); y.stroke(); };
-      // corners clockwise from top-left; the inward normal is to the right of each run
-      edge(cT[0], cT[1], tg * .7, .75); edge(cT[1], cT[2], tg * .8, .3); edge(cT[3], cT[0], tg * .8, .8);
-      // the front edge faces the eye: its polished face shows as a wider green band, lit on top, dark under
-      { const a = cT[3], b2 = cT[2], w = tg * 1.5; poly([[a[0], a[1] - w * .4], [b2[0], b2[1] - w * .4], [b2[0], b2[1] + w * .6], [a[0], a[1] + w * .6]]);
-        const gg = y.createLinearGradient(0, a[1] - w * .4, 0, a[1] + w * .6); gg.addColorStop(0, "rgba(225,238,232,.6)"); gg.addColorStop(.22, "rgba(120,166,146,.45)"); gg.addColorStop(.7, "rgba(52,92,76,.42)"); gg.addColorStop(1, "rgba(20,36,30,.25)");
-        y.fillStyle = gg; y.fill();
-        const gl = y.createLinearGradient(a[0], 0, b2[0], 0); gl.addColorStop(0, "rgba(255,255,255,.1)"); gl.addColorStop(.3, "rgba(255,255,255,.55)"); gl.addColorStop(.42, "rgba(255,255,255,.15)"); gl.addColorStop(1, "rgba(255,255,255,.05)");
-        y.strokeStyle = gl; y.lineWidth = .8; y.beginPath(); y.moveTo(a[0], a[1] - w * .4); y.lineTo(b2[0], b2[1] - w * .4); y.stroke(); } }
+    // the walls' top edges, seen through the lid just inside its rim (fainter: through the lid's own glass)
+    for (let n = 0; n < 4; n++) { const a = cT[n], b2 = cT[(n + 1) % 4], nn = nrm(a, b2);
+      band(off(a, nn, tg * 1.05), off(b2, nn, tg * 1.05), nn[0], nn[1], tg * .65, { prof: PE(n === 0 || n === 3 ? .2 : .08, .16, .1), alpha: .5 }); }
+    // the lid's own edges: the thickness band, the arris lit where it faces the light (top and left), glints where a
+    // ceiling light catches it; refraction where only the plinth is behind (not over the letter)
+    band(cT[0], cT[1], ...nrm(cT[0], cT[1]), tg * .75, { prof: PE(.7, .36, .3), alpha: 1, refr: .5, glints: [[.12, .55, .06], [.63, .35, .1]] });
+    band(cT[1], cT[2], ...nrm(cT[1], cT[2]), tg * .8, { prof: PE(.28, .34, .3), alpha: .95, refr: .5, glints: [[.08, .3, .08]] });
+    band(cT[3], cT[0], ...nrm(cT[3], cT[0]), tg * .8, { prof: PE(.65, .36, .3), alpha: 1, refr: .5, glints: [[.86, .5, .07], [.3, .25, .1]] });
+    // the front edge faces the eye: its polished face shows as a wider green band, lit on top, dark under; not refracted
+    // (the letter is behind it)
+    { const a = cT[3], b2 = cT[2], w = tg * 1.5, nn = nrm(b2, a);  // up = outward
+      band(off(b2, nn, w * .4), off(a, nn, w * .4), -nn[0], -nn[1], w, { prof: [[0, "rgba(232,244,238,.55)"], [.2, "rgba(130,176,156,.42)"], [.65, "rgba(54,96,80,.42)"], [1, "rgba(18,34,28,.26)"]], alpha: 1, glints: [[.7, .5, .06], [.38, .25, .12]] }); }
     // ---- the front wall, the glass we look through at the letter: more reflective than the lid (we see it at an
-    // angle), the room's light reflected as a soft band near its top, its tint faint ----
+    // angle), the room's light as a soft band, a breath of green and a little dimmer ----
     { const a = cB[2], b2 = cB[3], c2 = cT[3], d2 = cT[2]; poly([a, b2, c2, d2]);
-      const g = y.createLinearGradient(0, d2[1], 0, a[1]); g.addColorStop(0, "rgba(225,235,232,.11)"); g.addColorStop(.3, "rgba(225,235,232,.05)"); g.addColorStop(1, "rgba(205,225,218,.07)"); y.fillStyle = g; y.fill();
+      const g = y.createLinearGradient(0, d2[1], 0, a[1]); g.addColorStop(0, "rgba(220,234,230,.09)"); g.addColorStop(.3, "rgba(200,220,212,.035)"); g.addColorStop(1, "rgba(170,200,188,.045)"); y.fillStyle = g; y.fill();
+      poly([a, b2, c2, d2]); y.fillStyle = "rgba(20,44,36,.03)"; y.fill();
       y.save(); poly([a, b2, c2, d2]); y.clip();
-      const gl = y.createLinearGradient(b2[0], 0, a[0], 0); gl.addColorStop(0, "rgba(255,255,255,0)"); gl.addColorStop(.12, "rgba(255,255,255,.06)"); gl.addColorStop(.2, "rgba(255,255,255,.015)"); gl.addColorStop(.7, "rgba(255,255,255,.0)"); gl.addColorStop(.78, "rgba(255,255,255,.04)"); gl.addColorStop(.8, "rgba(255,255,255,0)");
+      const gl = y.createLinearGradient(b2[0], 0, a[0], 0); gl.addColorStop(0, "rgba(255,255,255,0)"); gl.addColorStop(.12, "rgba(255,255,255,.05)"); gl.addColorStop(.2, "rgba(255,255,255,.012)"); gl.addColorStop(.7, "rgba(255,255,255,.0)"); gl.addColorStop(.78, "rgba(255,255,255,.035)"); gl.addColorStop(.8, "rgba(255,255,255,0)");
       y.fillStyle = gl; y.fillRect(Math.min(b2[0], c2[0]), c2[1], Math.abs(a[0] - b2[0]) + 20, a[1] - c2[1]); y.restore();
-      foot(cB[2], cB[3]); }
+      foot(2, .5, .5); }
     corner(2, true); corner(3, true);
 
     // ---- the label: a printed card lying on the lid near its front-right corner; its shadow falls a case-height
@@ -278,7 +374,7 @@
       // a whisper of the lid's reflection over the card too (it's under the same light)
       const gl = y.createLinearGradient(lx2, ly2, lx2 + Lw, ly2 + Lh); gl.addColorStop(0, "rgba(255,255,255,.08)"); gl.addColorStop(.5, "rgba(255,255,255,0)"); y.fillStyle = gl; y.fillRect(lx2, ly2, Lw, Lh); }
     y.restore();
-    if (/[?&]gtime/.test(location.search)) console.log("vitrine2 draw ms", Math.round(performance.now() - t00));
+    if (/[?&]gtime/.test(location.search)) console.log("vitrine2 draw ms", Math.round(performance.now() - t00), "pixels", Math.round(tPix - t00), "grid", Math.round(tGrid - t00));
   };
   let lastW = 0, lastH = 0, T = 0;
   const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; draw(); };

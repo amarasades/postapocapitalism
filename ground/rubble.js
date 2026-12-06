@@ -41,7 +41,8 @@
     for (let n; (n = tw.nextNode());) { if (!n.textContent.trim()) continue; rg.selectNodeContents(n);
       for (const q of rg.getClientRects()) if (q.width > 2) { t0 = Math.min(t0, q.left - cr.left); t1 = Math.max(t1, q.right - cr.left); u0 = Math.min(u0, q.top - cr.top); u1 = Math.max(u1, q.bottom - cr.top); } }
     const labs = [...card.querySelectorAll(".num")].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.left - cr.left, q.top - cr.top, q.right - cr.left, q.bottom - cr.top]);
-    const quiet = (X, Y) => { const dx = Math.max(t0 - 16 - X, 0, X - t1 - 16), dy = Math.max(u0 - 16 - Y, 0, Y - u1 - 16); return Math.max(0, 1 - Math.hypot(dx, dy) / 50); };
+    // owner, Dec 6: no stain behind the text, it reads on the grey concrete as it is (whiter ink in CSS)
+    const quiet = () => 0, quiet0 = (X, Y) => { const dx = Math.max(t0 - 16 - X, 0, X - t1 - 16), dy = Math.max(u0 - 16 - Y, 0, Y - u1 - 16); return Math.max(0, 1 - Math.hypot(dx, dy) / 50); };
 
     // ---- layout, in mm on the card ----
     const Wm = W / mmC, Hm = H / mmC;
