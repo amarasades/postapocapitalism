@@ -61,7 +61,7 @@
   if (SC && SC.assets) Promise.all(Object.entries(SC.assets).map(([k, f]) => fetch(BASE + f).then(r => r.ok ? r.blob() : Promise.reject())
     .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {});
   if (SC && SC.init) SC.init({ emit, SA, Q });
-  if (SK.name === "night") {
+  if (SK.name === "night" || (SC && SC.stars)) {
     fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; A.mw = mwMap(j.mw); emit(); }).catch(() => {});
     Promise.all([img(BASE + "moon.jpg"), img(BASE + "moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {});
     if (!place) setTimeout(() => { if (!place) { place = guess(); emit(); } }, 1800);
@@ -112,7 +112,7 @@
     float dith(){ return (hash(gl_FragCoord.xy + uSeed) - .5) / 255. * 1.5; }`;
 
   const SUNSET = HEAD + `
-    uniform vec2 uSun; uniform float uSr;
+    uniform vec2 uSun; uniform float uSr, uCov;
     // distant ridges: top edge (css px from the top) at x
     float ridge(float x, float base, float amp, float f, float o){ return base - amp * (fbm3(vec2(x * f + o, o)) * 1.25 - .2); }
     void main(){
@@ -143,7 +143,7 @@
         // domain-warped noise: billows with crisp edges, broken into cells
         vec2 w = vec2(fbm(q * .35 + 1.7), fbm(q * .35 + 9.2));
         float f = fbm(q * .6 + w * 1.6) * (1. - .25 * fade) + fbm(q * 2.3 + w) * .25 * fade + .12 * (1. - fade) * 0.;
-        float cov = .47 - .05 * side;
+        float cov = .47 - .05 * side + uCov;
         float cl = smoothstep(cov, cov + .07 + .12 * (1. - fade), f) * smoothstep(.9, 4.5, e) * (1. - exp(-D * 2.5));
         cl *= mix(.55, 1., fade);
         float thick = smoothstep(cov + .04, cov + .26, f);
@@ -328,10 +328,11 @@
     const out = document.createElement("canvas"); out.width = W; out.height = Hh; const x = out.getContext("2d");
     let light = null;
     if (SC) {
-      light = SC.draw({ gl, u, P, w, h, K, x, A: SA, seed: SK.seed || 0, place: place || guess() }) || null;
+      light = SC.draw({ gl, u, P, w, h, K, x, A: SA, seed: SK.seed || 0, place: place || guess(), base: BASE, emit,
+        sky: { astro, now, stars: A.stars, moonReady: !!(A.moon && A.relief), drawMoon, bvRGB } }) || null;
     } else if (SK.name === "sunset") {
       const sun = [w * (w < 700 ? .74 : .79), h * .962 + Math.max(16, Math.min(34, h * .03)) * .15], sr = Math.max(16, Math.min(34, h * .03));
-      gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr);
+      gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uCov"), Q.get("clouds") === "few" ? .13 : 0);   // owner, Dec 6: a version with fewer clouds, ?sky=sunset&clouds=few
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
       light = { x: sun[0], y: sun[1] };
     } else if (HAZES[SK.name]) {
