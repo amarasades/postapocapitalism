@@ -93,7 +93,7 @@
       fq([cB[0], cB[3], cT[3], cT[0]], "#f00"); fq([cB[1], cB[2], cT[2], cT[1]], "#f00"); fq([cB[3], cB[2], cT[2], cT[3]], "#0f0"); fq([cB[0], cB[1], cT[1], cT[0]], "#00f");
       return m.getImageData(0, 0, cw, ch).data; })();
     // the floor's saw-cut joint: one, at the slab's edge, right of everything (desktop) (dead straight, a hair off vertical)
-    const jx0 = long ? W * .935 : -1e4, jsl = .004;                     // phones: none (it read as the card's border)
+    const jx0 = -1e4, jsl = .004;   // owner, Dec 6: the line on the right is gone (it was the saw-cut joint at W * .935 on desktop)
     // shoe scuffs at the plinth's foot: [x as a fraction of the face, height above the floor in mm, length mm, curve, strength]
     const SC = [[.27, 5.5, 11, .05, .26], [.31, 3.2, 6, -.08, .16], [.74, 2.6, 8, .03, .2]];
     const bil = (A, i, j) => { const fx = i / G, fy = j / G, i0 = fx | 0, j0 = fy | 0, u = fx - i0, v = fy - j0, k0 = j0 * gw + i0;

@@ -753,7 +753,7 @@
 (q => {
   // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
   // every refresh, never the same twice in a row. ?ground=random still previews all four
-  const ROTATE = true, LIVE = [0, 1, 4, 2, 5, 6], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+  const ROTATE = true, LIVE = [0, 1, 4, 7, 5, 6], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
     let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
   const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
   window.GROUND_N = n > 0 && n <= 7 ? n : 0;   // 5 moss and fern bed, 6 concrete rubble, 7 the vitrine made more realistic (previews, Dec 6; each in ground/*.js)
