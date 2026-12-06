@@ -47,11 +47,11 @@
       if (-rec > d) { d = -rec; m = dep < -rd * amp * .55 ? 1. : 0.; }
       // the slab edge at every floor
       float sb = max(max(dep - sl * amp, -dep - 1.), max(abs(mod(p.y + .22, fl) - .22) - .22, abs(u) - uh - sl * amp));
-      if (uVar == 2.) sb += amp * (.55 * smoothstep(.55, .78, noise(vec2(u * .55, p.y * .23))) + .12 * noise(vec2(u * 3., p.y * 3.)));   // slab edges broken off in places
+      if (uVar == 2.) { vec2 bk = vec2(u * .4, p.y / fl); sb += amp * .6 * step(.68, hash(floor(bk) + vec2(0., floor(bk.x * 2.7)))) * step(.15, fract(bk.x)); }   // slab edges broken off in places (a hash per stretch: noise here cost a third of the frame)   // slab edges broken off in places
       if (sb < d) { d = sb; m = 2.; }
       // piers between the bays
       float pr = max(max(dep - fn * amp, -dep - 1.), max(abs(mod(u + 500. * bay + bay * .5, bay) - bay * .5) - fw, abs(u) - uh - fn * amp));
-      if (uVar == 2.) pr += amp * (.3 * smoothstep(.6, .8, noise(vec2(u * .4 + 7., p.y * .35))) + .06 * noise(vec2(u * 5., p.y * 5.)));
+      if (uVar == 2.) pr += amp * .3 * step(.75, hash(floor(vec2(u / bay + .5, p.y / (fl * 2.))) + 7.));
       if (pr < d) { d = pr; m = 3.; }
       return vec2(d, m);
     }
@@ -85,36 +85,19 @@
           vec2 f = sty > .5 ? facade(p, bc, bh, 1.5, 3.7, vec2(.9, .7), .14, .18, .32, .07, amp)
                             : facade(p, bc, bh, 3.2, 4.2, vec2(.66, .56), .6, .32, .15, .22, amp);
           if (f.x < r.x) r = f;
-          // ?deep=a: balconies on the concrete towers (a slab and a parapet at every other bay, every floor), split AC boxes
-          // hung under some windows on the glass ones
-          if (uVar == 1. && amp > .01) {
-            vec3 q = p - bc, aq = abs(q) - bh; float onX = step(aq.z, aq.x), uu = onX > .5 ? q.z : q.x, uh = onX > .5 ? bh.z : bh.x, dep = onX > .5 ? aq.x : aq.z;
-            if (dep < 2. && dep > -.5) {
-              if (sty < .5 && h1(c + 33.) > .35) {
-                float bay = 3.2 * 2., fl = 4.2, lu = mod(uu + 500. * bay, bay) - bay * .5, ly = mod(p.y, fl);
-                float pl = sdB(vec3(lu, ly - .12, dep - .7 * amp), vec3(1.25, .12, .7 * amp));                               // the slab
-                float pa = sdB(vec3(lu, ly - .6, dep - 1.36 * amp), vec3(1.25, .5, .05 + .02 * amp));                       // the parapet
-                float bl = max(min(pl, pa), max(abs(uu) - uh + .5, p.y - (bc.y + bh.y) + 2.));
-                if (bl < r.x) r = vec2(bl, 2.);
-              } else if (sty > .5) {
-                float bay = 1.5 * 3., fl = 3.7, lu = mod(uu + 500. * bay, bay) - bay * .5, ly = mod(p.y, fl);
-                vec2 gi = floor(vec2((uu + 500. * bay) / bay, p.y / fl));
-                float ac = sdB(vec3(lu, ly - .55, dep - .3 * amp), vec3(.42, .3, .3 * amp));
-                ac = max(ac, max(abs(uu) - uh + .6, .7 - hash(gi + c * 2.3) * 1.));
-                if (ac < r.x) r = vec2(ac, 4.);
-              }
-            }
-          }
         }
         // ?deep=b: a corner of the tower sheared off a few floors up, the floor plates left sticking out of the break
         if (uVar == 2. && h1(c + 95.) > .35 && amp > .01) {
           float cx = h1(c + 96.) > .5 ? ft.z : ft.x, cz = h1(c + 97.) > .5 ? ft.w : ft.y, y0 = hp + 12. + 60. * h1(c + 98.), sz = 7. + 9. * h1(c + 99.);
           vec3 cq = p - vec3(cx, y0 + sz * 1.4, cz);
-          float bite = sdB(cq, vec3(sz, sz * 1.4, sz)) + 1.4 * fbm3(p.xz * .4 + p.y * .3);
+          float bite = sdB(cq, vec3(sz, sz * 1.4, sz));
+          if (bite < 3.) {                                                     // (the noise only near the break)
+          bite += 1.4 * fbm3(p.xz * .4 + p.y * .3);
           vec2 ed = abs(cq.xz) - sz * .8; float sag = .9 * smoothstep(-6., 1., max(ed.x, ed.y));           // the plates droop toward the break
           float fi = floor((p.y + sag + .3) / 4.2);
           float plates = max(abs(mod(p.y + sag + .3, 4.2) - .3) - .38, sdB(cq, vec3(sz * .8, sz * 1.4, sz * .8)) + .8 * noise(p.xz * 1.3) + 3.5 * hash(vec2(fi, c.x + c.y)));
           r.x = max(r.x, -bite); if (plates < r.x && bite < 0.) r = vec2(plates, 2.);
+          }
         }
         // broken tops: the last floors torn away along a ragged line, the floors inside left open
         if (h1(c + 61.) > .55) { float cut = ht - 8. - 34. * fbm3(p.xz * .045 + c * 3.) - 10. * noise(p.xz * .3); r.x = max(r.x, p.y - cut); }
@@ -212,61 +195,16 @@
       h += .09 * sin(dot(q, vec2(.95, .3)) * 2.4 + fbm3(q * .25) * 5.) * (.5 + .5 * noise(q * .1));
       return h;
     }
-    // ---- what lies on the floor (the two ?deep= versions) as a distance field, one thing per 14 m cell, plus (b) one
-    // section of a fallen tower across the boulevard. .y: 0 painted metal, 1 glass, 2 concrete, 3 rubber / black, 4 bare steel
+    // ---- what lies on the floor (the live deep, uVar 2; ?deep=0 keeps the earlier boxes) as a distance field, one group per
+    // 14 m cell: a piece of facade, rubble, rebar, silt drifted against them. .y: 1 glass/void, 2 concrete, 4 bare steel, 5 silt
     mat2 R2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
     float sdRB(vec3 p, vec3 b, float r){ return sdB(p, b - r) - r; }
-    // car paint, faded under the crust: white, silver, black, red, blue, a taxi yellow
-    vec3 paint(float h){ return h < .25 ? vec3(.62, .62, .58) : h < .45 ? vec3(.42, .44, .44) : h < .58 ? vec3(.1, .1, .1) : h < .72 ? vec3(.5, .13, .1) : h < .88 ? vec3(.14, .24, .4) : vec3(.62, .48, .12); }
-    vec2 car(vec3 q, float k){
-      // a hatchback, 4.3 m: body, the glasshouse with a raked screen, arches cut out and the tyres in them
-      float body = sdRB(q - vec3(0., .64, 0.), vec3(.88, .32, 2.15), .12);
-      float cab = sdRB(q - vec3(0., 1.08, -.3), vec3(.76, .26, 1.15), .1);
-      cab = max(cab, dot(q - vec3(0., 1.02, .62), normalize(vec3(0., .6, .8))));
-      cab = max(cab, dot(q - vec3(0., 1.02, -1.3), normalize(vec3(0., .75, -.66))));
-      vec3 wq = vec3(abs(q.x) - .8, q.y - .36, abs(q.z) - 1.38);
-      float arch = max(length(wq.yz) - .42, abs(wq.x) - .25);
-      float d = max(min(body, cab), -arch); float m = (q.y > .9 && q.y < 1.3 && cab < body && abs(q.z + .3) > .07 && abs(q.z + 1.25) > .08) ? 1. : 0.;
-      float ty = max(length(wq.yz) - .33 + .04 * k, abs(wq.x + .05) - .12); if (ty < d) { d = ty; m = 3.; }
-      return vec2(d, m);
-    }
     vec2 junk(vec3 p){
       vec2 r = vec2(1e9, 2.);
       vec2 ci = floor(p.xz / 14.), cc = (ci + .5) * 14.; float a = hash(ci + 3.1 + uSeed), b = hash(ci + 7.7), e = hash(ci + 12.4);
       vec3 q = p - vec3(cc.x + (b - .5) * 4., 0., cc.y + (e - .5) * 4.); q.xz = R2(a * 31.4) * q.xz;
       float inRoad = step(abs(cc.x), BLV - 4.);
-      if (uVar == 1.) {
-        // the jam: the boulevard's lanes still full of cars, where they stopped; a few shoved askew, on their side or roof
-        vec2 li = floor(vec2(p.x / 3.7, p.z / 6.6)); float lk = hash(li + 41.3), lj = hash(li + 8.8);
-        if (abs(li.x * 3.7 + 1.85) < BLV - 6. && lk > .42 + .4 * step(.7, hash(vec2(li.x, 2.)))) {
-          vec3 cq = p - vec3((li.x + .5) * 3.7 + (lj - .5) * .5, -.18, (li.y + .5) * 6.6 + (lk - .5) * 1.2);
-          cq.xz = R2((lj - .5) * .35 + (lk > .9 ? 1.2 : 0.)) * cq.xz; if (mod(li.x, 2.) < 1.) cq.xz = -cq.xz;
-          if (lk > .94) cq = vec3(cq.y - .9, cq.x + .78, cq.z); else if (lk > .88) cq = vec3(-cq.x, 1.62 - cq.y, cq.z);
-          vec2 cr = car(cq, lk); if (cr.x < r.x) r = cr;
-        }
-        if (inRoad > .5 && a < .1) {                              // a bus on its side
-          vec3 bq = vec3(q.y - 1.25, q.x + 1.4, q.z * .8);
-          float bus = sdRB(bq - vec3(0., 1.6, 0.), vec3(1.25, 1.45, 5.5), .25);
-          float win = sdB(vec3(abs(bq.x) - 1.25, bq.y - 2.15, mod(bq.z + 6., 1.5) - .75), vec3(.08, .42, .62));
-          vec2 bb = vec2(max(bus, -win), 0.); if (-win > bus - .02 && abs(bus) < .1) bb.y = 1.; if (bb.x < r.x) r = bb;
-        } else if (a < .45) {                                     // a street lamp or a traffic signal, down across the road
-          float len = 8.5, k = hash(ci + 5.);
-          vec3 lq = q - vec3(0., .16, 0.);
-          float pole = max(length(lq.xy) - .13 + .02 * smoothstep(-len * .5, len * .5, lq.z), abs(lq.z) - len * .5);
-          float base = max(length(lq.xy) - .22, abs(lq.z + len * .5 - .5) - .5);
-          vec3 hq = lq - vec3(.0, .1, len * .5 + .3);
-          float head = k > .5 ? sdRB(hq - vec3(.9, 0., 0.), vec3(1.1, .14, .32), .1)                 // lamp arm + head
-                              : sdRB(hq - vec3(0., .2, .4), vec3(.38, .38, 1.), .08);                // signal box
-          vec2 lp = vec2(min(min(pole, base), head), 4.); if (head < min(pole, base)) lp.y = 3.; if (lp.x < r.x) r = lp;
-        } else if (a < .55) {                                     // a road sign, its post snapped
-          vec3 sq = q - vec3(0., .05, 0.); sq.yz = R2(1.45) * sq.yz;
-          float pl = sdRB(sq - vec3(0., 1.6, 0.), vec3(1.4, .9, .04), .03), pst = max(length(sq.xz) - .06, abs(sq.y - .8) - .8);
-          if (min(pl, pst) < r.x) r = vec2(min(pl, pst), 0.);
-        } else if (inRoad < .5) {                                 // kerb stones and bins kicked about on the pavement
-          vec3 bq = q; bq.xz = R2(e * 9.) * bq.xz;
-          float bn = sdRB(bq - vec3(0., .3, 0.), vec3(.5, .3, .5), .05); if (bn < r.x) r = vec2(bn, 0.);
-        }
-      } else {
+      {
         // the collapse: pieces of facade with their windows still in them, rubble round them, a few bars of rebar
         float k = hash(ci + 23.);
         vec3 fq = q; fq.yz = R2((k - .5) * .5) * fq.yz; fq.xy = R2((e - .5) * .35) * fq.xy;
@@ -290,22 +228,6 @@
         // silt drifted up against everything: a soft fillet between each piece and the bed, only near the pieces
         float sl = max(p.y + .12, r.x - 1.6), fh = clamp(.5 + .5 * (sl - r.x) / .9, 0., 1.), fd = mix(sl, r.x, fh) - .9 * fh * (1. - fh);
         if (fd < r.x - .005 && fh < .5) r.y = 5.; r.x = min(r.x, fd);
-        // one storey-deep section of a tower lying across the boulevard, broken at both ends, settled at a tilt
-        // (in the building's own frame: B.y runs up what was the tower, now lying along the road; its floors stand on end)
-        vec3 tq = p - vec3(6., 0., uO.z + 150.); tq.xz = R2(1.95) * tq.xz; tq.xy = R2(.16) * tq.xy;
-        if (false && sdB(tq - vec3(0., 9., 0.), vec3(42., 14., 17.)) < 4.) {   // the fallen section: off for now (it read as a box)
-          vec3 B = vec3(tq.z, tq.x + 100., tq.y - 9.);
-          vec2 fw = facade(B, vec3(0., 100., 0.), vec3(13., 38., 10.), 3.2, 4.2, vec2(.66, .56), .6, .32, .15, .22, 1.);
-          float tw = fw.x;
-          float brk = abs(tq.x) - 34. + .45 * tq.z * sign(tq.x) + .3 * tq.y + 11. * fbm3(tq.yz * .11 + sign(tq.x) * 3.) + 1.5 * noise(tq.yz * .9);   // torn off at both ends
-          tw = max(tw, brk);
-          // hollow inside: the floor plates and a few columns left, so the broken ends and the windows show the storeys
-          float plate = max(abs(mod(B.y + .3, 4.2) - .3) - .32, .75 - 1.6 * fbm3(B.xz * .13 + floor(B.y / 4.2) * 7.3)), col = sdB(vec3(mod(B.x + 3.2, 6.4) - 3.2, B.y, mod(B.z + 3.3, 6.6) - 3.3), vec3(.35, 1e3, .35));
-          float hollow = max(sdB(B - vec3(0., 100., 0.), vec3(12.4, 40., 9.4)), -min(plate, col));
-          tw = max(tw, -hollow);
-          tw += .25 * noise(tq.xz * .5) * step(0., tq.y - 17.);
-          vec2 tr = vec2(tw, fw.y == 1. ? 1. : 2.); if (tr.x < r.x) r = tr;
-        }
       }
       return r;
     }
@@ -321,7 +243,6 @@
         if (h.x < .003 * t + .01) { jm = h.y; return t; }
         vec2 cf = fract(q.xz / 14.) * 14., ex = vec2(d.x > 0. ? 14. - cf.x : cf.x, d.z > 0. ? 14. - cf.y : cf.y) / max(abs(d.xz), 1e-4);
         float st = min(ex.x, ex.y);
-        if (uVar == 1.) { vec2 G = vec2(3.7, 6.6), lf = mod(q.xz, G), lx = vec2(d.x > 0. ? G.x - lf.x : lf.x, d.z > 0. ? G.y - lf.y : lf.y) / max(abs(d.xz), 1e-4); st = min(st, min(lx.x, lx.y)); }
         t += min(h.x * .9, st + .03);
       }
       return -1.;
@@ -362,7 +283,7 @@
         if (part > 3.5 && jm >= 0.) {
           // the things on the floor: paint gone dull under a crust, glass dark, concrete pale, rubber black; silt on every top
           vec3 jc = jm == 5. ? vec3(.22, .23, .18) * (.75 + .5 * noise(hp.xz * .9)) : jm == 1. ? vec3(.015, .03, .035) : jm == 2. ? vec3(.36, .35, .31) : jm == 3. ? vec3(.06, .06, .06) : jm == 4. ? vec3(.2, .19, .17)
-                  : uVar == 1. ? mix(paint(hash(floor(vec2(hp.x / 3.7, hp.z / 6.6)) + 17.)), vec3(.34, .34, .31), .45) : mix(vec3(.3, .14, .1), vec3(.18, .24, .26), hash(floor(hp.xz / 14.) + 5.));
+                  : mix(vec3(.3, .14, .1), vec3(.18, .24, .26), hash(floor(hp.xz / 14.) + 5.));
           jc *= .7 + .5 * noise(hp.xz * 6. + hp.y * 3.);
           jc = mix(jc, vec3(.13, .17, .1), smoothstep(.55, .8, fbm3(hp.xz * 1.5 + hp.y)) * .6 * (1. - step(.5, jm) * step(jm, 1.5)));   // weed and crust
           alb = mix(jc, vec3(.4, .4, .33) * (.8 + .4 * noise(hp.xz * 5.)), smoothstep(.55, .9, n.y) * .9);
@@ -477,10 +398,8 @@
     }`,
     draw({ gl, u, w, h, K, x, seed }) {
       // the camera: in the boulevard, 20 m up, looking down it and up toward the surface
-      // ?deep=a (the street: cars, a bus, lamps and signs, balconies) and ?deep=b (the collapse: facade pieces, rubble, a fallen
-      // section of tower, sheared corners) stand lower and look less steeply up, so the floor is in the picture
-      const V = ({ a: 1, b: 2 })[new URLSearchParams(location.search).get("deep")] || 0;
-      const phone = w < 700, pitch = (V == 1 ? (phone ? 11 : 14) : (phone ? 19 : 24)) * Math.PI / 180, yaw = (phone ? -9 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
+      const V = new URLSearchParams(location.search).get("deep") === "0" ? 0 : 2;   // b is the live deep (owner, Dec 6: "push"); ?deep=0 = the earlier one
+      const phone = w < 700, pitch = (phone ? 19 : 24) * Math.PI / 180, yaw = (phone ? -9 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
       gl.uniform1f(u("uVar"), V);
       const F = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
       const Rt = [Math.cos(yaw), 0, -Math.sin(yaw)], Up = [F[1] * Rt[2] - F[2] * Rt[1], F[2] * Rt[0] - F[0] * Rt[2], F[0] * Rt[1] - F[1] * Rt[0]];
@@ -489,7 +408,7 @@
       const sd = [Math.sin(za) * Math.sin(az), Math.cos(za), Math.sin(za) * Math.cos(az)];
       const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tf = Math.tan(fov / 2);
       const sz = dot(sd, F), ss = [w / 2 + dot(sd, Rt) / sz / tf * h / 2, h / 2 - dot(sd, Up) / sz / tf * h / 2];
-      gl.uniform3f(u("uO"), phone ? -22 : -6, V == 1 ? 7 : 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
+      gl.uniform3f(u("uO"), phone ? -22 : -6, 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
       gl.uniform1f(u("uFov"), fov); gl.uniform3f(u("uSunD"), ...sd); gl.uniform2f(u("uSunS"), ...ss);
       // the towers are a heavy shader: draw it in strips, flushed one by one, so a phone's GPU watchdog never sees one long draw
       const cw = gl.drawingBufferWidth, chh = gl.drawingBufferHeight, n = 8; gl.enable(gl.SCISSOR_TEST);
