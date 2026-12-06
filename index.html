@@ -2886,6 +2886,8 @@
     else { const lt = Math.min(...labs.map(l => l[1]), mk.top - cr.top + mk.height * .12) - 12, vis = Math.max(18, Math.min(LW * .5, lt)); band = { c: vis - LW / 2, dir: -1 }; }
     const bandD = (X, Y) => Y - (band.c + (X - W / 2) * ang);                    // signed distance across the line
     // the crack: through the binder, down the free margin left of the letter; weeds come up out of it
+    // the alligator patch: desktop, the empty top-right above the text; phones, bottom right, low behind the last line
+    const ALG = long ? [W - 70 * mmC, Math.min(55 * mmC, u0 - 10 * mmC), 85 * mmC, 52 * mmC] : [W - 30 * mmC, H - 22 * mmC, 62 * mmC, 40 * mmC];
     const R = rng(907), crack = [];
     { const x0 = long ? W * .035 : W * .075, y0 = long ? H + 6 : -6, a0 = long ? -Math.PI / 2 + .1 : Math.PI / 2 - .07, len = long ? H * .92 : H * .58;
       let a = a0, x = x0, y = y0;
@@ -2923,11 +2925,11 @@
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         let d = -1e9; for (let n = 0; n < nv; n++) { const e = ex[n] * x + ey[n] * y - eo[n]; if (e > d) d = e; }
         if (d >= 0) continue;
-        const t = Math.min(1, -d / rin), h = ht * (1 - (1 - t) * (1 - t)) - mm * .1, p = y * cw + x;
+        const t = Math.min(1, -d / rin), h = ht * t * t * (3 - 2 * t) - mm * .1, p = y * cw + x;   // owner: soft shoulders, the edges read too raised
         if (h <= hgt[p]) continue;
         hgt[p] = h; top[p] = t * t * 255;
         // binder still clings at the shoulders; old stones are dusty, worn faces show the stone
-        const e2 = ss(.12, .7, t) * (1 - coat * .75), gr = 1 + .1 * (hs(x, y, 17) - .5);
+        const e2 = ss(0, .6, t) * (1 - coat * .75), gr = 1 + .1 * (hs(x, y, 17) - .5);
         for (let c = 0; c < 3; c++) alb[3 * p + c] = BIN[c] + (col[c] * tone * gr - BIN[c]) * e2;
       }
     };
@@ -2962,6 +2964,31 @@
         if (k2) { const deep = .5 + .5 * cl(cv * 1.6 - .5), dc = 40 - 14 * deep + 8 * vn(mx * 2, my * 2, 55);
           hgt[p] += (-1.8 * mm * deep - hgt[p]) * k2; alb[3 * p] += (dc * 1.12 - alb[3 * p]) * k2; alb[3 * p + 1] += (dc - alb[3 * p + 1]) * k2; alb[3 * p + 2] += (dc * .86 - alb[3 * p + 2]) * k2; }
         dusty[p] = nb;
+      }
+      // alligator cracking (owner, Dec 6: "alligator plates with moss coming out of them"): a patch where the surface has
+      // fatigued into small plates; the joints have opened, soil in them, moss growing out over their edges
+      if (ALG && Math.abs(X - ALG[0]) < ALG[2] * 1.5 && Math.abs(Y - ALG[1]) < ALG[3] * 1.5) {
+        const zx = (X - ALG[0]) / ALG[2], zy = (Y - ALG[1]) / ALG[3], z = 1 - Math.hypot(zx, zy) + .45 * fbm(mx / 30, my / 30, 3, 71);
+        if (z > 0) { const wx = mx + 3 * fbm(mx / 9, my / 9, 3, 73), wy = my + 3 * fbm(mx / 9 + 4, my / 9, 3, 75), gx = Math.floor(wx / 24), gy = Math.floor(wy / 24);
+          let d1 = 1e9, d2 = 1e9, ax = 0, ay = 0, bx = 0, by = 0;
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const cx = (gx + a + .15 + .7 * hs(gx + a, gy + b, 77)) * 24, cy = (gy + b + .15 + .7 * hs(gx + a, gy + b, 78)) * 24, dd = (cx - wx) ** 2 + (cy - wy) ** 2;
+            if (dd < d1) { d2 = d1; bx = ax; by = ay; d1 = dd; ax = cx; ay = cy; } else if (dd < d2) { d2 = dd; bx = cx; by = cy; } }
+          const e = (d2 - d1) / (2 * (Math.hypot(bx - ax, by - ay) || 1)), zz = Math.min(1, z * 2.2);
+          const w = zz * (.6 + .9 * (vn(mx / 7, my / 7, 79) * .5 + .5) + .35 * vn(mx / 1.4, my / 1.4, 81));
+          if (w > .15 && e < w + 2.5) {
+            const round = 1 - ss(w, w + 1.4, e), spall = vn(mx / 3, my / 3, 83) > .3 ? 1 - ss(w, w + 2.5, e) : 0;
+            hgt[p] -= mm * (.8 * round + .5 * spall) * zz; { const k = 1 - .18 * spall * zz; alb[3 * p] *= k; alb[3 * p + 1] *= k; alb[3 * p + 2] *= k; }
+            if (e < w) { const k = ss(w, w * .4, e), dc = .85 + .3 * hs(i, j, 85);
+              hgt[p] = hgt[p] * (1 - k) + (-mm * 1.9 + mm * .4 * vn(mx * 1.5, my * 1.5, 87)) * k;
+              alb[3 * p] += (52 * dc - alb[3 * p]) * k; alb[3 * p + 1] += (44 * dc - alb[3 * p + 1]) * k; alb[3 * p + 2] += (35 * dc - alb[3 * p + 2]) * k; }
+            // moss: in the joints, spilling a little over the plate edges where it's wettest
+            const moss = ss(.0, .4, fbm(mx / 16, my / 16, 3, 89) + .35 * vn(mx * 1.4, my * 1.4, 91) + .25 * zz) * (1 - ss(w * .6, w + 1.8, e));
+            if (moss > .02) { const mc = .72 + .5 * (vn(mx * 2.6, my * 2.6, 93) * .5 + .5), yl = vn(mx / 5, my / 5, 95) > .4 ? .35 : 0;
+              alb[3 * p] += ((58 + 60 * yl) * mc - alb[3 * p]) * moss; alb[3 * p + 1] += ((82 + 30 * yl) * mc - alb[3 * p + 1]) * moss; alb[3 * p + 2] += ((30 + 10 * yl) * mc - alb[3 * p + 2]) * moss;
+              hgt[p] += mm * .9 * moss * (vn(mx * 3.2, my * 3.2, 97) * .5 + .6); }
+          }
+          dusty[p] = Math.max(dusty[p], zz * .5);
+        }
       }
     }
 
