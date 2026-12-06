@@ -427,6 +427,8 @@
   .paper.ground-2 p, .paper.ground-3 p, .paper.ground-4 p { color: rgba(244,233,218,.82); }
   .paper.ground-2 .lbl, .paper.ground-3 .lbl, .paper.ground-4 .lbl, .paper.ground-2 .num, .paper.ground-3 .num, .paper.ground-4 .num { color: rgba(244,233,218,.58); }
   @media (max-width: 900px) { .paper.ground-2, .paper.ground-7 { padding-top: 56px; } }
+  .paper.gwait { background-image: none; }   /* until the ground is drawn: its plain colour, never the old paper card (inline style wins once drawn) */
+  .paper.gwait.gdesk { background-color: #2a1a10; }
   .paper.ground-5 { background-color: #2c3320; } .paper.ground-6 { background-color: #6b6862; } .paper.ground-7 { background-color: #1e1c1a; border-radius: 2px; box-shadow: 0 40px 70px -26px rgba(20,5,0,.85); } .paper.ground-7 .num { display: none; }
   .paper.ground-7 { color: #f4e9da; } .paper.ground-7 p { color: rgba(244,233,218,.85); }
   .paper.ground-5, .paper.ground-6 { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45), 0 0 18px rgba(0,0,0,.18); } .paper.ground-5 p, .paper.ground-6 p { color: #fff; } .paper.ground-5 .lbl, .paper.ground-6 .lbl, .paper.ground-5 .num, .paper.ground-6 .num { color: rgba(255,255,255,.82); }   /* owner, Dec 6: no dark zone behind the text, make the white whiter */ .paper.ground-5 .lbl, .paper.ground-6 .lbl, .paper.ground-7 .lbl, .paper.ground-5 .num, .paper.ground-6 .num { color: rgba(244,233,218,.62); }
@@ -762,6 +764,10 @@
   const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
   window.GROUND_N = n > 0 && n <= 7 ? n : 0;   // 5 moss and fern bed, 6 concrete rubble, 7 the vitrine made more realistic (previews, Dec 6; each in ground/*.js)
   window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
+  // owner (Dec 6): the old paper card showed while the chosen ground was still being drawn (it's drawn late, see
+  // GCACHE). Give the card the ground's own plain colour and ink right away instead; the drawn picture replaces it
+  const card = document.querySelector(".paper"), d = window.DESK_N;
+  if (card && (window.GROUND_N || d)) card.classList.add("gwait", window.GROUND_N ? "ground-" + window.GROUND_N : d >= 4 && d <= 6 ? "slab-" + (d - 3) : "gdesk");
 })(new URLSearchParams(location.search));
 (() => {
   const $ = id => document.getElementById(id);
