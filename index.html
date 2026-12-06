@@ -56,7 +56,7 @@
 // ?sky=dust|sunset|night forces one, ?sky=random picks one (never the same twice in a row). flip SKY_ROTATE to make the
 // plain URL rotate
 (q => {
-  const SKY_ROTATE = true, LIVE = ["dust", "sunset", "night", "smoke", "bloom", "deep", "orbit", "greenhouse"], ROT = ["dust", "night", "deep", "bloom"];   // ROT: approved for the plain URL (owner, Dec 6: bloom "approving only Bloom for now"; deep "push it to main"; night "push, push, push"; sunset was retracted)
+  const SKY_ROTATE = true, LIVE = ["dust", "sunset", "night", "smoke", "bloom", "deep", "orbit", "greenhouse"], ROT = ["dust", "night", "deep", "bloom", "orbit"];   // ROT: approved for the plain URL (owner, Dec 6: orbit "add orbit"; bloom "approving only Bloom for now"; deep "push it to main"; night "push, push, push"; sunset was retracted)
   const P = {
     dust: { stops: [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]] },
     // the same dying sun, going down: plum overhead, rose, coral, a gold band on the horizon; a bigger, lower, redder disc
@@ -750,7 +750,7 @@
 (q => {
   // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
   // every refresh, never the same twice in a row. ?ground=random still previews all four
-  const ROTATE = true, LIVE = [0, 1, 4], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+  const ROTATE = true, LIVE = [0, 1, 4, 2], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
     let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
   const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
   window.GROUND_N = n > 0 && n <= 4 ? n : 0;
