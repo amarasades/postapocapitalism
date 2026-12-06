@@ -422,7 +422,9 @@
   .paper.ground-2, .paper.ground-3, .paper.ground-4 { color: #f4e9da; }
   .paper.ground-2 p, .paper.ground-3 p, .paper.ground-4 p { color: rgba(244,233,218,.82); }
   .paper.ground-2 .lbl, .paper.ground-3 .lbl, .paper.ground-4 .lbl, .paper.ground-2 .num, .paper.ground-3 .num, .paper.ground-4 .num { color: rgba(244,233,218,.58); }
-  @media (max-width: 900px) { .paper.ground-2 { padding-top: 56px; } }
+  @media (max-width: 900px) { .paper.ground-2, .paper.ground-7 { padding-top: 56px; } }
+  .paper.ground-5 { background-color: #2c3320; } .paper.ground-6 { background-color: #6b6862; } .paper.ground-7 { background-color: #1e1c1a; border-radius: 2px; box-shadow: 0 40px 70px -26px rgba(20,5,0,.85); } .paper.ground-7 .num { display: none; }
+  .paper.ground-5, .paper.ground-6, .paper.ground-7 { color: #f4e9da; } .paper.ground-5 p, .paper.ground-6 p, .paper.ground-7 p { color: rgba(244,233,218,.85); } .paper.ground-5 .lbl, .paper.ground-6 .lbl, .paper.ground-7 .lbl, .paper.ground-5 .num, .paper.ground-6 .num { color: rgba(244,233,218,.62); }
 
   /* ---------- log ---------- */
   .log { --r: 18px; }
@@ -753,7 +755,7 @@
   const ROTATE = true, LIVE = [0, 1, 4, 2], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
     let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
   const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
-  window.GROUND_N = n > 0 && n <= 4 ? n : 0;
+  window.GROUND_N = n > 0 && n <= 7 ? n : 0;   // 5 moss and fern bed, 6 concrete rubble, 7 the vitrine made more realistic (previews, Dec 6; each in ground/*.js)
   window.DESK_N = q.has("desk") ? +q.get("desk") : window.GROUND_N ? 0 : 4;
 })(new URLSearchParams(location.search));
 (() => {
@@ -3905,7 +3907,7 @@ if (mark) {
     sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 6; sun.shadow.bias = -.003; sun.shadow.normalBias = .05;
     Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -3, near: 1, far: 14 }); scene.add(sun);
     // the letter's surface behind the sheet: invisible except for the shadow falling on it
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 }, 4: { opacity: .58, color: 0x000000 } })[window.GROUND_N] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 }, 4: { opacity: .58, color: 0x000000 }, 5: { opacity: .6, color: 0x0a1004 }, 6: { opacity: .55, color: 0x000000 }, 7: { opacity: .6, color: 0x000000 } })[window.GROUND_N] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
     floor.position.z = -.45; floor.receiveShadow = true; scene.add(floor);
 
     const { flat, tris, snaps, creases, spreadRef, vw } = await folded, N = flat.length / 2, T = tris.length / 3;
@@ -4013,5 +4015,8 @@ if (mark) {
   start();   // straight away (owner: the front page is light enough; ~690 KB, cached after the first visit)
 }
 </script>
+<script src="/ground/moss.js" defer></script>
+<script src="/ground/rubble.js" defer></script>
+<script src="/ground/vitrine2.js" defer></script>
 </body>
 </html>
