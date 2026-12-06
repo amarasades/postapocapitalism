@@ -130,7 +130,7 @@
     background: var(--sun-maria, none), radial-gradient(circle, var(--sun) 0 58%, var(--sun-rim) 64%, transparent 72%); box-shadow: 0 0 120px 60px var(--sun-glow); }
   html.sky-night .sun { box-shadow: 0 0 70px 30px var(--sun-glow); filter: blur(.6px); }
   /* sunset: the nav and the info row sit over the plum at the top of the screen: light ink there */
-  html.sky-sunset .nav, html.sky-sunset .hero-meta { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .78); --ink-dim: rgba(241, 233, 223, .56); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; color: var(--ink); }
+  html.sky-sunset .nav, html.sky-sunset .hero-meta, html.sky-smoke .nav, html.sky-smoke .hero-meta, html.sky-bloom .nav, html.sky-bloom .hero-meta { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .78); --ink-dim: rgba(241, 233, 223, .56); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; color: var(--ink); }
   /* each sky tints the glass with its own light (owner, Dec 6): cool moonlight at night, rose-gold at sunset */
   html.sky-night .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(225,234,255,.07), rgba(210,222,255,.012) 45%, rgba(210,222,255,.035)); }
   html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(225,234,255,.15), rgba(210,222,255,.05) 45%, rgba(210,222,255,.08)); }
