@@ -217,6 +217,10 @@
       c += vec3(.55, .58, .66) * uMk * (.22 * exp(-dm / (uMoon.z * 1.1)) + .05 * exp(-dm / (uMoon.z * 5.)));
       // the Milky Way, mottled into dust lanes and star clouds
       vec3 mwc = texture2D(uMW, uv).rgb;
+      // the faint arms (owner: the far part needs convincing): the photo is soft there, so a grain of unresolved stars,
+      // fixed to the sky, fading out where the band is bright (the approved core stays as the photo has it)
+      vec2 gi = floor(uv * vec2(8192., 4096.)); float gh = fract(sin(dot(mod(gi, 251.), vec2(12.9898, 78.233)) + dot(floor(gi / 251.), vec2(3.17, 7.71))) * 43758.5453);
+      mwc *= mix((.62 + .85 * gh * gh * gh) / .8325, 1., smoothstep(.1, .3, dot(mwc, vec3(.33))));
       c += pow(mwc, vec3(1.1)) * 1.15 * ext * (1. - .8 * uMk) * uMWa;
       // below the horizon (the wide view's horizon bows up at the sides): dark land, its edge lit by the fires
       if (dv.z < 0.) { float g = -alt; c = vec3(.012, .010, .013) + vec3(.30, .09, .03) * fire * exp(-g / .35) * .6; }
