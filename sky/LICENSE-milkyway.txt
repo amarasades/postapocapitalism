@@ -1,0 +1,3 @@
+milkyway.jpg is derived from "The Milky Way panorama" (eso0932a), ESO/S. Brunier, licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: point stars removed with a grey opening, reprojected from
+galactic to equatorial (RA/Dec) coordinates, background levelled, resized to 4096 x 2048.

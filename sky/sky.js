@@ -62,41 +62,14 @@
     .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {});
   if (SC && SC.init) SC.init({ emit, SA, Q });
   if (SK.name === "night" || (SC && SC.stars)) {
-    fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; A.mw = mwMap(j.mw); emit(); }).catch(() => {});
+    fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; emit(); }).catch(() => {});
+    // the Milky Way (owner: "do it proper justice"): ESO's all-sky photograph (S. Brunier, CC BY 4.0), its point stars taken out
+    // (the catalogue draws those) and reprojected from galactic to RA/Dec offline (milkyway.jpg, 4096 x 2048)
+    fetch(BASE + "milkyway.jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
+      const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; cv.getContext("2d").drawImage(bm, 0, 0); A.mw = cv; emit(); }).catch(() => {});
     Promise.all([img(BASE + "moon.jpg"), img(BASE + "moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {});
     if (!place) setTimeout(() => { if (!place) { place = guess(); emit(); } }, 1800);
     setInterval(emit, 6e5);   // the sky turns: redrawn every 10 minutes
-  }
-  // the Milky Way: d3-celestial's brightness outlines, filled level over level in an RA/Dec map and softened
-  function mwMap(polys) {
-    const w = 1024, h = 512, cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d");
-    x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.globalCompositeOperation = "lighter";
-    const lv = [0, .16, .14, .13, .12, .12];
-    // each polygon in one path (outer ring + holes, even-odd). RA is unwrapped along each ring and drawn at −360, 0 and
-    // +360 so nothing breaks at the seam; a ring that circles the pole is cut at the seam and closed through the north
-    // pole (both edges of the band the same way, so the even-odd fill leaves the band between them)
-    polys.forEach(([L, ...rings]) => { x.fillStyle = `rgba(255,255,255,${lv[L] || .1})`; x.beginPath();
-      rings.forEach(p => {
-        const raw = []; for (let k = 0; k < p.length; k += 2) raw.push([p[k] / 10, p[k + 1] / 10]);
-        let acc = 0, span = 0; for (let k = 1; k < raw.length; k++) { const dd = raw[k][0] - raw[k - 1][0]; span += dd > 180 ? dd - 360 : dd < -180 ? dd + 360 : dd; }
-        const path = pts => pts.forEach(([r, d], k) => { const X = (r + 180) / 360 * w, Y = (90 - d) / 180 * h; k ? x.lineTo(X, Y) : x.moveTo(X, Y); });
-        if (Math.abs(span) > 300) {   // circles the pole: cut it at the RA seam and close it along the edges through the north pole
-          let i = raw.findIndex((q, k) => k > 0 && Math.abs(q[0] - raw[k - 1][0]) > 180); if (i < 0) i = 0;
-          const r = raw.slice(i).concat(raw.slice(0, i)), f = r[0], l = r[r.length - 1], sf = Math.sign(f[0]) || 1, sl = Math.sign(l[0]) || -1;
-          path([[sf * 180, f[1]], ...r, [sl * 180, l[1]], [sl * 180, 90], [sf * 180, 90]]); x.closePath();
-        } else [-360, 0, 360].forEach(off => { let pr = null; acc = 0;
-          path(raw.map(([ra, d]) => { if (pr !== null) { while (ra + acc - pr > 180) acc -= 360; while (ra + acc - pr < -180) acc += 360; } pr = ra + acc; return [pr + off, d]; })); x.closePath(); });
-      });
-      x.fill("evenodd"); });
-    // whatever the outlines leave lit far from the band (at the north galactic pole) is the floor: take it away
-    { const id = x.getImageData(0, 0, w, h), D = id.data, f = D[(Math.round((90 - 27.13) / 180 * h) * w + Math.round((192.86 - 360 + 180) / 360 * w)) * 4];
-      for (let k = 0; k < D.length; k += 4) { const v = Math.max(0, D[k] - f) * 255 / Math.max(1, 255 - f) * 1.4; D[k] = D[k + 1] = D[k + 2] = Math.min(255, v); }
-      x.globalCompositeOperation = "source-over"; x.putImageData(id, 0, 0); }
-    const sm = document.createElement("canvas"); sm.width = w / 4; sm.height = h / 4; const y = sm.getContext("2d"); y.imageSmoothingQuality = "high";
-    y.drawImage(cv, 0, 0, sm.width, sm.height);
-    const out = document.createElement("canvas"); out.width = w; out.height = h; const o = out.getContext("2d"); o.imageSmoothingQuality = "high";
-    o.fillStyle = "#000"; o.fillRect(0, 0, w, h); o.globalAlpha = .65; o.drawImage(sm, 0, 0, w, h); o.globalAlpha = .35; o.drawImage(cv, 0, 0);   // soft glow + a little of the sharp structure
-    return out;
   }
 
   /* ---------- the GL painter ---------- */
@@ -243,10 +216,8 @@
       c += vec3(.018, .03, .07) * uMk * (.5 + .5 * exp(-alt / 40.));
       c += vec3(.55, .58, .66) * uMk * (.22 * exp(-dm / (uMoon.z * 1.1)) + .05 * exp(-dm / (uMoon.z * 5.)));
       // the Milky Way, mottled into dust lanes and star clouds
-      float mw = texture2D(uMW, uv).r;
-      float mot = fbm(uv * vec2(140., 70.)) ;
-      float dust = smoothstep(.35, .7, fbm(uv * vec2(60., 30.) + 3.));
-      c += mix(vec3(.62, .64, .74), vec3(.95, .80, .62), smoothstep(.35, .9, mw)) * pow(mw, 1.15) * (.3 + 1.1 * mot * mot * 1.6) * (1. - .55 * dust * mw) * .62 * ext * (1. - .85 * uMk) * uMWa;
+      vec3 mwc = texture2D(uMW, uv).rgb;
+      c += pow(mwc, vec3(1.1)) * 1.15 * ext * (1. - .8 * uMk) * uMWa;
       // below the horizon (the wide view's horizon bows up at the sides): dark land, its edge lit by the fires
       if (dv.z < 0.) { float g = -alt; c = vec3(.012, .010, .013) + vec3(.30, .09, .03) * fire * exp(-g / .35) * .6; }
       gl_FragColor = vec4(tone(c * 1.1) + dith(), 1.);
@@ -397,7 +368,7 @@
             const hh = Math.atan2(-Math.sin(Az) * Math.cos(a), Math.sin(a) * Math.cos(f) - Math.cos(a) * Math.cos(Az) * Math.sin(f));
             return [((t.lst - hh / R) % 360 + 540) % 360 - 180, dec / R]; })();
           const mx = Math.min(A.mw.width - 1, Math.max(0, Math.round((eq[0] + 180) / 360 * A.mw.width))), my = Math.min(A.mw.height - 1, Math.max(0, Math.round((90 - eq[1]) / 180 * A.mw.height)));
-          const dens = .2 + 3.2 * mwc[(my * A.mw.width + mx) * 4] / 255; if (rnd() * 3.4 > dens) continue;
+          const dens = .2 + 5 * mwc[(my * A.mw.width + mx) * 4] / 255; if (rnd() * 3.4 > dens) continue;
           const ext = Math.exp(-.3 / Math.max(.08, Math.sin(alt * R)));
           x.fillStyle = `rgba(235,238,255,${(.12 + .3 * rnd() * rnd()) * ext})`; x.fillRect(sx, sy, .9, .9);
         }
