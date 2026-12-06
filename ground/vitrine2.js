@@ -377,7 +377,8 @@
     if (/[?&]gtime/.test(location.search)) console.log("vitrine2 draw ms", Math.round(performance.now() - t00), "pixels", Math.round(tPix - t00), "grid", Math.round(tGrid - t00));
   };
   let lastW = 0, lastH = 0, T = 0;
-  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; draw(); };
+  const paint = window.GCACHE ? GCACHE.lazy(card, "g7", document.currentScript, draw, overlay) : draw;   // drawn once near the screen, then cached (GCACHE)
+  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; paint(); };
   go(); document.fonts?.ready.then(() => { lastW = lastH = 0; go(); });
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card);
 })();

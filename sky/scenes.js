@@ -429,8 +429,9 @@
   };
 
   /* ---------- 2. orbit: Earth at night from 420 km, looking north over the visitor's part of the world ----------
-     NASA's Black Marble (VIIRS, 2012) for the night side, the "LARGEST" Earth (SVS) for the clouds and the dawn coming
-     round the right limb; a thin blue limb, the green airglow line, patches of the lights already gone dark.
+     NASA's Black Marble (VIIRS, 2012) for the night side, the "LARGEST" Earth (SVS) for the day side and its clouds; round
+     the visitor a detailed patch of each (sky/earth/nJII.jpg Black Marble, dJII.jpg NASA Blue Marble Next Generation
+     with topography, May 2004, open sea flattened to one colour; 30° tiles, 2250 px; all public domain); a thin blue limb, the green airglow line, patches of the lights already gone dark.
      satellites: one derelict up close catching the sun, a debris field of glints, and a few crawling across (animated) */
   const tex = (gl, unit, bm) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bm); gl.generateMipmap(gl.TEXTURE_2D);
@@ -466,7 +467,7 @@
   S.orbit = {
     assets: { night: "earth-night.jpg", day: "earth-day.jpg" }, place: 1, stars: 1,
     fs: `
-    uniform vec3 uO, uF, uRt, uUp, uSun; uniform float uFov; uniform sampler2D uNight, uDay, uPatch; uniform float uTex, uHasP; uniform vec4 uPB;
+    uniform vec3 uO, uF, uRt, uUp, uSun; uniform float uFov; uniform sampler2D uNight, uDay, uPatch, uDayP, uDayL; uniform float uTex, uHasP, uHasD; uniform vec4 uPB; uniform vec3 uSeaC;
     const float RE = 6371.;
     vec2 ll(vec3 n){ return vec2(atan(n.y, n.x), asin(clamp(n.z, -1., 1.))); }
     vec2 uvOf(vec2 l){ return vec2(fract(l.x / 6.2831853 + .5), .5 - l.y / 3.1415927); }
@@ -484,9 +485,9 @@
         vec2 l = ll(n), uv = uvOf(l);
         vec3 nt = uTex > .5 ? texture2D(uNight, uv).rgb : vec3(.02, .03, .07);
         // the visitor's part of the world at four times the detail (750 m Black Marble, 1.5 km a pixel), faded in at its edges
-        if (uHasP > .5) { vec2 pu = vec2(mod(l.x - uPB.x + 6.2831853, 6.2831853) / uPB.z, (uPB.y - l.y) / uPB.w);
-          float pe = smoothstep(0., .04, pu.x) * smoothstep(1., .96, pu.x) * smoothstep(0., .04, pu.y) * smoothstep(1., .96, pu.y);
-          if (pe > 0.) nt = mix(nt, texture2D(uPatch, pu).rgb, pe); }
+        vec2 pu = vec2(mod(l.x - uPB.x + 6.2831853, 6.2831853) / uPB.z, (uPB.y - l.y) / uPB.w);
+        float pe = smoothstep(0., .04, pu.x) * smoothstep(1., .96, pu.x) * smoothstep(0., .04, pu.y) * smoothstep(1., .96, pu.y);
+        if (uHasP > .5 && pe > 0.) nt = mix(nt, texture2D(uPatch, pu).rgb, pe);
         vec3 dy = uTex > .5 ? texture2D(uDay, uv).rgb : vec3(.2, .3, .4);
         // the lights are the warm part of the night picture; the blue is moonlit land. some of them are gone already:
         // whole regions dark, the rest dimmer than now
@@ -500,7 +501,25 @@
         // day: the dawn creeping round the limb, red at the terminator, the clouds catching it first
         float mu = dot(n, uSun);
         float dayK = smoothstep(-.02, .12, mu);
-        vec3 day = dy * vec3(1.05, .97, .92) * pow(max(mu, 0.), .7) * 2.4;
+        // the same patch by day (Blue Marble NG, May 2004, 1.5 km a pixel, its open sea made one flat colour): only its
+        // detail goes in, the sharp picture minus itself blurred to the global day texture's ~20 km, added to the global
+        // texture at the contrast the two pictures have against each other (global ≈ .8 × Blue Marble + haze, fitted on
+        // clear land). the colours, the coast haze and the weather stay the global texture's, so the patch has no edge
+        // to match; under the clouds the ground's detail fades out. (a ratio instead of a difference turned small
+        // islands orange: tiny land in a blurred sea divides by the sea)
+        // open water in the patch (where it's the flat sea colour, 52,107,130) also gets the global texture's coastal
+        // blur taken out: at 20 km a pixel the coast bleeds a pale band into the sea and the sea is blotchy close up, so
+        // there the colour is pulled to this patch's own open-sea colour (uSeaC, read off the global texture), keeping a
+        // quarter of its variation and all of whatever is brighter in both red and blue than the sea (cloud, haze, glint)
+        vec3 dd = dy;
+        if (uHasD > .5 && pe > 0. && mu > -.05) {
+          vec3 ph = texture2D(uDayP, pu).rgb;
+          dd = max(dy + (ph - texture2D(uDayL, pu).rgb) * vec3(.85, .8, .74) * pe * (1. - cloud), 0.);
+          float wt = 1. - smoothstep(.03, .09, length(ph - vec3(.204, .42, .51)));
+          float cw = smoothstep(.02, .16, min(dy.r - uSeaC.r, dy.b - uSeaC.b));
+          dd = mix(dd, mix(uSeaC, dy, max(cw, .25)), wt * pe);
+        }
+        vec3 day = dd * vec3(1.05, .97, .92) * pow(max(mu, 0.), .7) * 2.4;
         day *= mix(vec3(1.6, .55, .25), vec3(1.), smoothstep(.0, .25, mu));
         vec3 g = mix(night, day, dayK) + vec3(.9, .32, .1) * exp(-abs(mu - .02) / .045) * .1 * (.4 + cloud);
         // the air seen edge-on toward the limb: a haze, blue where the sun reaches it, deep blue-black where it doesn't
@@ -532,20 +551,40 @@
       window.__orbitSun = sunv;
       const cam = orbitCam(w, h, place, sunv);
       if (!orbitTex && A.night && A.day) orbitTex = [tex(gl, 0, A.night), tex(gl, 1, A.day)];
-      gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
-      // the detailed patch: the 2x2 block of 30° Black Marble tiles round the visitor, fetched once, put together, uploaded
+      gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1i(u("uDayP"), 3); gl.uniform1i(u("uDayL"), 4); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
+      // the detailed patch: the 2x2 block of 30° tiles round the visitor, fetched once, put together, uploaded. night = Black
+      // Marble 2012 (n), day = Blue Marble NG May 2004 (d); each kind on its own, so a failed one doesn't stop the other.
+      // by day a second copy blurred to the global day texture's resolution (60° of it is 341 px) gives the detail's base
       const pl = place, ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
       if ((pl.sure || pl.timed) && orbitPatch.key !== key && !orbitPatch.busy) {   // only once the place is known (or given up on): a guess fetched the wrong tiles first
-        orbitPatch.busy = true;
-        const ts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
-          return fetch(base + "earth/n" + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); });
-        Promise.all(ts).then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
-          bm.forEach((m, k) => c2.drawImage(m, (k % 2) * 2048, (k >> 1) * 2048, 2048, 2048));
-          orbitPatch = { key, cv, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3], up: false }; emit(); })
-          .catch(() => { orbitPatch.busy = false; orbitPatch.key = key; });
+        const P = orbitPatch = { key, busy: 2, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3] };
+        const block = k => Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
+          return fetch(base + "earth/" + k + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); }))
+          .then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
+            bm.forEach((m, k2) => { c2.drawImage(m, (k2 % 2) * 2048, (k2 >> 1) * 2048, 2048, 2048); m.close && m.close(); }); return cv; });
+        const done = () => { P.busy--; if (P === orbitPatch) emit(); };
+        block("n").then(cv => { P.cv = cv; }).catch(() => {}).then(done);
+        block("d").then(cv => { const lo = document.createElement("canvas"); lo.width = lo.height = 512; const c3 = lo.getContext("2d");
+          c3.imageSmoothingQuality = "high";
+          // 4096 → 1024 → 341 (the global's texel) → 512 to keep it a power of two; halving first so the downscale averages
+          const mid = document.createElement("canvas"); mid.width = mid.height = 1024; const cm = mid.getContext("2d"); cm.imageSmoothingQuality = "high"; cm.drawImage(cv, 0, 0, 1024, 1024);
+          const sm = document.createElement("canvas"); sm.width = sm.height = 341; const cs = sm.getContext("2d"); cs.imageSmoothingQuality = "high"; cs.drawImage(mid, 0, 0, 341, 341);
+          c3.drawImage(sm, 0, 0, 512, 512); P.dcv = cv; P.dlo = lo;
+          // the patch's open-sea colour in the global day texture: the median of its pixels where the patch is open sea
+          // (far enough from land that the 20 km blur hasn't reached) and no cloud
+          try { const G = A.day, gw = G.width, gh = G.height, n = Math.round(gw / 6), x0 = (((ci * 30) % 360 + 360) % 360) / 360 * gw, y0 = rj * 30 / 180 * gh;
+            const gc = document.createElement("canvas"); gc.width = gc.height = n; const cg = gc.getContext("2d");
+            cg.drawImage(G, -x0, -y0); cg.drawImage(G, gw - x0, -y0);
+            const gd = cg.getImageData(0, 0, n, n).data, md = cs.getImageData(0, 0, 341, 341).data, v = [[], [], []];
+            for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) { const m = (Math.min(340, Math.round(yy * 341 / n)) * 341 + Math.min(340, Math.round(xx * 341 / n))) * 4, o = (yy * n + xx) * 4;
+              if (Math.abs(md[m] - 52) + Math.abs(md[m + 1] - 107) + Math.abs(md[m + 2] - 130) > 9 || gd[o] + gd[o + 1] + gd[o + 2] > 360) continue;
+              v[0].push(gd[o]); v[1].push(gd[o + 1]); v[2].push(gd[o + 2]); }
+            if (v[0].length > 30) P.sea = v.map(a => (a.sort((p, q) => p - q), a[a.length >> 1] / 255)); } catch (e) {}
+        }).catch(() => {}).then(done);
       }
-      if (orbitPatch.cv && !orbitPatch.up) { tex(gl, 2, orbitPatch.cv); orbitPatch.up = true; }
-      gl.uniform1f(u("uHasP"), orbitPatch.up ? 1 : 0); if (orbitPatch.b) gl.uniform4f(u("uPB"), ...orbitPatch.b);
+      if (orbitPatch.cv && !orbitPatch.up) { tex(gl, 2, orbitPatch.cv); orbitPatch.up = true; orbitPatch.cv = 1; }
+      if (orbitPatch.dcv && !orbitPatch.dup) { tex(gl, 3, orbitPatch.dcv); tex(gl, 4, orbitPatch.dlo); orbitPatch.dup = true; orbitPatch.dcv = orbitPatch.dlo = 1; }
+      gl.uniform1f(u("uHasP"), orbitPatch.up ? 1 : 0); gl.uniform1f(u("uHasD"), orbitPatch.dup ? 1 : 0); gl.uniform3f(u("uSeaC"), ...(orbitPatch.sea || [.16, .41, .49])); if (orbitPatch.b) gl.uniform4f(u("uPB"), ...orbitPatch.b);
       gl.uniform3f(u("uO"), ...cam.O); gl.uniform3f(u("uF"), ...cam.F); gl.uniform3f(u("uRt"), ...cam.Rt); gl.uniform3f(u("uUp"), ...cam.Up);
       gl.uniform3f(u("uSun"), ...cam.sun); gl.uniform1f(u("uFov"), cam.fov);
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(gl.canvas, 0, 0);

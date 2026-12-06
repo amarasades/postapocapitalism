@@ -301,7 +301,48 @@
   let lost = 0; const dbg = Q.has("skydebug") ? (() => { const d = document.createElement("div");
     d.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99999;font:11px/1.4 monospace;color:#fff;background:rgba(0,0,0,.7);padding:6px 8px;border-radius:6px;max-width:90vw;white-space:pre-wrap;pointer-events:none";
     const add = () => document.body && document.body.append(d); document.body ? add() : addEventListener("DOMContentLoaded", add); return t => { d.textContent += t + "\n"; }; })() : () => {};
+  /* ---------- the picture, remembered (Dec 6, for speed) ----------
+     every scene that depends only on the screen size, the pixel ratio and the visit's seed (all but night and orbit,
+     which follow the real time and the visitor's place) is kept in Cache Storage as a lossless PNG once it's painted, and
+     a later visit with the same key gets it back instead of running the shader (deep is seconds of GPU on a phone). the
+     key: scene + css size + ratio + seed + the query string + a hash of the scene's shader and draw code and of
+     render0/finish, so any change to them paints afresh. at most KEEP pictures are kept. the first call can't wait for
+     the (async) cache: on Chromium it returns nothing (the .sky layer keeps its CSS gradient for those few ms, as it
+     always did before the first paint), on the GL path a tiny gradient of the same first-guess colours stands in */
+  const PCN = "pac-sky", PKEEP = 6, PV = "1";
+  const phash = str => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15); }
+    return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + str.length.toString(36); };
+  const PCACHE = SK.name !== "night" && !(SC && (SC.assets || SC.place || SC.stars || SC.init)) && !Q.has("skydebug") && !Q.has("skynocache") && !!window.caches;
+  const PSRC = PCACHE ? phash([PV, SK.name, SC ? HEAD + SC.fs + String(SC.draw) : SK.name === "sunset" ? SUNSET : HAZE + JSON.stringify(HAZES[SK.name]), String(render0), String(finish), location.search].join("#")) : "";
+  const pmem = new Map(), pmiss = new Set(), pwait = new Map();
+  const preq = k => new Request(location.origin + "/__sky/" + k + ".png");
+  const pstub = () => { const c = document.createElement("canvas"); c.width = 1; c.height = 64; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
+    SK.stops.forEach(([f, c3]) => g.addColorStop(f, `rgb(${c3.join(",")})`)); x.fillStyle = g; x.fillRect(0, 0, 1, 64); return c; };
   function render(w, h, K) {
+    if (!PCACHE || lost) return render1(w, h, K);
+    const key = SK.name + "-" + phash([PSRC, w, h, K, SK.seed || 0].join("|"));
+    const m = pmem.get(key); if (m) return finish(m.out, m.out.getContext("2d"), m.light, w, h);
+    if (pmiss.has(key)) {
+      const r = render1(w, h, K); if (!r || (pg && pg.gl.isContextLost())) return r;
+      const light = SK.light; pmem.set(key, { out: r, light });
+      // stored when the page is idle; toBlob encodes off the main thread where it can
+      const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 4000 }) : f => setTimeout(f, 1500);
+      idle(() => r.toBlob(b => { if (!b) return; caches.open(PCN).then(async c => {
+        await c.put(preq(key), new Response(b, { headers: { "content-type": "image/png", "x-light": JSON.stringify(light) } }));
+        try { localStorage.setItem("pac-skyseed-" + SK.name, String(SK.seed || 0)); } catch (e) {}   // for SEED_REUSE (index.html's SKY script)
+        const ks = await c.keys(); for (const q of ks.slice(0, Math.max(0, ks.length - PKEEP))) await c.delete(q); }).catch(() => {}); }, "image/png"));
+      return r;
+    }
+    if (!pwait.has(key)) pwait.set(key, caches.open(PCN).then(c => c.match(preq(key))).then(async res => {
+      if (!res) throw 0;
+      const light = JSON.parse(res.headers.get("x-light") || "null"), bm = await createImageBitmap(await res.blob());
+      if (bm.width !== Math.round(w * K) || bm.height !== Math.round(h * K)) throw 0;
+      const out = document.createElement("canvas"); out.width = bm.width; out.height = bm.height; out.getContext("2d").drawImage(bm, 0, 0); bm.close && bm.close();
+      pmem.set(key, { out, light });
+    }).catch(() => { pmiss.add(key); }).then(() => { pwait.delete(key); emit(); }));
+    return document.documentElement.classList.contains("glsk") ? null : pstub();
+  }
+  function render1(w, h, K) {
     if (lost) K = 1; if (lost > 2) return null;
     const t0 = performance.now(), r = render0(w, h, K), P = pg;
     if (P && P.gl.isContextLost()) { lost++; pg = null; dbg(`${SK.name}: GPU context lost (try ${lost}), retrying at 1x`); setTimeout(emit, 400); return null; }
@@ -400,6 +441,11 @@
       SK.moon = moonUp ? { alt: M.alt, az: M.az, illum: M.k, x: mxy[0], y: mxy[1], r: Rp } : null;
     }
     // the page's sky colours (edges, overscroll, theme colour, the "futures." glow) from the picture itself
+    return finish(out, x, light, w, h);
+  }
+  // the page's colours and the light's spot, read from the finished picture (also for a picture from the cache)
+  function finish(out, x, light, w, h) {
+    const W = out.width, Hh = out.height;
     const col = (fx, fy) => { const d = x.getImageData(Math.min(W - 1, Math.round(fx * W)), Math.min(Hh - 1, Math.round(fy * Hh)), 1, 1).data; return [d[0], d[1], d[2]]; };
     SK.stops = [0, .28, .55, .78, 1].map(f => [f, col(.3, Math.min(.999, f))]);
     const st = document.documentElement.style, hex = c => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");

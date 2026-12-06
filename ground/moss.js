@@ -417,7 +417,8 @@
     card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };
   let lastW = 0, lastH = 0, T = 0;
-  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; draw(); };
+  const paint = window.GCACHE ? GCACHE.lazy(card, "g5", document.currentScript, draw) : draw;   // drawn once near the screen, then cached (GCACHE)
+  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; paint(); };
   go(); document.fonts?.ready.then(() => { lastW = lastH = 0; go(); });
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card);
 })();

@@ -85,7 +85,11 @@
   if (name === "random" || (!name && SKY_ROTATE)) { try { last = localStorage.getItem("pac-sky") || ""; } catch (e) {}
     const set = (name === "random" ? LIVE : ROT).filter(n => n !== last); name = set[Math.floor(Math.random() * set.length)]; try { localStorage.setItem("pac-sky", name); } catch (e) {} }
   if (!P[name]) name = "dust";
-  const S = window.SKY = { name, ...P[name], gl: name !== "dust", seed: +(q.get("skyseed") || (Math.random() * 97).toFixed(2)) }, R = document.documentElement, st = R.style;
+  // SEED_REUSE (off; owner's call): a painted scene is cached per seed (sky/sky.js), but the seed is new on every visit, so
+  // the cache only pays off for ?skyseed=. true = a returning visitor gets the seed of the last picture stored for this
+  // scene (the same cloud layout / drowned avenue as last time, but instant, no shader run)
+  const SEED_REUSE = false; let seed0 = null; if (SEED_REUSE) try { seed0 = localStorage.getItem("pac-skyseed-" + name); } catch (e) {}
+  const S = window.SKY = { name, ...P[name], gl: name !== "dust", seed: +(q.get("skyseed") || seed0 || (Math.random() * 97).toFixed(2)) }, R = document.documentElement, st = R.style;
   if (!S.gl) return;
   const hex = c => "#" + c.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""), rgba = c => `rgba(${c.join(",")})`;
   ["--sky-1", "--sky-2", "--sky-3", "--sky-4", "--haze"].forEach((k, i) => st.setProperty(k, hex(S.stops[i][1])));
@@ -1339,19 +1343,30 @@
         const xs = chip.map(p => p[0]), ys = chip.map(p => p[1]);
         bb = [Math.min(...xs) - B, Math.min(...ys) - B, Math.max(...xs) + B, Math.max(...ys) + B];
       }
-      const inside = (x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+      // (speed, Dec 6; same numbers as before: the map was checked byte for byte) the polygon test takes each row's edge
+      // crossings once instead of walking every edge per pixel, and away from the nav, a pixel deeper than the bevel and
+      // clear of the chip is the flat 128 grey the full sum gives there, so it isn't computed
+      let rowY = NaN, rowX = null; const sbox = segs ? segs.map(([[ax, ay], [bx, by]]) => [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)]) : null;
+      const inside = (x, y) => { if (y !== rowY) { rowY = y; rowX = []; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y)) rowX.push((xj - xi) * (y - yi) / (yj - yi) + xi); } }
+        let c = false; for (let i = 0; i < rowX.length; i++) if (x < rowX[i]) c = !c; return c; };
+      if (!nav) new Uint32Array(D.buffer).fill(new Uint32Array(new Uint8Array([128, 128, 128, 255]).buffer)[0]);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const px = (x + .5) / K, py = (y + .5) / K, qx = Math.abs(px - cx) - hx, qy = Math.abs(py - cy) - hy;
         let d, nx, ny, cs = -1, ct = 0;
         d = r - (qx > 0 && qy > 0 ? Math.hypot(qx, qy) : Math.max(qx, qy));
+        const inBB = bb && px > bb[0] && px < bb[2] && py > bb[1] && py < bb[3];
+        if (!nav && !inBB && d >= B) continue;
         [nx, ny] = rrN(px, py, cx, cy, w / 2, h / 2, nav ? r : Math.max(r, B + 1));
-        if (bb && px > bb[0] && px < bb[2] && py > bb[1] && py < bb[3]) {
+        if (inBB) {
           if (inside(px, py)) { d = 1e9; }
-          else segs.forEach(([[ax, ay], [bx, by]], si) => {
+          else for (let si = 0; si < segs.length; si++) {
+            const sb = sbox[si], ox = Math.max(sb[0] - px, 0, px - sb[2]), oy = Math.max(sb[1] - py, 0, py - sb[3]);
+            if (ox - 1e-6 >= d || oy - 1e-6 >= d || Math.hypot(ox, oy) - 1e-6 >= d) continue;   // this piece can't be nearer than what we have
+            const [[ax, ay], [bx, by]] = segs[si];
             const vx = bx - ax, vy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
             const ex = ax + vx * t - px, ey = ay + vy * t - py, dc = Math.hypot(ex, ey);
             if (dc < d) { d = dc; nx = ex / (dc || 1); ny = ey / (dc || 1); cs = si; ct = t; }
-          });
+          }
         }
         const k = (y * W + x) * 4;
         let Bw = B, str = 1;
@@ -2159,6 +2174,87 @@
 })();
 </script>
 <script>
+/* ---------- GCACHE: the letter card's ground, drawn late and remembered (Dec 6, for speed; owner: "make sure everything
+   is optimized where it can be") ----------
+   the grounds are per-pixel canvases, 1–3 s of main thread each, and the card is far down the page. so a ground script
+   calls GCACHE.lazy(...) where it used to call draw() straight away: nothing is drawn until the card is within 1.5 screens
+   of the viewport or 3 s after the page's load event (and the fonts are in, and not mid-scroll), then it's drawn in idle
+   time, exactly as before, and the result (the card's
+   JPEG background, plus any overlay canvas such as the vitrine's glass, as PNG) is kept in Cache Storage. a later visit at
+   the same size gets it back instead of drawing. the key: ground id + card size + devicePixelRatio + the card's layout
+   (mark, text column, every text line box) + a hash of the ground script's own source, so any code change, font or
+   layout change draws afresh. old entries are dropped past 8. where Cache Storage isn't there (private mode, http) it
+   just draws, as before. "near" is measured, not observed: on the iPhone path the page is a translated layer inside a
+   fixed, clipped body, and an IntersectionObserver there only sees what's already on screen */
+window.GCACHE = (() => {
+  const V = "1", CN = "pac-ground", NEAR = 1.5, KEEP = 8, SETTLE = 3000;
+  const hash = s => { let a = 0x811c9dc5, b = 0x01000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15); }
+    return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + s.length.toString(36); };
+  const idle = () => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 16));
+  const near = el => { const r = el.getBoundingClientRect(), h = innerHeight; return r.bottom > -NEAR * h && r.top < h * (1 + NEAR); };
+  const waitNear = el => new Promise(res => { if (near(el)) return res(); let q = 0;
+    const chk = () => { q = 0; if (near(el)) { removeEventListener("scroll", on); removeEventListener("resize", on); res(); } }, on = () => { if (!q) q = requestAnimationFrame(chk); };
+    addEventListener("scroll", on, { passive: true }); addEventListener("resize", on); });
+  const fonts = () => document.fonts ? document.fonts.ready : Promise.resolve();
+  // ...or once the page has settled after load (on a desktop the card is only ~1.2 screens down, so "near" alone would
+  // still draw it during the load). and never in the middle of a scroll (on the iPhone path a long task freezes VSCROLL),
+  // unless the card is already on screen
+  let lastScroll = 0; addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true, capture: true });
+  const loaded = new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r, { once: true }));
+  const when = el => Promise.race([waitNear(el), loaded.then(() => new Promise(r => setTimeout(r, SETTLE)))]);
+  const calm = el => new Promise(res => { const t = () => { const r = el.getBoundingClientRect(), seen = r.top < innerHeight && r.bottom > 0;
+    if (seen || (performance.now() - lastScroll > 300 && !(window.__vsMoving && window.__vsMoving()))) res(); else setTimeout(t, 150); }; t(); });
+  // the script's own source: inline text, or (for ground/*.js) the file again, from the HTTP cache
+  const ver = sc => sc && sc.src ? fetch(sc.src, { cache: "force-cache" }).then(r => r.text()).then(hash).catch(() => null) : Promise.resolve(sc ? hash(sc.textContent) : null);
+  const layout = card => { const c = card.getBoundingClientRect(), f = e => [e.left - c.left, e.top - c.top, e.width, e.height].map(v => v.toFixed(2)).join(",");
+    const m = card.querySelector(".mark"), t = card.querySelector(".mark + div"); let s = card.clientWidth + "x" + card.clientHeight + "|" + (m ? f(m.getBoundingClientRect()) : "-") + "|" + (t ? f(t.getBoundingClientRect()) : "-");
+    if (t) { const rg = document.createRange(), tw = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { rg.selectNodeContents(n); for (const q of rg.getClientRects()) s += ";" + f(q); } }
+    return s; };
+  const open = () => { try { return window.caches ? caches.open(CN) : Promise.reject(); } catch (e) { return Promise.reject(e); } };
+  const url = (k, part) => new Request(location.origin + "/__ground/" + k + "/" + part);
+  const load = k => open().then(c => c.match(url(k, "bg")).then(r => r ? r.json() : null).then(d => d && d.ov
+    ? c.match(url(k, "ov")).then(r => r ? r.blob() : null).then(b => b ? createImageBitmap(b) : null).then(bm => bm ? Object.assign(d, { bm }) : null) : d)).catch(() => null);
+  const store = (k, d, ovc) => open().then(async c => {
+    if (ovc) { const b = await ovc; if (!b) return; await c.put(url(k, "ov"), new Response(b, { headers: { "content-type": "image/png" } })); }
+    await c.put(url(k, "bg"), new Response(JSON.stringify(d), { headers: { "content-type": "application/json" } }));
+    const ks = (await c.keys()).filter(r => /\/bg$/.test(r.url));
+    for (const r of ks.slice(0, Math.max(0, ks.length - KEEP))) { await c.delete(r); await c.delete(r.url.replace(/bg$/, "ov")); }
+  }).catch(() => {});
+  /* lazy(card, id, script, draw, overlay): returns the function to call where draw() was called (it's safe to call it
+     often: runs coalesce, and nothing happens while the key is unchanged). overlay: the script's own maker for its
+     overlay canvas (created/sized and returned), if draw paints one */
+  const lazy = (card, id, script, draw, overlay) => {
+    const vp = ver(script); let want = false, running = false, last = "";
+    const run = async () => {
+      running = true;
+      try {
+        await when(card); await fonts(); const v = await vp;
+        const K = () => id + "-" + hash([V, id, v, devicePixelRatio, layout(card)].join("#"));
+        while (want) { want = false; await calm(card);
+          let key = K();
+          if (key === last) continue;
+          const d = v && await load(key);
+          if (want) continue;   // resized meanwhile: start over
+          if (!d) { await idle(); if (want) continue; key = K(); if (key === last) continue; }   // only a real draw waits for idle time
+          if (d) { if (key !== K()) { want = true; continue; }
+            card.style.backgroundImage = d.bg; card.style.backgroundSize = d.bs;
+            if (d.bm && overlay) { const o = overlay(), x = o.getContext("2d"); x.clearRect(0, 0, o.width, o.height); x.drawImage(d.bm, 0, 0); }
+            last = key; continue;
+          }
+          const bg0 = card.style.backgroundImage; draw(); last = key;
+          const bg = card.style.backgroundImage; if (!v || !bg || bg === bg0) continue;
+          const ovc = overlay && card.querySelector(":scope > canvas.vitrine");
+          const ovb = ovc ? new Promise(r => ovc.toBlob(r, "image/png")) : null;   // the overlay as it is now
+          const d2 = { bg, bs: card.style.backgroundSize, ov: !!ovc }; idle().then(() => store(key, d2, ovb));
+        }
+      } finally { running = false; if (want) run(); }
+    };
+    return () => { want = true; if (!running) run(); };
+  };
+  return { lazy, hash };
+})();
+</script>
+<script>
 // ?desk=1–6 (owner, Nov 26): the transmission seen from above on a desk, like an overhead shot in a film, on EVERY desk
 // (owner: "all desk types, not just the wood"). 1–3 walnut (baked here as the card's background), 4–6 the SLAB surfaces
 // (oak, linoleum, steel; their own script). on all six, a PROPS layer: a cutting mat under the paper, an anglepoise
@@ -2742,7 +2838,8 @@
   };
   let lastW = 0, T = 0;
   // height too, and the border box: the PENCIL module grows the card with padding after this has drawn (a bare strip at the bottom)
-  let lastH = 0; const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 2) return; lastW = w; lastH = h; draw(); };
+  const paint = window.GCACHE ? GCACHE.lazy(card, "slab" + k, document.currentScript, draw) : draw;   // drawn once near the screen, then cached (GCACHE)
+  let lastH = 0; const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 2) return; lastW = w; lastH = h; paint(); };
   go();
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card, { box: "border-box" });
 })();
@@ -2965,7 +3062,8 @@
     }
   };
   let lastW = 0, T = 0;
-  const go = () => { const w = card.clientWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; draw(); };
+  const paint = window.GCACHE ? GCACHE.lazy(card, "g" + k, document.currentScript, draw, overlay) : draw;   // drawn once near the screen, then cached (GCACHE)
+  const go = () => { const w = card.clientWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; paint(); };
   go(); document.fonts?.ready.then(() => { lastW = 0; go(); });
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card);
 })();
@@ -3298,7 +3396,8 @@
     card.style.backgroundImage = `url(${c.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };
   let lastW = 0, lastH = 0, T = 0;
-  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; draw(); };
+  const paint = window.GCACHE ? GCACHE.lazy(card, "g4", document.currentScript, draw) : draw;   // drawn once near the screen, then cached (GCACHE)
+  const go = () => { const w = card.clientWidth, h = card.clientHeight; if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8) return; lastW = w; lastH = h; paint(); };
   go(); document.fonts?.ready.then(() => { lastW = lastH = 0; go(); });
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 200); }).observe(card);
 })();
@@ -3883,8 +3982,24 @@ if (mark) {
   const lines = M ? M.design() : creaseDesign(19), tex2d = paperTexture(lines, null, M && M.bigP);   // (skip, to leave lines out of the texture, is unused: the ball shows them too)
   const cv = document.createElement("canvas"); cv.className = "pac3d"; cv.setAttribute("aria-hidden", "true"); mark.prepend(cv);
   const flatFallback = () => { cv.replaceWith(tex2d); tex2d.className = "pac3d flat"; mark.classList.add("ready"); };
-  // the fold runs in a worker (a second or two of maths; on the main thread it stalled scrolling on phones)
-  const folded = new Promise(res => {
+  // the fold is baked (Dec 6, for speed): pac/fold.bin is foldSheet's output for exactly these inputs, made by
+  // `node dev/bake-pac.js` (run it again after changing foldSheet, the crease design or the model). its key is a hash
+  // of foldSheet's source + the inputs, so any change (or ?seed=) misses and the worker below folds it live, as before
+  const FOLD_IN = { lines, SW, SH, STAGES, V2 }, FOLD_KEY = (s => { let a = 0x811c9dc5, b = 0x01000193;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822519) ^ (b >>> 15); }
+    return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0") + s.length.toString(16); })(String(foldSheet) + JSON.stringify(FOLD_IN, (k, v) => typeof v === "number" ? +v.toPrecision(9) : v));   // 9 digits: Safari's sin/cos differ from Chrome's in the last bit (the fold comes out bit-identical; checked against JSC)
+  const unpackFold = buf => {   // layout: see dev/bake-pac.js
+    const dv = new DataView(buf), kl = dv.getUint32(4, true), key = new TextDecoder().decode(new Uint8Array(buf, 8, kl));
+    if (dv.getUint32(0, true) !== 0x46434150 || key !== FOLD_KEY) return null;
+    let o = 8 + kl; o += (4 - o % 4) % 4;
+    const u = () => { const v = dv.getUint32(o, true); o += 4; return v; }, nF = u(), nT = u(), nC = u(), nS = u(), sL = u(), nR = u(), nV = u();
+    const take = (T, n) => { if (T === Float64Array) o += (8 - o % 8) % 8; const a = new T(buf.slice(o, o + n * T.BYTES_PER_ELEMENT)); o += n * T.BYTES_PER_ELEMENT; return a; };
+    const flat = take(Float32Array, nF), tris = take(Uint32Array, nT), creases = take(Uint32Array, nC), snaps = [];
+    for (let k = 0; k < nS; k++) snaps.push(take(Float32Array, sL));
+    const spreadRef = nR ? Array.from(take(Float64Array, nR)) : null, vw = nV ? take(Float32Array, nV) : null;
+    return { flat, tris, snaps, creases, spreadRef, vw }; };
+  // otherwise the fold runs in a worker (a second or two of maths; on the main thread it stalled scrolling on phones)
+  const foldLive = () => new Promise(res => {
     try {
       const w = new Worker(URL.createObjectURL(new Blob([`const foldSheet = ${foldSheet};
         onmessage = e => { const o = foldSheet(e.data.lines, e.data.SW, e.data.SH, e.data.STAGES, e.data.V2); postMessage(o, [o.flat.buffer, o.tris.buffer, o.creases.buffer, ...o.snaps.map(a => a.buffer)].concat(o.vw ? [o.vw.buffer] : [])); };`], { type: "text/javascript" })));
@@ -3893,6 +4008,8 @@ if (mark) {
       w.postMessage({ lines, SW, SH, STAGES, V2 });
     } catch (e) { res(foldSheet(lines, SW, SH, STAGES, V2)); }
   });
+  const folded = fetch("/pac/fold.bin").then(r => r.ok ? r.arrayBuffer() : null).then(b => b && unpackFold(b)).catch(() => null)
+    .then(o => o || foldLive());
 
   const start = async () => {
     let THREE;
@@ -4016,8 +4133,10 @@ if (mark) {
   start();   // straight away (owner: the front page is light enough; ~690 KB, cached after the first visit)
 }
 </script>
-<script src="/ground/moss.js" defer></script>
-<script src="/ground/rubble.js" defer></script>
-<script src="/ground/vitrine2.js" defer></script>
+<script>
+// the ground previews' scripts, only the one this visit shows (was: all three, 124 KB, on every visit)
+(() => { const f = { 5: "moss", 6: "rubble", 7: "vitrine2" }[window.GROUND_N]; if (!f) return;
+  const sc = document.createElement("script"); sc.src = "/ground/" + f + ".js"; document.body.append(sc); })();
+</script>
 </body>
 </html>
