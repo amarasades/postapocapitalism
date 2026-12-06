@@ -3036,6 +3036,7 @@
         if (acc >= nxt || n === pts.length - 1) { const o = (JR() - .5) * 1.5 * mmC * (n === pts.length - 1 ? 0 : 1);
           out.push([x1 - (y1 - y0) / L * o, y1 + (x1 - x0) / L * o, w * k * (.6 + .8 * JR())]); nxt = acc + (1.5 + 2.5 * JR()) * mmC; } }
       out.unshift([pts[0][0], pts[0][1], pts[0][2] * k]); return out; };
+    plates.length = 0; plateV.length = 0;   // owner (Dec 6): the top-right plates are gone, only the left crack stays
     const crackJ = jag(crack, .55), branchJ = jag(branch, .6), platesJ = plates.map(q => jag(q, 1));
     const CK = mask(g => { stroke(g, crackJ, 1, 0); stroke(g, branchJ, 1, 0); platesJ.forEach(q => stroke(g, q, 1, 0)); });
     // the lips either side, where the edge has spalled off in bites
