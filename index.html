@@ -2887,7 +2887,7 @@
     const bandD = (X, Y) => Y - (band.c + (X - W / 2) * ang);                    // signed distance across the line
     // the crack: through the binder, down the free margin left of the letter; weeds come up out of it
     // the alligator patch: desktop, the empty top-right above the text; phones, bottom right, low behind the last line
-    const ALG = long ? [W - 70 * mmC, Math.min(55 * mmC, u0 - 10 * mmC), 85 * mmC, 52 * mmC] : [W - 30 * mmC, H - 22 * mmC, 62 * mmC, 40 * mmC];
+    const ALG = long ? [W - 26 * mmC, 22 * mmC, 92 * mmC, 58 * mmC] : [W - 12 * mmC, H - 10 * mmC, 66 * mmC, 42 * mmC];   // one to three big plates
     const R = rng(907), crack = [];
     { const x0 = long ? W * .035 : W * .075, y0 = long ? H + 6 : -6, a0 = long ? -Math.PI / 2 + .1 : Math.PI / 2 - .07, len = long ? H * .92 : H * .58;
       let a = a0, x = x0, y = y0;
@@ -2897,8 +2897,24 @@
       for (let t = 0; t < 26 * mmC + 30; t += 1.6) { a += (R() - .5) * .5; x += Math.cos(a) * 1.6; y += Math.sin(a) * 1.6; branch.push([x, y, 1.6 * mmC * (1 - t / (26 * mmC + 34))]); } }
     const mask = (fn) => { const m = document.createElement("canvas"); m.width = cw; m.height = ch; const g = m.getContext("2d"); g.scale(s, s); g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#fff"; fn(g); return g.getImageData(0, 0, cw, ch).data; };
     const stroke = (g, p, wk, add) => { for (let n = 1; n < p.length; n++) { g.lineWidth = p[n][2] * wk + add; g.beginPath(); g.moveTo(p[n - 1][0], p[n - 1][1]); g.lineTo(p[n][0], p[n][1]); g.stroke(); } };
-    const CK = mask(g => { stroke(g, crack, 1, 0); stroke(g, branch, 1, 0); });
-    const NB = mask(g => { g.globalAlpha = .35; stroke(g, crack, 1, 9 * mmC); g.globalAlpha = .5; stroke(g, crack, 1, 4 * mmC); stroke(g, branch, 1, 4 * mmC); });
+    // alligator cracking, but only one to three big plates (owner: "1, 2, 3", not a mesh): an irregular closed break
+    // round a plate, one crack across it and a short one off that, so it reads as two or three loose slabs
+    const plates = []; { const PR = rng(613), [cx, cy, ax, ay] = ALG;
+      // a crack is a wandering run between two points, ragged in width
+      const walk = (x0, y0, x1, y1, w) => { const pts = [], L = Math.hypot(x1 - x0, y1 - y0), st = Math.max(2, Math.ceil(L / 1.6)), nx = -(y1 - y0) / L, ny = (x1 - x0) / L; let o = 0, v = 0;
+        for (let n = 0; n <= st; n++) { const t = n / st; v += (PR() - .5) * .5; v *= .9; o += v; const sw = Math.sin(t * Math.PI);
+          pts.push([x0 + (x1 - x0) * t + nx * o * sw, y0 + (y1 - y0) * t + ny * o * sw, w * (.7 + .6 * (vn(n / 8, x0 * .01, 605) * .5 + .5))]); } return pts; };
+      // the plate outline is a polygon (fatigue cracks run straight-ish and turn at corners), running off the card's edge
+      const V = [[-1, -.55], [-.35, -.95], [.55, -.8], [1.1, -.3], [.9, .55], [.15, .95], [-.7, .7]].map(([u, v2]) => [cx + u * ax * .6 + (PR() - .5) * ax * .12, cy + v2 * ay * .6 + (PR() - .5) * ay * .12]);
+      for (let n = 0; n < V.length; n++) { const a = V[n], b = V[(n + 1) % V.length]; plates.push(walk(a[0], a[1], b[0], b[1], 2 * mmC)); }
+      // across it: one crack corner to corner and a short one off it, so two or three slabs
+      const M2 = [(V[1][0] + V[4][0]) / 2 + (PR() - .5) * ax * .1, (V[1][1] + V[4][1]) / 2];
+      plates.push(walk(V[1][0], V[1][1], M2[0], M2[1], 1.8 * mmC), walk(M2[0], M2[1], V[4][0], V[4][1], 1.8 * mmC), walk(M2[0], M2[1], V[6][0], V[6][1], 1.4 * mmC));
+      // two tails run on from corners and die out
+      for (const [k2, dx, dy] of [[3, 1, -.4], [5, -.3, 1]]) { const a = V[k2], q = walk(a[0], a[1], a[0] + dx * ax * .5, a[1] + dy * ay * .5, 1.6 * mmC); q.forEach((pt, n) => pt[2] *= 1 - n / q.length); plates.push(q); } }
+    const CK = mask(g => { stroke(g, crack, 1, 0); stroke(g, branch, 1, 0); plates.forEach(q => stroke(g, q, 1, 0)); });
+    const NB = mask(g => { g.globalAlpha = .35; stroke(g, crack, 1, 9 * mmC); g.globalAlpha = .5; stroke(g, crack, 1, 4 * mmC); stroke(g, branch, 1, 4 * mmC); plates.forEach(q => stroke(g, q, 1, 4 * mmC)); });
+    const MZ = mask(g => { g.globalAlpha = .5; plates.forEach(q => stroke(g, q, 1, 5 * mmC)); g.globalAlpha = 1; plates.forEach(q => stroke(g, q, 1, 1.5 * mmC)); });
 
     // ---- the height field (canvas px, height in canvas px) and albedo ----
     const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), top = new Uint8Array(N);
@@ -2907,7 +2923,7 @@
       const X = i / s, Y = j / s, mx = X / mmC, my = Y / mmC;
       // binder: a little lower than the stones' shoulders, rough with sand (single grains 0.3–1 mm)
       const sand = hs(i, j, 3), g2 = vn(mx * 2.2, my * 2.2, 7);
-      hgt[p] = mm * (-.35 + .12 * g2 + .1 * vn(mx * .7, my * .7, 9)) + (sand > .8 ? mm * .12 : 0);
+      hgt[p] = mm * (.04 * g2 + .04 * vn(mx * .7, my * .7, 9)) + (sand > .8 ? mm * .05 : 0);
       const l = 1 + .1 * g2 + (sand > .86 ? .55 * (sand - .86) / .14 : 0) - (sand < .05 ? .25 : 0), w = .03 * vn(mx * .9, my * .9, 11);
       alb[3 * p] = BIN[0] * l * (1 + w); alb[3 * p + 1] = BIN[1] * l; alb[3 * p + 2] = BIN[2] * l * (1 - w);
     }
@@ -2920,16 +2936,16 @@
       for (let n = 0; n < nv; n++) { const a = (n + .25 + SR() * .5) / nv * 6.283, rr = r * (.78 + SR() * .34); const px = Math.cos(a) * rr, py = Math.sin(a) * rr * el;
         vx.push(cx + px * Math.cos(rot) - py * Math.sin(rot)); vy.push(cy + px * Math.sin(rot) + py * Math.cos(rot)); }
       const ex = [], ey = [], eo = []; for (let n = 0; n < nv; n++) { const m = (n + 1) % nv, dx = vx[m] - vx[n], dy = vy[m] - vy[n], L = Math.hypot(dx, dy) || 1; ex.push(dy / L); ey.push(-dx / L); eo.push((dy * vx[n] - dx * vy[n]) / L); }
-      const rin = r * el * .7, ht = r * (.22 + .22 * SR()), col = pickKind(SR()), coat = SR() * SR(), tone = .86 + .28 * SR();
+      const rin = r * el * .7, ht = r * (.05 + .05 * SR())   /* owner: stones sunk in the binder, 5-10% poking out */, col = pickKind(SR()), coat = SR() * SR(), tone = .86 + .28 * SR();
       const x0 = Math.max(0, Math.floor(cx - r - 1)), x1 = Math.min(cw - 1, Math.ceil(cx + r + 1)), y0 = Math.max(0, Math.floor(cy - r - 1)), y1 = Math.min(ch - 1, Math.ceil(cy + r + 1));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         let d = -1e9; for (let n = 0; n < nv; n++) { const e = ex[n] * x + ey[n] * y - eo[n]; if (e > d) d = e; }
         if (d >= 0) continue;
-        const t = Math.min(1, -d / rin), h = ht * t * t * (3 - 2 * t) - mm * .1, p = y * cw + x;   // owner: soft shoulders, the edges read too raised
+        const t = Math.min(1, -d / rin), h = ht * t * t * (3 - 2 * t) + mm * .02, p = y * cw + x;   // owner: soft shoulders, the edges read too raised
         if (h <= hgt[p]) continue;
         hgt[p] = h; top[p] = t * t * 255;
         // binder still clings at the shoulders; old stones are dusty, worn faces show the stone
-        const e2 = ss(0, .6, t) * (1 - coat * .75), gr = 1 + .1 * (hs(x, y, 17) - .5);
+        const e2 = ss(0, .25, t) * (1 - coat * .6), gr = 1 + .1 * (hs(x, y, 17) - .5);
         for (let c = 0; c < 3; c++) alb[3 * p + c] = BIN[c] + (col[c] * tone * gr - BIN[c]) * e2;
       }
     };
@@ -2965,31 +2981,11 @@
           hgt[p] += (-1.8 * mm * deep - hgt[p]) * k2; alb[3 * p] += (dc * 1.12 - alb[3 * p]) * k2; alb[3 * p + 1] += (dc - alb[3 * p + 1]) * k2; alb[3 * p + 2] += (dc * .86 - alb[3 * p + 2]) * k2; }
         dusty[p] = nb;
       }
-      // alligator cracking (owner, Dec 6: "alligator plates with moss coming out of them"): a patch where the surface has
-      // fatigued into small plates; the joints have opened, soil in them, moss growing out over their edges
-      if (ALG && Math.abs(X - ALG[0]) < ALG[2] * 1.5 && Math.abs(Y - ALG[1]) < ALG[3] * 1.5) {
-        const zx = (X - ALG[0]) / ALG[2], zy = (Y - ALG[1]) / ALG[3], z = 1 - Math.hypot(zx, zy) + .45 * fbm(mx / 30, my / 30, 3, 71);
-        if (z > 0) { const wx = mx + 3 * fbm(mx / 9, my / 9, 3, 73), wy = my + 3 * fbm(mx / 9 + 4, my / 9, 3, 75), gx = Math.floor(wx / 24), gy = Math.floor(wy / 24);
-          let d1 = 1e9, d2 = 1e9, ax = 0, ay = 0, bx = 0, by = 0;
-          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const cx = (gx + a + .15 + .7 * hs(gx + a, gy + b, 77)) * 24, cy = (gy + b + .15 + .7 * hs(gx + a, gy + b, 78)) * 24, dd = (cx - wx) ** 2 + (cy - wy) ** 2;
-            if (dd < d1) { d2 = d1; bx = ax; by = ay; d1 = dd; ax = cx; ay = cy; } else if (dd < d2) { d2 = dd; bx = cx; by = cy; } }
-          const e = (d2 - d1) / (2 * (Math.hypot(bx - ax, by - ay) || 1)), zz = Math.min(1, z * 2.2);
-          const w = zz * (.6 + .9 * (vn(mx / 7, my / 7, 79) * .5 + .5) + .35 * vn(mx / 1.4, my / 1.4, 81));
-          if (w > .15 && e < w + 2.5) {
-            const round = 1 - ss(w, w + 1.4, e), spall = vn(mx / 3, my / 3, 83) > .3 ? 1 - ss(w, w + 2.5, e) : 0;
-            hgt[p] -= mm * (.8 * round + .5 * spall) * zz; { const k = 1 - .18 * spall * zz; alb[3 * p] *= k; alb[3 * p + 1] *= k; alb[3 * p + 2] *= k; }
-            if (e < w) { const k = ss(w, w * .4, e), dc = .85 + .3 * hs(i, j, 85);
-              hgt[p] = hgt[p] * (1 - k) + (-mm * 1.9 + mm * .4 * vn(mx * 1.5, my * 1.5, 87)) * k;
-              alb[3 * p] += (52 * dc - alb[3 * p]) * k; alb[3 * p + 1] += (44 * dc - alb[3 * p + 1]) * k; alb[3 * p + 2] += (35 * dc - alb[3 * p + 2]) * k; }
-            // moss: in the joints, spilling a little over the plate edges where it's wettest
-            const moss = ss(.0, .4, fbm(mx / 16, my / 16, 3, 89) + .35 * vn(mx * 1.4, my * 1.4, 91) + .25 * zz) * (1 - ss(w * .6, w + 1.8, e));
-            if (moss > .02) { const mc = .72 + .5 * (vn(mx * 2.6, my * 2.6, 93) * .5 + .5), yl = vn(mx / 5, my / 5, 95) > .4 ? .35 : 0;
-              alb[3 * p] += ((58 + 60 * yl) * mc - alb[3 * p]) * moss; alb[3 * p + 1] += ((82 + 30 * yl) * mc - alb[3 * p + 1]) * moss; alb[3 * p + 2] += ((30 + 10 * yl) * mc - alb[3 * p + 2]) * moss;
-              hgt[p] += mm * .9 * moss * (vn(mx * 3.2, my * 3.2, 97) * .5 + .6); }
-          }
-          dusty[p] = Math.max(dusty[p], zz * .5);
-        }
-      }
+      // moss in the plates' joints: in patches, not a continuous green line, spilling a little over the edges
+      { const mz = MZ[4 * p] / 255; if (mz) { const moss = mz * ss(.05, .4, fbm(mx / 12, my / 12, 3, 89) + .3 * vn(mx * 1.4, my * 1.4, 91));
+        if (moss > .02) { const mc = .72 + .5 * (vn(mx * 2.6, my * 2.6, 93) * .5 + .5), yl = vn(mx / 5, my / 5, 95) > .4 ? .35 : 0;
+          alb[3 * p] += ((58 + 60 * yl) * mc - alb[3 * p]) * moss; alb[3 * p + 1] += ((82 + 30 * yl) * mc - alb[3 * p + 1]) * moss; alb[3 * p + 2] += ((30 + 10 * yl) * mc - alb[3 * p + 2]) * moss;
+          hgt[p] += mm * .7 * moss * (vn(mx * 3.2, my * 3.2, 97) * .5 + .6); } } }
     }
 
     // ---- occlusion: the height blurred over ~2 mm (two box passes) ----
@@ -3052,52 +3048,53 @@
         x.strokeStyle = `rgba(230,225,180,${.14 + .1 * bl.lift})`; x.lineWidth = Math.max(.35, bl.w * .14); x.beginPath(); pts.slice(1, 8).forEach(([px, py], m) => m ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
       }
     };
-    // broadleaf plantain, the weed that lives in pavement cracks: oval leaves on short stalks, parallel veins that meet
-    // at the tip, each blade folded a little along its midrib (one half toward the sun), cupped (darker at the rim), older
-    // outer leaves yellowing and spotted, young ones small, bright and on top
+    // the wide-leaf weed (owner: keep the first shape, just more real): a dandelion-type rosette of notched lances. Same
+    // leaves as before (same random draws); on top, in each leaf: the half facing the sun lighter (leaves fold up along the
+    // midrib), a darker curled rim, a midrib wide at the base and sunk in a groove, faint side veins into each lobe,
+    // blotchy colour, brown scorch on the edges of the dry ones, dust
     const rosette = (X0, Y0, n, sc) => {
-      const leaves = []; for (let b = 0; b < n; b++) { const age = VR(), len = (16 + 26 * age + 6 * VR()) * mmC * sc;
-        leaves.push({ a: b * 2.39996 + VR() * .3, len, w: len * (.5 + .14 * VR()), age, hue: VR() }); }
-      leaves.sort((p1, p2) => p2.age - p1.age);                 // old (long) ones underneath
-      const geo = lf => { const ca = Math.cos(lf.a), sa = Math.sin(lf.a), P = (u, v) => [X0 + ca * u - sa * v, Y0 + sa * u + ca * v], L = lf.len;
-        const half = t => t < .26 ? lf.w * .045 * (1 + t * 2) : lf.w * .5 * Math.sin(Math.PI * Math.min(1, (t - .26) / .74 * .98 + .02)) ** .72 * (1 - .18 * (t - .26)) * (1 + .03 * Math.sin(t * 23 + lf.a * 5));
-        return { P, L, half, ca, sa }; };
-      const outline = (lf, ox, oy) => { const { P, L, half } = geo(lf); x.beginPath(); let q = P(0, 0); x.moveTo(q[0] + ox, q[1] + oy);
-        for (let m = 1; m <= 40; m++) { const t = m / 40; q = P(t * L, half(t)); x.lineTo(q[0] + ox, q[1] + oy); }
-        for (let m = 40; m >= 0; m--) { const t = m / 40; q = P(t * L, -half(t)); x.lineTo(q[0] + ox, q[1] + oy); } x.closePath(); };
-      for (const [a, o2] of [[.2, 3.4], [.28, 1.6]]) { x.fillStyle = `rgba(10,8,6,${a})`; for (const lf of leaves) { outline(lf, o2 * .8 * mmC * sc, o2 * mmC * sc); x.fill(); } }
-      const rgb = (c, k = 1, al = 1) => `rgba(${c.map(v => Math.round(v * k)).join(",")},${al})`;
+      const VR2 = rng(733), leaves = []; for (let b = 0; b < n; b++) leaves.push({ a: b / n * 6.283 + VR() * .5, len: (12 + 26 * VR()) * mmC * sc, w: (9 + 5 * VR()) * mmC * sc, dry: VR() < .2 });
+      const leaf = (lf, ox, oy) => { const ca = Math.cos(lf.a), sa = Math.sin(lf.a), P = (u, v) => [X0 + ox + ca * u - sa * v, Y0 + oy + sa * u + ca * v], L = lf.len;
+        const half = (t, sd) => lf.w * .5 * Math.sin(Math.PI * Math.min(1, t * .95)) ** .9 * t ** .35 * (1 - .38 * Math.max(0, Math.sin(t * 4 * Math.PI + sd * .7 + lf.a)) ** 4);
+        x.beginPath(); let q = P(0, 0); x.moveTo(q[0], q[1]);
+        for (let m = 1; m <= 32; m++) { const t = m / 32; q = P(t * L, half(t, 1)); x.lineTo(q[0], q[1]); }
+        for (let m = 32; m >= 0; m--) { const t = m / 32; q = P(t * L, -half(t, -1)); x.lineTo(q[0], q[1]); }
+        x.closePath(); return { a0: P(0, 0), a1: P(L * .9, 0), P, L, half, ca, sa }; };
+      for (const [a, o2] of [[.22, 3.2], [.3, 1.8]]) { x.fillStyle = `rgba(10,8,6,${a})`; for (const lf of leaves) { leaf(lf, o2 * .8 * mmC * sc, o2 * mmC * sc); x.fill(); } }
       for (const lf of leaves) {
-        const { P, L, half, ca, sa } = geo(lf), young = 1 - lf.age, base = [44 + 22 * young + 10 * lf.hue, 70 + 30 * young, 30 + 8 * young], yel = lf.age > .72 ? (lf.age - .72) / .28 : 0;
-        const col = base.map((v, c) => v + ([128, 112, 52][c] - v) * yel * .55);
-        outline(lf, 0, 0); x.fillStyle = rgb(col); x.fill();
+        const { a0, a1, P, L, half, ca, sa } = leaf(lf, 0, 0), g = x.createLinearGradient(a0[0], a0[1], a1[0], a1[1]), lit = .9 + .25 * Math.max(0, -ca * .5 - sa * .6);
+        const C = lf.dry ? [[84, 74, 40], [128, 108, 62]] : [[40, 58, 26], [70, 92, 42]]; g.addColorStop(0, `rgb(${C[0].map(v => v * lit | 0)})`); g.addColorStop(1, `rgb(${C[1].map(v => v * lit | 0)})`);
+        x.fillStyle = g; x.fill();
         x.save(); x.clip();
-        // fold: the half facing the sun is lighter
-        const lit = (-sa) * -.6 + ca * -.8, side = lit > 0 ? 1 : -1;
+        // blotches: leaves are never one even green
+        for (let m = 0; m < 4; m++) { const t = .2 + VR2() * .75, q = P(t * L, (VR2() - .5) * 1.2 * half(t, 1)), r = lf.w * (.25 + .3 * VR2()), gg = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], r), lt = VR2() < .5;
+          gg.addColorStop(0, lt ? "rgba(150,170,90,.16)" : "rgba(10,24,6,.18)"); gg.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = gg; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
+        // the fold: the half that faces the sun is lighter
+        const lit2 = (-sa) * -.6 + ca * -.8, side = lit2 > 0 ? 1 : -1;
         for (const sd of [1, -1]) { x.beginPath(); let q = P(-2, 0); x.moveTo(q[0], q[1]); q = P(L + 2, 0); x.lineTo(q[0], q[1]); q = P(L + 2, sd * lf.w); x.lineTo(q[0], q[1]); q = P(-2, sd * lf.w); x.lineTo(q[0], q[1]); x.closePath();
-          x.fillStyle = sd === side ? `rgba(255,255,220,${.07 + .08 * Math.abs(lit)})` : `rgba(0,10,0,${.1 + .1 * Math.abs(lit)})`; x.fill(); }
-        // cupped: the rim curls down and goes darker
-        outline(lf, 0, 0); x.strokeStyle = "rgba(14,24,8,.32)"; x.lineWidth = lf.w * .2; x.stroke(); x.strokeStyle = "rgba(14,24,8,.25)"; x.lineWidth = lf.w * .07; x.stroke();
-        // parallel veins: they leave the stalk together and meet again at the tip
+          x.fillStyle = sd === side ? `rgba(240,250,200,${.06 + .07 * Math.abs(lit2)})` : `rgba(0,12,0,${.1 + .1 * Math.abs(lit2)})`; x.fill(); }
+        // side veins: from the midrib out into each lobe, angled toward the tip
         x.lineCap = "round";
-        for (const k of [-.72, -.42, .42, .72]) { x.beginPath(); for (let m = 0; m <= 30; m++) { const t = .27 + m / 30 * .71, q = P(t * L, k * half(t) * (1 - .25 * (t - .27))); m ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
-          x.strokeStyle = `rgba(14,26,8,.28)`; x.lineWidth = Math.max(.6, lf.w * .028); x.stroke(); x.strokeStyle = `rgba(214,226,170,${.16 + .1 * young})`; x.lineWidth = Math.max(.35, lf.w * .012); x.stroke(); }
-        // the midrib: a pale raised channel, wide at the stalk
-        x.beginPath(); for (let m = 0; m <= 20; m++) { const q = P(m / 20 * L * .97, 0); m ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
-        x.strokeStyle = `rgba(210,222,160,${.3 + .15 * young})`; x.lineWidth = Math.max(.6, lf.w * .05); x.stroke();
-        // age: brown spots and a dry, torn tip on the old ones
-        if (lf.age > .55) for (let m = 0; m < 3 + lf.age * 4; m++) { const t = .35 + VR() * .6, q = P(t * L, (VR() - .5) * 1.4 * half(t)), r = (.6 + 1.6 * VR()) * mmC * sc, g = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], r);
-          g.addColorStop(0, "rgba(92,64,30,.55)"); g.addColorStop(.6, "rgba(120,96,44,.35)"); g.addColorStop(1, "rgba(120,96,44,0)"); x.fillStyle = g; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
-        if (lf.age > .8) { const q = P(L, 0), r = lf.w * .5, g = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], r); g.addColorStop(0, "rgba(150,124,70,.85)"); g.addColorStop(1, "rgba(150,124,70,0)"); x.fillStyle = g; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
-        // dust settled on it
-        for (let m = 0; m < lf.len * lf.w / 30; m++) { const t = .3 + VR() * .7, q = P(t * L, (VR() - .5) * 2 * half(t)); x.fillStyle = `rgba(${VR() < .5 ? "190,180,160" : "60,52,40"},.35)`; x.fillRect(q[0], q[1], .6, .6); }
+        for (let m = 1; m <= 6; m++) { const t = m / 7.2; for (const sd of [1, -1]) { const q0 = P(t * L, 0), t1 = Math.min(.98, t + .1), q1 = P(t1 * L, sd * half(t1, sd) * .8);
+          x.beginPath(); x.moveTo(q0[0], q0[1]); x.quadraticCurveTo(...P((t + .06) * L, sd * half(t, sd) * .35), q1[0], q1[1]);
+          x.strokeStyle = "rgba(12,26,6,.22)"; x.lineWidth = Math.max(.5, lf.w * .03); x.stroke(); x.strokeStyle = lf.dry ? "rgba(214,196,140,.18)" : "rgba(200,220,150,.16)"; x.lineWidth = Math.max(.3, lf.w * .012); x.stroke(); } }
+        // scorch: the dry ones brown from the edges in
+        if (lf.dry) { x.lineJoin = "round"; leaf(lf, 0, 0); x.strokeStyle = "rgba(110,78,36,.55)"; x.lineWidth = lf.w * .28; x.stroke(); }
+        // the rim curls under: darker toward the edge
+        leaf(lf, 0, 0); x.strokeStyle = "rgba(12,22,6,.3)"; x.lineWidth = lf.w * .16; x.stroke();
+        // dust
+        for (let m = 0; m < lf.len * lf.w / 25; m++) { const t = .25 + VR2() * .75, q = P(t * L, (VR2() - .5) * 2 * half(t, 1)); x.fillStyle = VR2() < .6 ? "rgba(196,186,164,.32)" : "rgba(50,44,34,.3)"; x.fillRect(q[0], q[1], .6, .6); }
         x.restore();
-        outline(lf, 0, 0); x.strokeStyle = "rgba(16,26,8,.55)"; x.lineWidth = .45; x.stroke();
+        leaf(lf, 0, 0); x.strokeStyle = "rgba(20,30,10,.45)"; x.lineWidth = .5; x.stroke();
+        // midrib: a pale rib, wide at the base and thinning out, with a shadowed groove beside it
+        for (let m = 0; m < 8; m++) { const t0 = m / 8 * .9, t1 = (m + 1) / 8 * .9, q0 = P(t0 * L, 0), q1 = P(t1 * L, 0), wd = Math.max(.4, lf.w * .1 * (1 - t0 * .85));
+          x.beginPath(); x.moveTo(q0[0] + ca * 0 - sa * wd * .45, q0[1] + ca * wd * .45); x.lineTo(q1[0] - sa * wd * .45, q1[1] + ca * wd * .45); x.strokeStyle = "rgba(10,22,6,.3)"; x.lineWidth = wd * .6; x.stroke();
+          x.beginPath(); x.moveTo(q0[0], q0[1]); x.lineTo(q1[0], q1[1]); x.strokeStyle = lf.dry ? "rgba(206,186,130,.6)" : "rgba(194,212,146,.55)"; x.lineWidth = wd; x.stroke(); }
       }
-      x.fillStyle = "rgba(70,74,40,.95)"; x.beginPath(); x.arc(X0, Y0, 1.6 * mmC * sc, 0, 6.283); x.fill();
+      x.fillStyle = "rgba(60,52,30,.9)"; x.beginPath(); x.arc(X0, Y0, 2.2 * mmC * sc, 0, 6.283); x.fill();
     };
     if (long) { const yb = band.c - LW / 2; let jb = crack.findIndex(q => q[1] < yb + 4 * mmC); if (jb < 0) jb = 0; const a = crack[jb];
-      grass(a[0], a[1], 26, 1); grass(...ptAt(.3).slice(0, 2), 9, .6); rosette(...ptAt(.62).slice(0, 2), 9, .8); grass(...ptAt(.84).slice(0, 2), 6, .45); }
+      grass(a[0], a[1], 26, 1); grass(...ptAt(.3).slice(0, 2), 9, .6); rosette(...ptAt(.62).slice(0, 2), 11, .75); grass(...ptAt(.84).slice(0, 2), 6, .45); }
     else { grass(...ptAt(.36).slice(0, 2), 20, .8); rosette(...ptAt(.72).slice(0, 2), 8, .75); grass(...ptAt(.12).slice(0, 2), 6, .45); }
     x.restore();
 
