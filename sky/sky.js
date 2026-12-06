@@ -85,7 +85,7 @@
     float dith(){ return (hash(gl_FragCoord.xy + uSeed) - .5) / 255. * 1.5; }`;
 
   const SUNSET = HEAD + `
-    uniform vec2 uSun; uniform float uSr, uCov;
+    uniform vec2 uSun; uniform float uSr, uCov, uCalm;
     // distant ridges: top edge (css px from the top) at x
     float ridge(float x, float base, float amp, float f, float o){ return base - amp * (fbm3(vec2(x * f + o, o)) * 1.25 - .2); }
     void main(){
@@ -107,7 +107,7 @@
       // crepuscular rays: a few broad shafts of light and cloud shadow fanning up from under the horizon
       float ang = atan(d.x, -d.y);
       float ray = fbm3(vec2(ang * 4. + uSeed, 3.1)) - .45;
-      c *= 1. + .55 * ray * smoothstep(2., 10., th) * exp(-th / 32.) * step(0., e);
+      c *= 1. + .55 * (1. - .7 * uCalm) * ray * smoothstep(2., 10., th) * exp(-th / 32.) * step(0., e);
       // two cloud decks seen in perspective, lit from below by a sun that's already under the horizon
       if (e > .12) {
         float a = clamp((p.x - W * .5) * deg, -80., 80.);
@@ -127,7 +127,7 @@
         // high cirrus: long thin streaks, higher, so they hold the light longest
         float D2 = 3. / tan(radians(e)); vec2 q2 = vec2(D2 * tan(radians(a)) * .3, D2 * .45);
         float f2 = fbm(vec2(q2.x * .5 + q2.y * .3, q2.y * 4.) + 7.3 + uSeed);
-        float ci = smoothstep(.6, .82, f2) * smoothstep(8., 26., e) * exp(-D2 / 50.) * .45;
+        float ci = smoothstep(.6, .82, f2) * smoothstep(8., 26., e) * exp(-D2 / 50.) * .45 * (1. - .4 * uCalm);
         vec3 ciCol = mix(vec3(1.25, .55, .36), vec3(.95, .46, .66), smoothstep(10., 70., th)) * (1.15 - .55 * eN);
         c = mix(c, ciCol + vec3(1., .6, .3) * exp(-th / 12.) * .7, ci);
         // the low deck: undersides on fire away from the sun, dark slate with burning edges toward it
@@ -138,7 +138,8 @@
         vec3 cc = mix(shade, fire, lit * (1. - .55 * thick) + .15);
         cc = mix(cc, vec3(.13, .06, .09), near * (.3 + .7 * thick));
         cc += vec3(1.4, .75, .32) * near * rim * 2.4;
-        c = mix(c, cc, cl * .96);
+        cc = mix(cc, mix(c, cc, .55) + (cc - c) * .0, uCalm * .35);   // calm: the deck sits back into the sky
+        c = mix(c, cc, cl * .96 * (1. - .25 * uCalm));
       }
       // haze toward the horizon
       c = mix(c, hor * 1.05 + vec3(1., .55, .2) * g * .5, exp(-max(e, 0.) / 1.6) * .55);
@@ -307,7 +308,7 @@
         sky: { astro, now, stars: A.stars, moonReady: !!(A.moon && A.relief), drawMoon, bvRGB } }) || null;
     } else if (SK.name === "sunset") {
       const sun = [w * (w < 700 ? .74 : .79), h * .962 + Math.max(16, Math.min(34, h * .03)) * .15], sr = Math.max(16, Math.min(34, h * .03));
-      gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uCov"), Q.get("clouds") === "few" ? .13 : 0);   // owner, Dec 6: a version with fewer clouds, ?sky=sunset&clouds=few
+      gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr); gl.uniform1f(u("uCov"), Q.get("clouds") === "few" ? .13 : Q.get("clouds") === "calm" ? .2 : 0); gl.uniform1f(u("uCalm"), Q.get("clouds") === "calm" ? 1 : 0);   // calm (owner, Dec 6: "give me calmer sunset"): fewer clouds, softer rays, fainter cirrus, the deck less contrasty; few = fewer clouds only
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
       light = { x: sun[0], y: sun[1] };
     } else if (HAZES[SK.name]) {
