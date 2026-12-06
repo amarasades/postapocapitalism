@@ -3025,24 +3025,52 @@
         x.strokeStyle = `rgba(230,225,180,${.14 + .1 * bl.lift})`; x.lineWidth = Math.max(.35, bl.w * .14); x.beginPath(); pts.slice(1, 8).forEach(([px, py], m) => m ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
       }
     };
+    // broadleaf plantain, the weed that lives in pavement cracks: oval leaves on short stalks, parallel veins that meet
+    // at the tip, each blade folded a little along its midrib (one half toward the sun), cupped (darker at the rim), older
+    // outer leaves yellowing and spotted, young ones small, bright and on top
     const rosette = (X0, Y0, n, sc) => {
-      const leaves = []; for (let b = 0; b < n; b++) leaves.push({ a: b / n * 6.283 + VR() * .5, len: (12 + 26 * VR()) * mmC * sc, w: (9 + 5 * VR()) * mmC * sc, dry: VR() < .2 });
-      const leaf = (lf, ox, oy) => { const ca = Math.cos(lf.a), sa = Math.sin(lf.a), P = (u, v) => [X0 + ox + ca * u - sa * v, Y0 + oy + sa * u + ca * v], L = lf.len;
-        // a smooth lance with soft notches down each side (a dandelion's, rounded off), widest past the middle
-        const half = (t, sd) => lf.w * .5 * Math.sin(Math.PI * Math.min(1, t * .95)) ** .9 * t ** .35 * (1 - .38 * Math.max(0, Math.sin(t * 4 * Math.PI + sd * .7 + lf.a)) ** 4);
-        x.beginPath(); let q = P(0, 0); x.moveTo(q[0], q[1]);
-        for (let m = 1; m <= 24; m++) { const t = m / 24; q = P(t * L, half(t, 1)); x.lineTo(q[0], q[1]); }
-        for (let m = 24; m >= 0; m--) { const t = m / 24; q = P(t * L, -half(t, -1)); x.lineTo(q[0], q[1]); }
-        x.closePath(); return [P(0, 0), P(L * .9, 0)]; };
-      for (const [a, o2] of [[.22, 3.2], [.3, 1.8]]) { x.fillStyle = `rgba(10,8,6,${a})`; for (const lf of leaves) { leaf(lf, o2 * .8 * mmC * sc, o2 * mmC * sc); x.fill(); } }
-      for (const lf of leaves) { const [a0, a1] = leaf(lf, 0, 0), g = x.createLinearGradient(a0[0], a0[1], a1[0], a1[1]), lit = .9 + .25 * Math.max(0, -Math.cos(lf.a) * .5 - Math.sin(lf.a) * .6);
-        const C = lf.dry ? [[84, 74, 40], [128, 108, 62]] : [[40, 58, 26], [70, 92, 42]]; g.addColorStop(0, `rgb(${C[0].map(v => v * lit | 0)})`); g.addColorStop(1, `rgb(${C[1].map(v => v * lit | 0)})`);
-        x.fillStyle = g; x.fill(); x.strokeStyle = "rgba(20,30,10,.35)"; x.lineWidth = .5; x.stroke();
-        x.strokeStyle = lf.dry ? "rgba(200,180,130,.5)" : "rgba(196,214,150,.45)"; x.lineWidth = Math.max(.5, lf.w * .08); x.beginPath(); x.moveTo(a0[0], a0[1]); x.lineTo(a1[0], a1[1]); x.stroke(); }
-      x.fillStyle = "rgba(60,52,30,.9)"; x.beginPath(); x.arc(X0, Y0, 2.2 * mmC * sc, 0, 6.283); x.fill();
+      const leaves = []; for (let b = 0; b < n; b++) { const age = VR(), len = (16 + 26 * age + 6 * VR()) * mmC * sc;
+        leaves.push({ a: b * 2.39996 + VR() * .3, len, w: len * (.5 + .14 * VR()), age, hue: VR() }); }
+      leaves.sort((p1, p2) => p2.age - p1.age);                 // old (long) ones underneath
+      const geo = lf => { const ca = Math.cos(lf.a), sa = Math.sin(lf.a), P = (u, v) => [X0 + ca * u - sa * v, Y0 + sa * u + ca * v], L = lf.len;
+        const half = t => t < .26 ? lf.w * .045 * (1 + t * 2) : lf.w * .5 * Math.sin(Math.PI * Math.min(1, (t - .26) / .74 * .98 + .02)) ** .72 * (1 - .18 * (t - .26)) * (1 + .03 * Math.sin(t * 23 + lf.a * 5));
+        return { P, L, half, ca, sa }; };
+      const outline = (lf, ox, oy) => { const { P, L, half } = geo(lf); x.beginPath(); let q = P(0, 0); x.moveTo(q[0] + ox, q[1] + oy);
+        for (let m = 1; m <= 40; m++) { const t = m / 40; q = P(t * L, half(t)); x.lineTo(q[0] + ox, q[1] + oy); }
+        for (let m = 40; m >= 0; m--) { const t = m / 40; q = P(t * L, -half(t)); x.lineTo(q[0] + ox, q[1] + oy); } x.closePath(); };
+      for (const [a, o2] of [[.2, 3.4], [.28, 1.6]]) { x.fillStyle = `rgba(10,8,6,${a})`; for (const lf of leaves) { outline(lf, o2 * .8 * mmC * sc, o2 * mmC * sc); x.fill(); } }
+      const rgb = (c, k = 1, al = 1) => `rgba(${c.map(v => Math.round(v * k)).join(",")},${al})`;
+      for (const lf of leaves) {
+        const { P, L, half, ca, sa } = geo(lf), young = 1 - lf.age, base = [44 + 22 * young + 10 * lf.hue, 70 + 30 * young, 30 + 8 * young], yel = lf.age > .72 ? (lf.age - .72) / .28 : 0;
+        const col = base.map((v, c) => v + ([128, 112, 52][c] - v) * yel * .55);
+        outline(lf, 0, 0); x.fillStyle = rgb(col); x.fill();
+        x.save(); x.clip();
+        // fold: the half facing the sun is lighter
+        const lit = (-sa) * -.6 + ca * -.8, side = lit > 0 ? 1 : -1;
+        for (const sd of [1, -1]) { x.beginPath(); let q = P(-2, 0); x.moveTo(q[0], q[1]); q = P(L + 2, 0); x.lineTo(q[0], q[1]); q = P(L + 2, sd * lf.w); x.lineTo(q[0], q[1]); q = P(-2, sd * lf.w); x.lineTo(q[0], q[1]); x.closePath();
+          x.fillStyle = sd === side ? `rgba(255,255,220,${.07 + .08 * Math.abs(lit)})` : `rgba(0,10,0,${.1 + .1 * Math.abs(lit)})`; x.fill(); }
+        // cupped: the rim curls down and goes darker
+        outline(lf, 0, 0); x.strokeStyle = "rgba(14,24,8,.32)"; x.lineWidth = lf.w * .2; x.stroke(); x.strokeStyle = "rgba(14,24,8,.25)"; x.lineWidth = lf.w * .07; x.stroke();
+        // parallel veins: they leave the stalk together and meet again at the tip
+        x.lineCap = "round";
+        for (const k of [-.72, -.42, .42, .72]) { x.beginPath(); for (let m = 0; m <= 30; m++) { const t = .27 + m / 30 * .71, q = P(t * L, k * half(t) * (1 - .25 * (t - .27))); m ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
+          x.strokeStyle = `rgba(14,26,8,.28)`; x.lineWidth = Math.max(.6, lf.w * .028); x.stroke(); x.strokeStyle = `rgba(214,226,170,${.16 + .1 * young})`; x.lineWidth = Math.max(.35, lf.w * .012); x.stroke(); }
+        // the midrib: a pale raised channel, wide at the stalk
+        x.beginPath(); for (let m = 0; m <= 20; m++) { const q = P(m / 20 * L * .97, 0); m ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
+        x.strokeStyle = `rgba(210,222,160,${.3 + .15 * young})`; x.lineWidth = Math.max(.6, lf.w * .05); x.stroke();
+        // age: brown spots and a dry, torn tip on the old ones
+        if (lf.age > .55) for (let m = 0; m < 3 + lf.age * 4; m++) { const t = .35 + VR() * .6, q = P(t * L, (VR() - .5) * 1.4 * half(t)), r = (.6 + 1.6 * VR()) * mmC * sc, g = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], r);
+          g.addColorStop(0, "rgba(92,64,30,.55)"); g.addColorStop(.6, "rgba(120,96,44,.35)"); g.addColorStop(1, "rgba(120,96,44,0)"); x.fillStyle = g; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
+        if (lf.age > .8) { const q = P(L, 0), r = lf.w * .5, g = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], r); g.addColorStop(0, "rgba(150,124,70,.85)"); g.addColorStop(1, "rgba(150,124,70,0)"); x.fillStyle = g; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); }
+        // dust settled on it
+        for (let m = 0; m < lf.len * lf.w / 30; m++) { const t = .3 + VR() * .7, q = P(t * L, (VR() - .5) * 2 * half(t)); x.fillStyle = `rgba(${VR() < .5 ? "190,180,160" : "60,52,40"},.35)`; x.fillRect(q[0], q[1], .6, .6); }
+        x.restore();
+        outline(lf, 0, 0); x.strokeStyle = "rgba(16,26,8,.55)"; x.lineWidth = .45; x.stroke();
+      }
+      x.fillStyle = "rgba(70,74,40,.95)"; x.beginPath(); x.arc(X0, Y0, 1.6 * mmC * sc, 0, 6.283); x.fill();
     };
     if (long) { const yb = band.c - LW / 2; let jb = crack.findIndex(q => q[1] < yb + 4 * mmC); if (jb < 0) jb = 0; const a = crack[jb];
-      grass(a[0], a[1], 26, 1); grass(...ptAt(.3).slice(0, 2), 9, .6); rosette(...ptAt(.62).slice(0, 2), 11, .75); grass(...ptAt(.84).slice(0, 2), 6, .45); }
+      grass(a[0], a[1], 26, 1); grass(...ptAt(.3).slice(0, 2), 9, .6); rosette(...ptAt(.62).slice(0, 2), 9, .8); grass(...ptAt(.84).slice(0, 2), 6, .45); }
     else { grass(...ptAt(.36).slice(0, 2), 20, .8); rosette(...ptAt(.72).slice(0, 2), 8, .75); grass(...ptAt(.12).slice(0, 2), 6, .45); }
     x.restore();
 

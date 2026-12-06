@@ -1,0 +1,143 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#1b1a19;font:500 15px "Inter Tight",system-ui,sans-serif;color:#eee}
+.row{display:flex;gap:24px;padding:24px}
+figure{margin:0} canvas{display:block;width:600px;height:600px;border-radius:2px}
+figcaption{margin-top:10px;font-size:15px} figcaption b{font-weight:700} figcaption span{opacity:.6;display:block;font-size:13px;margin-top:3px;max-width:600px}
+</style></head><body><div class="row" id="row"></div><script>
+const S = 600, D = 2, cw = S * D, ch = S * D, N = cw * ch, mmC = 2.2, mm = mmC * D; // the letter's scale on desktop
+const rng = seed => { let a = seed >>> 0 || 1; return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); };
+const hs = (i, j, c) => { let h = (i * 374761393 + j * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vn = (x, y, c) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hs(i, j, c), b = hs(i + 1, j, c), d = hs(i, j + 1, c), e = hs(i + 1, j + 1, c); return 2 * (a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy) - 1; };
+const fbm = (x, y, o, c) => { let t = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { t += a * vn(x * f, y * f, c + i); a *= .5; f *= 2.07; } return t; };
+const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = cl((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+
+// light a height field (canvas px) + albedo: upper-left sun, normals, shadow march, occlusion, optional gloss with a warm sky in it
+function light(hgt, alb, gloss, o = {}) {
+  const amb = o.amb ?? .45, shK = o.sh ?? .35, aoK = o.ao ?? .35;
+  const blur = new Float32Array(hgt), tmp = new Float32Array(N), br = Math.round(2 * mm);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < ch; j++) { let a = 0; const r = j * cw; for (let i = -br; i <= br; i++) a += blur[r + Math.min(cw - 1, Math.max(0, i))];
+      for (let i = 0; i < cw; i++) { tmp[r + i] = a / (2 * br + 1); a += blur[r + Math.min(cw - 1, i + br + 1)] - blur[r + Math.max(0, i - br)]; } }
+    for (let i = 0; i < cw; i++) { let a = 0; for (let j = -br; j <= br; j++) a += tmp[Math.min(ch - 1, Math.max(0, j)) * cw + i];
+      for (let j = 0; j < ch; j++) { blur[j * cw + i] = a / (2 * br + 1); a += tmp[Math.min(ch - 1, j + br + 1) * cw + i] - tmp[Math.max(0, j - br) * cw + i]; } }
+  }
+  const Ln = Math.hypot(-.5, -.6, .62), lx = -.5 / Ln, ly = -.6 / Ln, lz = .62 / Ln, hn = Math.hypot(lx, ly, lz + 1);
+  const sdx = lx / Math.hypot(lx, ly), sdy = ly / Math.hypot(lx, ly), slope = lz / Math.hypot(lx, ly), STEP = [1, 2, 3.5, 5.5, 8, 11, 15].map(v => v * mm * .5);
+  const at = (i, j) => hgt[Math.min(ch - 1, Math.max(0, j)) * cw + Math.min(cw - 1, Math.max(0, i))];
+  const img = new ImageData(cw, ch), d = img.data;
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
+    const h = hgt[p], gx = (at(i + 1, j) - at(i - 1, j)) * .5, gy = (at(i, j + 1) - at(i, j - 1)) * .5, nl = Math.hypot(gx, gy, 1), nx = -gx / nl, ny = -gy / nl, nz = 1 / nl;
+    const dif = Math.max(0, nx * lx + ny * ly + nz * lz);
+    let sh = 0; for (const t of STEP) { const e = at(Math.round(i + sdx * t), Math.round(j + sdy * t)) - h - t * slope; if (e > sh) sh = e; }
+    sh = cl(sh / (.5 * mm));
+    const ao = 1 - cl((blur[p] - h) / (1.1 * mm)) * aoK, L = (amb + (1 - amb) * dif / lz) * (1 - shK * sh) * ao;
+    let r = alb[3 * p] * L, g = alb[3 * p + 1] * L, b = alb[3 * p + 2] * L;
+    if (gloss) { const gl = gloss[p] / 255; if (gl) {
+      // a wet-looking tar film: a sharp sun glint, and the orange sky in it at grazing angles
+      // the orange sky reflected in it, brighter toward the top; a sun glint on every ripple that faces it
+      const sp = Math.pow(Math.max(0, (nx * lx + ny * ly + nz * (lz + 1)) / hn), 40) * 255 * 2.2, sky = .55 + .45 * (1 - j / ch) * (1 - .4 * i / cw), k = gl * (1 - .6 * sh);
+      r += (sp + 22 * sky) * k; g += (sp + 14 * sky) * k; b += (sp + 10 * sky) * k; } }
+    const X = i / cw, Y = j / ch, vg = 1.04 - .1 * Math.hypot(X * .8, Y * 1.0);
+    d[4 * p] = r * vg; d[4 * p + 1] = g * vg; d[4 * p + 2] = b * vg; d[4 * p + 3] = 255;
+  }
+  return img;
+}
+// stamp an angular chip: returns per-pixel callback with t (0 at the rim, 1 in the core)
+function chip(R, cx, cy, r, el, fn) {
+  const nv = 5 + Math.floor(R() * 4), rot = R() * 6.283, vx = [], vy = [];
+  for (let n = 0; n < nv; n++) { const a = (n + .25 + R() * .5) / nv * 6.283, rr = r * (.78 + R() * .34), px = Math.cos(a) * rr, py = Math.sin(a) * rr * el;
+    vx.push(cx + px * Math.cos(rot) - py * Math.sin(rot)); vy.push(cy + px * Math.sin(rot) + py * Math.cos(rot)); }
+  const ex = [], ey = [], eo = []; for (let n = 0; n < nv; n++) { const m = (n + 1) % nv, dx = vx[m] - vx[n], dy = vy[m] - vy[n], L = Math.hypot(dx, dy) || 1; ex.push(dy / L); ey.push(-dx / L); eo.push((dy * vx[n] - dx * vy[n]) / L); }
+  const rin = r * el * .7;
+  for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(ch - 1, Math.ceil(cy + r + 1)); y++) for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(cw - 1, Math.ceil(cx + r + 1)); x++) {
+    let dd = -1e9; for (let n = 0; n < nv; n++) { const e = ex[n] * x + ey[n] * y - eo[n]; if (e > dd) dd = e; } if (dd < 0) fn(y * cw + x, Math.min(1, -dd / rin), x, y); }
+}
+const STONES = [[124, 121, 116], [104, 103, 100], [76, 76, 78], [156, 151, 142], [132, 114, 100], [112, 104, 92], [182, 177, 168], [96, 88, 80]];
+
+// ---------- A. RAVELLED: the binder has weathered away; what's left is the stone, loose chips and empty sockets ----------
+function ravelled() {
+  const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), R = rng(17);
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) { const mx = i / mm, my = j / mm, g = vn(mx * 2.5, my * 2.5, 3), sand = hs(i, j, 5);
+    // the old binder, oxidised to a dusty brown-grey, eroded low and rough
+    hgt[p] = mm * (-.9 + .25 * g + .3 * fbm(mx / 6, my / 6, 3, 7)) + (sand > .75 ? mm * .15 : 0);
+    const l = .95 + .12 * g + (sand > .82 ? .5 * (sand - .82) / .18 : 0) - (sand < .06 ? .3 : 0), w = 1 + .06 * fbm(mx / 30, my / 30, 3, 9);
+    alb[3 * p] = 86 * l * w; alb[3 * p + 1] = 81 * l * w; alb[3 * p + 2] = 74 * l * w; }
+  // sockets: where a stone has already gone, a smooth cup with grit at the bottom
+  for (let n = 0, M = N * .1 / (Math.PI * (3.4 * mm) ** 2); n < M; n++) { const cx = R() * cw, cy = R() * ch, r = (2.4 + 2.4 * R()) * mm;
+    chip(R, cx, cy, r, .65 + .35 * R(), (p, t) => { const h = -mm * (.9 + 1.3 * Math.sqrt(t)); if (h < hgt[p]) { hgt[p] = h; const k = .55 + .2 * hs(p, 1, 11); alb[3 * p] *= k; alb[3 * p + 1] *= k; alb[3 * p + 2] *= k; } }); }
+  // the aggregate, well proud of what's left of the binder, clean faces
+  const put = (r, emb, loose) => { const col = STONES[Math.floor(R() * STONES.length)], tone = .85 + .3 * R(), ht = r * (.4 + .3 * R()) + (loose ? mm * .6 : 0), base = loose ? -mm * .3 : -mm * emb;
+    chip(R, R() * cw, R() * ch, r, .6 + .4 * R(), (p, t, x, y) => { const h = base + ht * (1 - (1 - t) ** 2); if (h <= hgt[p]) return; hgt[p] = h;
+      const dust = (1 - t) * .35 + (loose ? 0 : .1), gr = 1 + .12 * (hs(x, y, 13) - .5); for (let c = 0; c < 3; c++) alb[3 * p + c] = col[c] * tone * gr * (1 - dust) + [120, 112, 100][c] * dust; }); };
+  for (let n = 0, M = N * .48 / (Math.PI * (4 * mm) ** 2 * .7); n < M; n++) put((2.4 + 3.4 * R() ** 1.5) * mm, .2, false);
+  for (let n = 0, M = N * .22 / (Math.PI * (1.3 * mm) ** 2 * .7); n < M; n++) put((.6 + 1.6 * R()) * mm, .1, false);
+  for (let n = 0; n < 14; n++) put((2 + 3 * R()) * mm, 0, true);   // a few loose ones lying on top
+  return light(hgt, alb, null, { amb: .4, sh: .45, ao: .4 });
+}
+
+// ---------- B. BLEEDING CHIP SEAL: one size of chip rolled into tar; in the summer the tar rose and flooded the wheel path ----------
+function chipseal() {
+  const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), gloss = new Uint8Array(N), R = rng(29);
+  // tar level: low where the chips still stand clear, risen and glossy along a band (where tyres pressed the chips down)
+  const tar = (i, j) => { const mx = i / mm, my = j / mm, band = ss(70, 20, Math.abs((mx - my * .35) - 150 + 18 * fbm(my / 60, 1, 3, 3))); return mm * (-.7 + 1.75 * band + .3 * fbm(mx / 25, my / 25, 4, 5) * band) + mm * .5 * vn(mx / 7, my / 7, 8) * band; };
+  const T = new Float32Array(N);
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) { T[p] = tar(i, j); hgt[p] = -mm * .8 + .2 * mm * vn(i / mm * 2, j / mm * 2, 7); alb[3 * p] = 46; alb[3 * p + 1] = 45; alb[3 * p + 2] = 44; }
+  // chips: one grade (6–10 mm), packed by dart throwing so they nest without stacking, lying flat side up
+  const pts = [], cell = 9 * mm, grid = new Map(), key = (a, b) => a + "," + b;
+  for (let tries = 0; tries < 400000; tries++) { const x = R() * cw, y = R() * ch, r = (3.4 + 1.8 * R()) * mm, gx = Math.floor(x / cell), gy = Math.floor(y / cell); let ok = true;
+    for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const q of grid.get(key(gx + a, gy + b)) || []) if (Math.hypot(q[0] - x, q[1] - y) < (q[2] + r) * .7) { ok = false; break; }
+    if (!ok) continue; pts.push([x, y, r]); const k = key(gx, gy); (grid.get(k) || grid.set(k, []).get(k)).push([x, y, r]); }
+  for (const [x, y, r] of pts) { const col = STONES[Math.floor(R() * 6)], tone = .85 + .25 * R(), ht = r * (.32 + .12 * R());
+    const tx = (R() - .5) * .45, ty = (R() - .5) * .45;   // crushed chips lie on a broken face: a flat top, tilted, sharp rim
+    chip(R, x, y, r, .7 + .3 * R(), (p, t, px, py) => { const h = ht * ss(0, .3, t) + (tx * (px - x) + ty * (py - y)) * ss(0, .3, t) - mm * .2; if (h <= hgt[p]) return; hgt[p] = h; const gr = 1 + .1 * (hs(px, py, 13) - .5), coat = (1 - t) * .5;
+      for (let c = 0; c < 3; c++) alb[3 * p + c] = (col[c] * tone * gr) * (1 - coat) + 44 * coat; }); }
+  // the tar fills up to its level: under it everything is black and glossy, with a meniscus round each chip it touches
+  for (let p = 0; p < N; p++) { const dd = T[p] - hgt[p]; if (dd > -mm * .25) { const k = ss(-mm * .25, mm * .15, dd); hgt[p] = Math.max(hgt[p], T[p] - (1 - k) * mm * .25);
+      const tc = 16 + 5 * hs(p, 3, 17); for (let c = 0; c < 3; c++) alb[3 * p + c] += (tc - alb[3 * p + c]) * k; gloss[p] = 255 * k * ss(-.5 * mm, .3 * mm, T[p]); }
+    else if (hgt[p] < -mm * .3) { const k = .6; alb[3 * p] = 50 * k + 30; alb[3 * p + 1] = 48 * k + 29; alb[3 * p + 2] = 46 * k + 28; } }
+  return light(hgt, alb, gloss, { amb: .42, sh: .4, ao: .35 });
+}
+
+// ---------- C. ALLIGATOR: an old dense mix, dark but bleached, broken by fatigue into big plates; the joints have opened, soil and moss in them ----------
+function plates() {
+  const hgt = new Float32Array(N), alb = new Uint8ClampedArray(N * 3), R = rng(41), cs = 95 * mm, J = new Float32Array(N), ID = new Float32Array(N);
+  // 1. the joints: a voronoi of big cells (fatigue cracking runs 10-30 cm a cell), warped so no edge is straight, plus a few
+  //    secondary cracks that start on a joint and die out inside a plate
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
+    const mx = i / mm, my = j / mm, wx = i + fbm(mx / 25, my / 25, 4, 3) * 9 * mm, wy = j + fbm(mx / 25 + 9, my / 25, 4, 5) * 9 * mm;
+    const gx = Math.floor(wx / cs), gy = Math.floor(wy / cs); let d1 = 1e18, d2 = 1e18, ax = 0, ay = 0, bx = 0, by = 0, id = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = gx + a, Y = gy + b, px = (X + .15 + .7 * hs(X, Y, 1)) * cs, py = (Y + .15 + .7 * hs(X, Y, 2)) * cs, dd = (px - wx) ** 2 + (py - wy) ** 2;
+      if (dd < d1) { d2 = d1; bx = ax; by = ay; d1 = dd; ax = px; ay = py; id = hs(X, Y, 3); } else if (dd < d2) { d2 = dd; bx = px; by = py; } }
+    const L = Math.hypot(bx - ax, by - ay) || 1; J[p] = (d2 - d1) / (2 * L) / mm; ID[p] = id;
+  }
+  // 2. the surface: binder with the aggregate showing through where traffic wore it, bleached grey
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) { const mx = i / mm, my = j / mm, g = vn(mx * 2, my * 2, 7), sand = hs(i, j, 9);
+    hgt[p] = mm * (-.25 + .1 * g) + (sand > .8 ? mm * .1 : 0); const l = (.94 + .1 * ID[p] + .06 * fbm(mx / 40, my / 40, 3, 11)) * (1 + .08 * g + (sand > .88 ? .4 : 0));
+    alb[3 * p] = 84 * l; alb[3 * p + 1] = 83 * l; alb[3 * p + 2] = 81 * l; }
+  for (let n = 0, M = N * .55 / (Math.PI * (2.6 * mm) ** 2 * .7); n < M; n++) { const col = STONES[Math.floor(R() * STONES.length)], tone = .8 + .25 * R(), r = (1.2 + 3.4 * R() ** 1.8) * mm, ht = r * (.18 + .14 * R()), coat = .35 + .5 * R();
+    chip(R, R() * cw, R() * ch, r, .6 + .4 * R(), (p, t, x, y) => { const h = ht * (1 - (1 - t) ** 2) - mm * .15; if (h <= hgt[p]) return; hgt[p] = h; const e2 = ss(.3, .9, t) * (1 - coat);
+      for (let c = 0; c < 3; c++) alb[3 * p + c] = alb[3 * p + c] * (1 - e2) + col[c] * tone * e2; }); }
+  // 3. open the joints: a ragged break, the edges rounded down and spalled; soil at the bottom, moss along the wettest ones
+  for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
+    const mx = i / mm, my = j / mm, e = J[p], w = .7 + 1.6 * (vn(mx / 14, my / 14, 13) * .5 + .5) + .5 * vn(mx / 1.5, my / 1.5, 15);
+    if (e > w + 4) continue;
+    const spall = vn(mx / 4, my / 4, 17) > .3 ? (1 - ss(w, w + 3.5, e)) : 0, round = 1 - ss(w, w + 1.6, e);
+    hgt[p] -= mm * (1.1 * round + .7 * spall); { const k = 1 - .2 * spall; alb[3 * p] *= k; alb[3 * p + 1] *= k; alb[3 * p + 2] *= k; }
+    if (e < w) { const k = ss(w, w * .45, e), soil = [54, 45, 36];
+      hgt[p] = hgt[p] * (1 - k) + (-mm * 2.4 + mm * .5 * fbm(mx, my, 2, 19)) * k;
+      for (let c = 0; c < 3; c++) alb[3 * p + c] = alb[3 * p + c] * (1 - k) + soil[c] * (.85 + .3 * hs(i, j, 21)) * k;
+      const moss = ss(.05, .45, fbm(mx / 18, my / 18, 3, 23) + .3 * vn(mx * 1.6, my * 1.6, 25)) * ss(w, w * .3, e);
+      if (moss) { const mc = .75 + .45 * (vn(mx * 3, my * 3, 27) * .5 + .5); alb[3 * p] += (58 * mc - alb[3 * p]) * moss; alb[3 * p + 1] += (80 * mc - alb[3 * p + 1]) * moss; alb[3 * p + 2] += (32 * mc - alb[3 * p + 2]) * moss;
+        hgt[p] += mm * .9 * moss * (vn(mx * 3.5, my * 3.5, 29) * .5 + .5); } }
+  }
+  return light(hgt, alb, null, { amb: .5, sh: .4, ao: .35 });
+}
+
+const V = [["A. Ravelled", "The binder has worn away. Stones stand proud, a few lie loose, and empty sockets show where others went.", ravelled],
+  ["B. Bleeding chip seal", "One size of chip rolled into tar. In the heat the tar rose and flooded a band: black, glossy, with the orange sky in it.", chipseal],
+  ["C. Alligator plates", "An old dense mix, bleached grey, broken by fatigue into big plates. The joints have opened up: spalled edges, soil and moss in them.", plates]];
+for (const [t, sub, fn] of V) { const f = document.createElement("figure"), c = document.createElement("canvas"); c.width = cw; c.height = ch; c.getContext("2d").putImageData(fn(), 0, 0);
+  f.append(c); const fc = document.createElement("figcaption"); fc.innerHTML = `<b>${t}</b><span>${sub}</span>`; f.append(fc); document.getElementById("row").append(f); }
+document.body.dataset.done = 1;
+</script></body></html>
