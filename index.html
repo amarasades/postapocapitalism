@@ -432,6 +432,7 @@
   .paper.slab-3 { --edge-g: linear-gradient(#dfe2e3, #9a9fa2 22%, #7d8285 70%, #5b6063); }
   .paper.slab-1 { background-color: #c49a68; box-shadow: 0 44px 60px -26px rgba(40,15,5,.75); }
   .paper.slab-2 { background-color: #b0ada2; box-shadow: 0 44px 60px -26px rgba(40,15,5,.75); }
+  .paper.slab-3 .num { display: none; }   /* the lab bench: the evidence tent says "02" */
   .paper.slab-3 { background-color: #a9acae; box-shadow: 0 44px 60px -26px rgba(30,15,10,.75); }
 
   .paper.desk, .paper.slab { position: relative; }
@@ -2778,6 +2779,194 @@ window.GCACHE = (() => {
     } };
   })();
 
+  /* ---------- LAB: desk 6 only (owner, Dec 6: "rethink the steel desk to put things that make sense on a steel desk").
+     the steel bench is where the recovered letter is examined, so its props are a forensic bench's, not a drafting
+     desk's: an ABFO No. 2 L-scale at the letter's corner (the photo scale every evidence shot has), a stand magnifier
+     resting on the scale that really magnifies what's under it (the steel and the scale's millimetres, remapped per
+     pixel with a little barrel and colour fringe at the rim, and the bright spot it focuses into its own shadow), a
+     yellow evidence tent "02", and fine-tip stainless tweezers put down beside the text. all at the letter's scale
+     (1 unit = 1 mm, the sheet 175 mm across, PENCIL's pxmm), lit from the upper left, shadows only on the steel. no
+     mat, lamp, knife, clips or pencil here; desks 1–5 are untouched. ---------- */
+  let LABBG = null;   // the steel itself (the card's background as a bitmap), for what the magnifier shows
+  const LAB = (x, L, c, PX, PT) => {
+    const { M, one } = L, mm = M.w * (4 / 5.2) / 175, R2 = rng(61);
+    // the sheet's open footprint inside the mark (measured on the open pose, the same at both layouts)
+    const S = { l: M.x + M.w * .14, r: M.x + M.w * .88, t: M.y + M.h * .13, b: M.y + M.h * .855 };
+    const sdir = (px, py) => { const dx = px - LX, dy = py - LY, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; };
+    // a soft shadow of any path, on the steel only (the shape pushed off-canvas, its shadow brought back)
+    const shade = (path, blur, a) => { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.translate(-1e4, 0);
+      x.shadowColor = `rgba(10,12,16,${a})`; x.shadowBlur = blur * K; x.shadowOffsetX = 1e4 * K; x.shadowOffsetY = 0; x.fillStyle = "#000"; x.beginPath(); path(); x.fill(); x.restore(); };
+    const inMM = (px, py, a, f) => at(x, px, py, a, () => { x.scale(mm, mm); f(); });
+    const hp = .5 / mm;   // half a pixel, in mm
+    const vig = () => { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();   // build()'s fall-off, for the magnifier's own picture
+      const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H); x.restore(); };
+
+    // ---- the ABFO No. 2 scale: an L of matte white plastic, legs 100 mm, 18 mm wide, 1 mm thick. mm ticks along the
+    // outer edges, cm numbered, black/white bars along the inner edges, three distortion circles. origin = the outer corner
+    const LW = 18, LL = 100, sg = 4 * mm, ox = S.l - LW * mm - sg, oy = S.b + LW * mm + sg, la = one ? -.025 : -.018;
+    const Lpath = () => { x.moveTo(0, 0); x.lineTo(LL, 0); x.lineTo(LL, -LW); x.lineTo(LW, -LW); x.lineTo(LW, -LL); x.lineTo(0, -LL); x.closePath(); };
+    const drawScale = () => {
+    { const [sx, sy] = sdir(ox, oy);
+      shade(() => inMM(ox + sx * 1.6 * mm, oy + sy * 1.6 * mm, la, Lpath), 2.2 * mm, .5);
+      shade(() => inMM(ox + sx * .5 * mm, oy + sy * .5 * mm, la, Lpath), .8 * mm, .55); }
+    inMM(ox, oy, la, () => {
+      x.save(); x.beginPath(); Lpath(); x.clip();
+      x.fillStyle = "#ecebe6"; x.fillRect(-1, -LL - 1, LL + 2, LL + 2);
+      let g = x.createLinearGradient(0, -LL, LL, 0); g.addColorStop(0, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(120,118,112,.16)"); x.fillStyle = g; x.fillRect(-1, -LL - 1, LL + 2, LL + 2);
+      for (let i = 0; i < 900; i++) { const px = R2() * LL, py = -R2() * LL; x.fillStyle = R2() < .5 ? "rgba(90,88,80,.08)" : "rgba(255,255,255,.18)"; x.fillRect(px, py, .25 + R2() * .3, .25 + R2() * .3); }
+      const ink = "#141416", tw = Math.max(.14, hp * .9);
+      x.fillStyle = ink;
+      for (let i = 1; i < LL; i++) { const l = i % 10 === 0 ? 5 : i % 5 === 0 ? 3.4 : 2; x.fillRect(i - tw / 2, -l, tw, l); if (i >= LW || true) x.fillRect(0, -i - tw / 2, l, tw); }
+      x.font = `600 2.7px "Chakra Petch", "Inter Tight", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      for (let i = 1; i < 10; i++) { x.fillText(String(i), i * 10, -6.9); x.save(); x.translate(6.9, -i * 10); x.rotate(Math.PI / 2); x.fillText(String(i), 0, 0); x.restore(); }
+      // the bars: alternating 10 mm black/white along both inner edges, a thin black rule outside them
+      for (let i = 0; i < 9; i++) { if (i % 2 === 0) { x.fillRect(LW + i * 9.1, -LW, 9.1, 3); x.fillRect(LW - 3, -LW - (i + 1) * 9.1, 3, 9.1); } }
+      x.fillRect(LW, -LW + 3, LL - LW - 1.5, .3); x.fillRect(LW - 3.3, -LL + 1.5, .3, LL - LW - 1.5);
+      // the three circles: at the corner and at each leg's end
+      for (const [cx, cy] of [[LW / 2 + .5, -LW / 2 - .5], [LL - 7.5, -10.2], [10.2, -LL + 7.5]]) {
+        x.beginPath(); x.arc(cx, cy, 3.4, 0, 7); x.fill(); x.fillStyle = "#ecebe6"; x.beginPath(); x.arc(cx, cy, 2.5, 0, 7); x.fill();
+        x.fillStyle = ink; x.beginPath(); x.arc(cx, cy, .55, 0, 7); x.fill(); }
+      x.font = `600 2px "Chakra Petch", "Inter Tight", sans-serif`; x.textAlign = "left";
+      x.fillText("ABFO  No. 2", 24, -11.6); x.textAlign = "right"; x.fillText("mm", LL - 14, -11.6);
+      x.save(); x.translate(11.6, -24); x.rotate(-Math.PI / 2); x.textAlign = "right"; x.fillText("REF 2133-02", 0, 0); x.restore();
+      // a little wear: a couple of scuffs and a fingerprint-ish smudge near the corner
+      g = x.createRadialGradient(30, -8, 0, 30, -8, 9); g.addColorStop(0, "rgba(110,105,96,.12)"); g.addColorStop(1, "rgba(110,105,96,0)"); x.fillStyle = g; x.fillRect(20, -18, 20, 18);
+      x.restore();
+      // its 1 mm edge: lit along the top-left, in shade along the bottom-right
+      x.lineJoin = "round"; x.lineWidth = Math.max(.35, hp * 1.6);
+      x.strokeStyle = "rgba(60,58,54,.55)"; x.beginPath(); x.moveTo(0, 0); x.lineTo(LL, 0); x.lineTo(LL, -LW); x.stroke();
+      x.beginPath(); x.moveTo(LW, -LW); x.lineTo(LW, -LL); x.stroke();
+      x.strokeStyle = "rgba(255,255,255,.9)"; x.beginPath(); x.moveTo(LL, -LW); x.lineTo(LW, -LW); x.moveTo(LW, -LL); x.lineTo(0, -LL); x.lineTo(0, 0); x.stroke();
+    });
+
+    };
+    drawScale();
+
+    // ---- the tent: a folded yellow evidence marker "02", seen from above: two sloped faces meeting at the ridge. the
+    // face toward the light is the brighter one, and its number reads upside down (its top is at the ridge)
+    const tent = (cx, cy, a) => {
+      const TW = 52, D = 16, TH = 30, face = Math.hypot(D, TH), [sx, sy] = sdir(cx, cy), ca = Math.cos(-a), sa = Math.sin(-a);
+      const lsx = (sx * ca - sy * sa) * TH * .85, lsy = (sx * sa + sy * ca) * TH * .85;   // the ridge's shadow, in the tent's own frame
+      const pts = [[-TW / 2, -D], [TW / 2, -D], [TW / 2, D], [-TW / 2, D], [-TW / 2 + lsx, lsy], [TW / 2 + lsx, lsy]];
+      const hull = (() => { const p = pts.slice().sort((u, v) => u[0] - v[0] || u[1] - v[1]), cr = (o, u, v) => (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
+        const lo = [], up = []; for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+        for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); })();
+      shade(() => inMM(cx, cy, a, () => { hull.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); }), 2.2 * mm, .5);
+      shade(() => inMM(cx, cy, a, () => x.rect(-TW / 2, -D, TW, 2 * D)), 1 * mm, .35);
+      inMM(cx, cy, a, () => {
+        const faceDraw = (top) => {
+          const y0 = top ? -D : 0, g = x.createLinearGradient(0, y0, 0, y0 + D);
+          if (top) { g.addColorStop(0, "#ffe04d"); g.addColorStop(1, "#ffea7a"); } else { g.addColorStop(0, "#b98b06"); g.addColorStop(1, "#c99a0a"); }
+          x.fillStyle = g; x.beginPath(); x.roundRect(-TW / 2, y0, TW, D, top ? [1, 1, 0, 0] : [0, 0, 1, 1]); x.fill();
+          // the number and the face's printed rule, foreshortened (the face is tipped ~62° away from us)
+          x.save(); x.translate(0, y0 + D / 2); x.scale(1, D / face); if (top) x.rotate(Math.PI);
+          x.fillStyle = top ? "rgba(18,16,12,.92)" : "rgba(14,12,8,.95)"; x.font = `800 23px "Inter Tight", Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+          x.fillText("02", 0, 1.2);
+          x.fillRect(-TW / 2 + 2.5, face / 2 - 3.6, TW - 5, .7);
+          for (let i = 0; i <= 40; i++) { const l = i % 10 === 0 ? 2.2 : i % 5 === 0 ? 1.5 : .9; x.fillRect(-20 + i - .12, face / 2 - 3.6 - l, .24, l); }
+          x.restore();
+          // plastic: a few scuffs and a little grime on the lower edge
+          for (let i = 0; i < 7; i++) { const px = (R2() - .5) * TW * .9, py = y0 + R2() * D, l = 1 + R2() * 4; x.strokeStyle = `rgba(${R2() < .5 ? "255,255,240" : "80,60,0"},${.12 + R2() * .15})`; x.lineWidth = .12; x.beginPath(); x.moveTo(px, py); x.lineTo(px + l, py + (R2() - .5) * .8); x.stroke(); }
+        };
+        faceDraw(true); faceDraw(false);
+        // the fold: a bright rounded ridge, its far side falling into shade
+        let g = x.createLinearGradient(0, -.9, 0, .9); g.addColorStop(0, "rgba(255,248,200,0)"); g.addColorStop(.45, "rgba(255,252,230,.9)"); g.addColorStop(.55, "rgba(120,86,0,.55)"); g.addColorStop(1, "rgba(120,86,0,0)");
+        x.fillStyle = g; x.fillRect(-TW / 2, -.9, TW, 1.8);
+        x.lineWidth = Math.max(.3, hp * 1.4); x.strokeStyle = "rgba(255,250,220,.75)"; x.beginPath(); x.moveTo(-TW / 2 + .4, -D + .3); x.lineTo(TW / 2 - .4, -D + .3); x.stroke();
+        x.strokeStyle = "rgba(90,64,0,.55)"; x.beginPath(); x.moveTo(-TW / 2 + .4, D - .3); x.lineTo(TW / 2 - .4, D - .3); x.moveTo(TW / 2 - .3, -D + .5); x.lineTo(TW / 2 - .3, D - .5); x.stroke();
+      });
+    };
+    if (one) tent(S.r - 24 * mm, S.t - 20 * mm, .05); else tent(S.l - 18, S.t - 34, -.09);
+
+    // ---- the tweezers: stainless, fine tips, 120 mm. lying on the lower arm, so the top arm rises toward the tips and
+    // its shadow walks away from it; a band of cross serrations at the grip, brushed lengthwise
+    const tweezers = (px, py, a) => {
+      const TL = 120, hw = t => t < 48 ? 4.6 : t < 112 ? 4.6 - (t - 48) / 64 * 4.05 : .55 - (t - 112) / 8 * .45;
+      const outline = (lift) => { const n = 60, top = [], bot = [];
+        for (let i = 0; i <= n; i++) { const t = 4.6 + (TL - 4.6) * i / n, w = hw(t), h = lift ? 1.6 + Math.pow(Math.max(0, t - 30) / 90, 1.3) * 8 : 0; top.push([t, -w, h]); bot.push([t, w, h]); }
+        return { top, bot }; };
+      const [sx, sy] = sdir(px, py), ca = Math.cos(-a), sa = Math.sin(-a), lx = (sx * ca - sy * sa) * .85, ly = (sx * sa + sy * ca) * .85;
+      const trace = (o, sh) => { const P = q => [q[0] + (sh ? lx * q[2] : 0), q[1] + (sh ? ly * q[2] : 0)];
+        const h0 = sh ? 1.6 : 0; x.moveTo(...P(o.top[0])); o.top.forEach(q => x.lineTo(...P(q))); for (let i = o.bot.length - 1; i >= 0; i--) x.lineTo(...P(o.bot[i]));
+        x.arc(4.6 + (sh ? lx * h0 : 0), sh ? ly * h0 : 0, 4.6, Math.PI / 2, Math.PI * 1.5); };
+      const O = outline(true);
+      shade(() => inMM(px, py, a, () => trace(O, true)), 2.4 * mm, .4);       // the raised top arm's shadow
+      shade(() => inMM(px, py, a, () => trace(outline(false), false)), .9 * mm, .5);   // the lower arm, flat on the steel
+      inMM(px, py, a, () => {
+        x.save(); x.beginPath(); trace(O, false); x.clip();
+        // a strip of steel with rolled edges: the edge toward the light is bright, the far edge dark
+        let g = x.createLinearGradient(0, -4.6, 0, 4.6);
+        g.addColorStop(0, "#f4f6f8"); g.addColorStop(.12, "#b9bec4"); g.addColorStop(.3, "#9aa0a7"); g.addColorStop(.55, "#c3c8cd"); g.addColorStop(.8, "#8b9097"); g.addColorStop(.92, "#5d6168"); g.addColorStop(1, "#3c3f44");
+        x.fillStyle = g; x.fillRect(-1, -6, TL + 2, 12);
+        // the top arm climbs toward the tips: it turns a little toward the light there
+        g = x.createLinearGradient(0, 0, TL, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.7, "rgba(255,255,255,.1)"); g.addColorStop(1, "rgba(255,255,255,.22)"); x.fillStyle = g; x.fillRect(0, -6, TL, 12);
+        for (let i = 0; i < 140; i++) { const yy = (R2() - .5) * 9, t0 = R2() * TL, l = 4 + R2() * 30; x.fillStyle = R2() < .5 ? `rgba(255,255,255,${.08 + R2() * .14})` : `rgba(30,34,40,${.06 + R2() * .1})`; x.fillRect(t0, yy, l, .12 + R2() * .1); }
+        // the grip: fine cross serrations, a groove either side of the band
+        for (let t = 52; t < 80; t += .75) { x.fillStyle = "rgba(25,28,32,.45)"; x.fillRect(t, -5, .3, 10); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(t + .32, -5, .2, 10); }
+        x.fillStyle = "rgba(20,22,26,.5)"; x.fillRect(51, -5, .35, 10); x.fillRect(80.2, -5, .35, 10);
+        x.restore();
+        // the spot weld at the back, where the two arms are joined
+        x.fillStyle = "rgba(40,44,50,.35)"; x.beginPath(); x.ellipse(6.5, 0, 2.4, 2, 0, 0, 7); x.fill();
+        x.strokeStyle = "rgba(20,22,26,.55)"; x.lineWidth = Math.max(.2, hp); x.beginPath(); trace(O, false); x.stroke();
+        // the lower arm: a sliver of it shows past the far edge near the tips, where the arms part
+        x.save(); x.beginPath(); for (let t = 70; t <= 118; t += 2) { const w = hw(t); x[t === 70 ? "moveTo" : "lineTo"](t, w); } for (let t = 118; t >= 70; t -= 2) { const w = hw(t); x.lineTo(t + .4, w + .35 * (t - 70) / 48); } x.closePath();
+        x.fillStyle = "#4c5057"; x.fill(); x.restore();
+      });
+    };
+    if (one) tweezers(W - 34, L.T.y + L.T.h + 52, Math.PI + .07); else tweezers(L.T.x + L.T.w * .9, L.T.y + L.T.h + 66, Math.PI + .045);
+
+    // ---- the stand magnifier, resting on the scale's bottom leg: a lens in a black ring on a clear acrylic skirt,
+    // standing at its focal height. the lens shows what's under it ×2.6 (more at the rim, with a little colour
+    // fringe), and focuses a bright spot into the middle of its own shadow
+    const loupe = (cx, cy) => {
+      const RL = 17, RB = 20.2, RS = 22, HS = 13, m0 = 2.6, [sx, sy] = sdir(cx, cy), ox2 = sx * HS * .85 * mm, oy2 = sy * HS * .85 * mm;
+      // what's under the lens: the steel (once it's drawn) and the scale, drawn again at the lens's magnification (so
+      // the millimetres stay sharp), then remapped per pixel: a little barrel toward the rim and a colour fringe
+      const r = RL * mm, ms = m0 * .8, rs = r / ms + 2, Ks = K * m0, SW = Math.ceil(2 * rs * Ks) + 2, sc = document.createElement("canvas"); sc.width = sc.height = SW;
+      const sxx = sc.getContext("2d"); sxx.setTransform(Ks, 0, 0, Ks, -(cx - rs) * Ks, -(cy - rs) * Ks);
+      if (LABBG) sxx.drawImage(LABBG, 0, 0, W, H);
+      { const x0 = x, K0 = K; x = sxx; K = Ks; try { vig(); drawScale(); } finally { x = x0; K = K0; } }
+      const si = sxx.getImageData(0, 0, SW, SW).data, So = Math.ceil(2 * r * K) + 2, src = document.createElement("canvas"); src.width = src.height = So;
+      let g; const ox3 = src.getContext("2d"), out = ox3.createImageData(So, So), d = out.data, C = r * K, X0 = cx - r, Y0 = cy - r;
+      const smp = (u, v, ch) => { u = Math.max(0, Math.min(SW - 1.001, u)); v = Math.max(0, Math.min(SW - 1.001, v)); const i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = (j * SW + i) * 4 + ch;
+        return (si[o] * (1 - fu) + si[o + 4] * fu) * (1 - fv) + (si[o + SW * 4] * (1 - fu) + si[o + SW * 4 + 4] * fu) * fv; };
+      for (let j = 0; j < So; j++) for (let i = 0; i < So; i++) {
+        const dx = (i + .5 - C) / K, dy = (j + .5 - C) / K, q = Math.hypot(dx, dy) / r; if (q > 1.03) continue;
+        const o = (j * So + i) * 4, base = m0 * (1 - .2 * q * q * q);   // barrel: less magnified toward the rim, so the rim crowds in
+        for (let ch = 0; ch < 3; ch++) { const m = base * (1 + (ch - 1) * .03 * q * q); d[o + ch] = smp((rs + dx / m) * Ks, (rs + dy / m) * Ks, ch); }
+        d[o + 3] = smp((rs + dx / base) * Ks, (rs + dy / base) * Ks, 3);
+      }
+      ox3.putImageData(out, 0, 0);
+      // shadow: the clear skirt shades a little where it stands, the black ring casts a soft band, and the lens
+      // gathers the light it passes into a bright spot in the middle of it
+      shade(() => x.arc(cx + ox2 * .5, cy + oy2 * .5, RS * mm, 0, 7), 2.6 * mm, .2);
+      shade(() => { x.arc(cx + ox2, cy + oy2, RB * mm, 0, 7); x.moveTo(cx + ox2 + RL * mm, cy + oy2); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7, true); }, 3.2 * mm, .32);
+      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
+      g = x.createRadialGradient(cx + ox2, cy + oy2, 0, cx + ox2, cy + oy2, RL * mm * .55);
+      g.addColorStop(0, "rgba(255,250,232,.5)"); g.addColorStop(.3, "rgba(255,248,230,.18)"); g.addColorStop(1, "rgba(255,248,230,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7); x.fill(); x.restore();
+      x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip(); x.drawImage(src, X0, Y0, So / K, So / K);
+      // the glass: a faint cool tint, darker toward the rim, a broad reflection of the room light upper-left, a hot spot
+      g = x.createRadialGradient(cx, cy, r * .55, cx, cy, r); g.addColorStop(0, "rgba(40,60,70,0)"); g.addColorStop(1, "rgba(20,30,40,.32)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
+      g = x.createRadialGradient(cx - r * .38, cy - r * .42, 0, cx - r * .38, cy - r * .42, r * .7); g.addColorStop(0, "rgba(255,255,255,.3)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
+      x.fillStyle = "rgba(255,255,255,.75)"; x.beginPath(); x.ellipse(cx - r * .45, cy - r * .5, r * .13, r * .07, -.7, 0, 7); x.fill();
+      g = x.createRadialGradient(cx, cy, r * .78, cx, cy, r); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.7, "rgba(255,255,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.save(); x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, -.1, Math.PI * .65); x.closePath(); x.fillStyle = g; x.fill(); x.restore();   // the rim's inner refraction, far side
+      x.restore();
+      // the black ring holding the lens
+      x.save(); x.beginPath(); x.arc(cx, cy, RB * mm, 0, 7); x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, 7, true);
+      g = x.createLinearGradient(cx - RB * mm, cy - RB * mm, cx + RB * mm, cy + RB * mm); g.addColorStop(0, "#55585e"); g.addColorStop(.35, "#232428"); g.addColorStop(1, "#0d0e10"); x.fillStyle = g; x.fill("evenodd");
+      x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = Math.max(.5, .25 * mm); x.beginPath(); x.arc(cx, cy, RB * mm - .4, Math.PI * .95, Math.PI * 1.75); x.stroke();
+      x.strokeStyle = "rgba(0,0,0,.7)"; x.beginPath(); x.arc(cx, cy, r + .3, 0, 7); x.stroke();
+      // the clear skirt below it: a thin ring of acrylic, bright where its edge catches the light
+      x.beginPath(); x.arc(cx, cy, RS * mm, 0, 7); x.moveTo(cx + RB * mm, cy); x.arc(cx, cy, RB * mm, 0, 7, true); x.fillStyle = "rgba(200,220,230,.12)"; x.fill("evenodd");
+      x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = Math.max(.6, .3 * mm); x.beginPath(); x.arc(cx, cy, RS * mm - .5, Math.PI * .9, Math.PI * 1.8); x.stroke();
+      x.strokeStyle = "rgba(30,36,44,.35)"; x.beginPath(); x.arc(cx, cy, RS * mm - .5, -.2, Math.PI * .75); x.stroke();
+      x.restore();
+    };
+    { const ca = Math.cos(la), sa = Math.sin(la), u = 64, v = -1.5; loupe(ox + (u * ca - v * sa) * mm, oy + (u * sa + v * ca) * mm + 4 * mm); }
+  };
+
   const lay = () => {
     const cr = card.getBoundingClientRect(), rel = el => { const b = el.getBoundingClientRect(); return { x: b.left - cr.left, y: b.top - cr.top, w: b.width, h: b.height, r: b.right - cr.left, b: b.bottom - cr.top }; };
     const M = rel(card.querySelector(".mark")), T = rel(card.querySelector(".mark + div")), one = T.y > M.b - 2;
@@ -2791,6 +2980,7 @@ window.GCACHE = (() => {
     if (Math.abs(W - lastW) < 2 && Math.abs(H - lastH) < 2 && cv) return; lastW = W; lastH = H; r = rng(19);
     K = Math.min(2, devicePixelRatio || 1);
     const L = lay(); LX = L.LX; LY = L.LY;
+    if (DESK === 6) { LX = -W * .3; LY = -H * 1.1; }   // the lab bench: room light from the upper left, no lamp
     // 1–3: the walnut, with the lamp's pool and the fall-off into the dark baked in (soft-light reads best on dark wood)
     if (DESK <= 3) {
       const c = document.createElement("canvas"); c.width = Math.round(W * K); c.height = Math.round(H * K);
@@ -2814,6 +3004,7 @@ window.GCACHE = (() => {
       const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
       x.restore();
     }
+    if (DESK === 6) { LAB(x, L, c, PX, PT); if (!cv) { cv = c; card.prepend(c); } return; }
     const { M, T, one } = L;
     // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
     // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
@@ -2831,6 +3022,12 @@ window.GCACHE = (() => {
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(go);
   let t; const later = () => { clearTimeout(t); t = setTimeout(build, 200); };
   addEventListener("resize", later); new ResizeObserver(later).observe(card, { box: "border-box" });   // border-box: the PENCIL module grows the card with padding
+  // desk 6: the magnifier shows the steel under it, so once the steel is drawn (SLAB, maybe later, maybe from GCACHE)
+  // it's decoded from its own bytes (an ImageBitmap: the iPhone nav glass uploads this canvas) and the props redrawn
+  if (DESK === 6 && "MutationObserver" in window && window.createImageBitmap) { let seen = "";
+    const steel = () => { const m = /url\(["']?(.*?)["']?\)$/.exec(card.style.backgroundImage || ""); if (!m || m[1] === seen) return; seen = m[1];
+      fetch(m[1]).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => { if (seen !== m[1]) return; LABBG = bm; lastW = 0; build(); }).catch(() => {}); };
+    new MutationObserver(steel).observe(card, { attributes: true, attributeFilter: ["style"] }); steel(); }
 })();
 </script>
 <script>
@@ -3533,7 +3730,7 @@ window.GCACHE = (() => {
    lights, same direction), casting its shadow on the desk. its own small canvas, so the paper's scene is untouched.
    scale: the sheet is taken as 175 mm wide (a small letter; at A4 scale the pencil read as a toothpick), so the pencil (175 mm, 7 mm across the flats) is the size it would be next
    to it. renders once (and on resize); preserveDrawingBuffer so the iPhone nav glass can copy it */
-const card = document.querySelector(".paper.desk, .paper.slab"), mark = card && card.querySelector(".mark");
+const card = window.DESK_N === 6 ? null : document.querySelector(".paper.desk, .paper.slab"), mark = card && card.querySelector(".mark");   // desk 6 is the lab bench: no pencil
 if (card && mark) (async () => {
   let THREE; try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"); } catch (e) { return; }
   const cv = document.createElement("canvas"); cv.className = "pencil"; cv.setAttribute("aria-hidden", "true"); card.append(cv);
