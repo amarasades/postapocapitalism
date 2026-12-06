@@ -49,6 +49,40 @@
 }
 </script>
 <meta name="theme-color" content="#7a2e14">
+<script>
+// SKY (owner, Dec 6: "I want the whole website to change every time you refresh"): which sky this visit gets.
+// dust = the approved orange sky, untouched (CSS layers on Chromium, the GL copy on iPhone). sunset and night are drawn by
+// one WebGL sky on EVERY browser (stars, moon, sun colours live in the shader), so Chrome runs Safari's path.
+// ?sky=dust|sunset|night forces one, ?sky=random picks one (never the same twice in a row). flip SKY_ROTATE to make the
+// plain URL rotate
+(q => {
+  const SKY_ROTATE = false, LIVE = ["dust", "sunset", "night"];
+  const P = {
+    dust: { stops: [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]] },
+    // the same dying sun, going down: plum overhead, rose, coral, a gold band on the horizon; a bigger, lower, redder disc
+    sunset: { stops: [[0, [104, 40, 86]], [.3, [168, 56, 92]], [.56, [222, 88, 58]], [.82, [238, 128, 58]], [1, [246, 156, 78]]],
+      sun: { disc: [255, 238, 196], rim: [255, 196, 120, .6], glow: [255, 120, 50, .5], w: "min(52vmin, 460px)", x: "30vw", y: "74vh" } },
+    // 2133 at night: no city lights left overhead, so it's full of stars; the horizon still glows (fires, not cities)
+    night: { stops: [[0, [4, 6, 15]], [.32, [10, 16, 40]], [.6, [24, 30, 62]], [.84, [58, 42, 70]], [1, [118, 66, 50]]],
+      sun: { disc: [236, 238, 240], rim: [214, 222, 236, .5], glow: [160, 184, 230, .2], w: "min(17vmin, 140px)", x: "18vw", y: "13vh",
+        maria: [[.33, .45, .19, .15], [.41, .3, .12, .17], [.59, .34, .08, .16], [.65, .47, .1, .15], [.75, .6, .07, .12], [.82, .37, .05, .14], [.47, .7, .06, .08]] },
+      stars: 1, light: 1 }
+  };
+  let name = q.get("sky"), last = "";
+  if (name === "random" || (!name && SKY_ROTATE)) { try { last = localStorage.getItem("pac-sky") || ""; } catch (e) {}
+    const set = LIVE.filter(n => n !== last); name = set[Math.floor(Math.random() * set.length)]; try { localStorage.setItem("pac-sky", name); } catch (e) {} }
+  if (!P[name]) name = "dust";
+  const S = window.SKY = { name, ...P[name], gl: name !== "dust" }, R = document.documentElement, st = R.style;
+  if (!S.gl) return;
+  const hex = c => "#" + c.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""), rgba = c => `rgba(${c.join(",")})`;
+  ["--sky-1", "--sky-2", "--sky-3", "--sky-4", "--haze"].forEach((k, i) => st.setProperty(k, hex(S.stops[i][1])));
+  const u = S.sun; st.setProperty("--sun", hex(u.disc)); st.setProperty("--sun-rim", rgba(u.rim)); st.setProperty("--sun-glow", rgba(u.glow));
+  st.setProperty("--sun-w", u.w); st.setProperty("--sun-x", u.x); st.setProperty("--sun-y", u.y);
+  if (u.maria) st.setProperty("--sun-maria", u.maria.map(([x, y, r, a]) => `radial-gradient(${r * 100}% ${r * 100}% at ${x * 100}% ${y * 100}%, rgba(120,128,146,${a}) 55%, rgba(120,128,146,0))`).join(", "));
+  R.classList.add("sky-" + name); if (S.light) R.classList.add("ink-light");
+  document.querySelector('meta[name="theme-color"]').content = hex(S.stops[0][1]);
+})(new URLSearchParams(location.search));
+</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -66,6 +100,7 @@
     --glass: rgba(255, 240, 220, .2);
     --glass-hi: rgba(255, 245, 230, .42);
     --edge: rgba(255, 245, 230, .5);
+    --ink-rgb: 26, 18, 13;
     --hud: "Chakra Petch", ui-monospace, monospace;
     --sans: "Inter Tight", system-ui, -apple-system, sans-serif;
   }
@@ -84,6 +119,15 @@
   .sun { position: fixed; z-index: -3; pointer-events: none; width: min(34vmin, 300px); aspect-ratio: 1; border-radius: 50%; right: 14vw; top: 20vh;
     background: radial-gradient(circle, var(--sun) 0 58%, rgba(255,226,180,.55) 64%, transparent 72%); filter: blur(1.5px);
     box-shadow: 0 0 120px 60px rgba(255, 190, 120, .35); opacity: .9; }
+  /* the other skies (SKY, top of the page): same sun, their own colours, size and spot (the moon adds its maria) */
+  html.sky-sunset .sun, html.sky-night .sun { width: var(--sun-w); right: var(--sun-x); top: var(--sun-y);
+    background: var(--sun-maria, none), radial-gradient(circle, var(--sun) 0 58%, var(--sun-rim) 64%, transparent 72%); box-shadow: 0 0 120px 60px var(--sun-glow); }
+  html.sky-night .sun { box-shadow: 0 0 70px 30px var(--sun-glow); filter: blur(.6px); }
+  /* sunset: the nav and the info row sit over the plum at the top of the screen: light ink there */
+  html.sky-sunset .nav, html.sky-sunset .hero-meta { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .78); --ink-dim: rgba(241, 233, 223, .56); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; color: var(--ink); }
+  /* night: the words over the sky turn light. the letter's own surface keeps its dark ink (a ground's light ink still wins) */
+  html.ink-light { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .74); --ink-dim: rgba(241, 233, 223, .5); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; }
+  :where(html.ink-light) .paper { --ink: #1a120d; --ink-soft: rgba(26, 18, 13, .7); --ink-dim: rgba(26, 18, 13, .45); --ink-line: rgba(26, 18, 13, .28); --ink-rgb: 26, 18, 13; color: var(--ink); }
   @keyframes roll { to { transform: translateX(170vw); } }
   /* Safari 26 (iOS) ignores theme-color and paints its top and bottom bars with the background-color of a fixed element
      touching that edge. The sky is a gradient with no colour, so it fell back to the body's flat orange. These two strips
@@ -106,7 +150,7 @@
   .glass::before { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: inherit;
     background: var(--rim, none) center / 100% 100% no-repeat; }
   .glsky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -4; pointer-events: none; }
-  html.glbg .sky, html.glbg .sun { visibility: hidden; }
+  html.glbg .sky, html.glbg .sun, html.glsk .sun { visibility: hidden; }
   /* on the GL path the glass doesn't blur the backdrop: re-blurring 7 panels over a canvas that changes every frame was
      the main cost on iPhone */
   html.glbg .glass { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; clip-path: inset(0 round var(--r, 20px)); }
@@ -125,7 +169,7 @@
     background: linear-gradient(to top, rgba(120, 70, 30, .18), transparent 30%); }
   /* the telemetry needs a little more body to stay readable over the orrery */
   .tele { background: linear-gradient(160deg, rgba(255,248,238,.19), rgba(255,240,220,.07) 45%, rgba(255,240,220,.1)); }
-  .bar { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-bottom: 1px solid var(--ink-line); background: rgba(26,18,13,.06); }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-bottom: 1px solid var(--ink-line); background: rgba(var(--ink-rgb), .06); }
   .bar .id { padding-right: 14px; border-right: 1px solid var(--ink-line); color: var(--ink-dim); }
   .bar .sp { flex: 1; }
   /* status lights: steady by default ("Signal live"); .live pulses (a module that's out), .dev is a dim, steady light (still being built) */
@@ -209,7 +253,7 @@
   .bio { position: relative; width: 168px; height: 168px; margin-top: 16px; }
   .bio-k { position: absolute; left: 0; top: -18px; color: var(--ink-dim); font-size: 10px; white-space: nowrap; }
   .bio svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-  .bio .track { stroke: rgba(26,18,13,.13); }
+  .bio .track { stroke: rgba(var(--ink-rgb), .13); }
   .tele:not(.now) .bio .track { stroke: rgba(90,26,8,.16); }
   .bio .fill { transition: stroke-dasharray .6s cubic-bezier(.2,.8,.2,1), stroke .3s; }
   .tele:not(.now) .bio .fill { stroke: #7a1d0a; stroke-linecap: butt; }
@@ -262,14 +306,14 @@
   .mod.empty::after { display: none; }
   .mod.empty .bar { background: transparent; }
   .bay { position: relative; flex: 1; min-height: 150px; margin: 18px 18px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-    --c: rgba(26,18,13,.4); background:
+    --c: rgba(var(--ink-rgb), .4); background:
       linear-gradient(var(--c), var(--c)) 0 0 / 14px 1px, linear-gradient(var(--c), var(--c)) 0 0 / 1px 14px,
       linear-gradient(var(--c), var(--c)) 100% 0 / 14px 1px, linear-gradient(var(--c), var(--c)) 100% 0 / 1px 14px,
       linear-gradient(var(--c), var(--c)) 0 100% / 14px 1px, linear-gradient(var(--c), var(--c)) 0 100% / 1px 14px,
       linear-gradient(var(--c), var(--c)) 100% 100% / 14px 1px, linear-gradient(var(--c), var(--c)) 100% 100% / 1px 14px;
     background-repeat: no-repeat; }
   .bay i { width: 14px; height: 14px; background: linear-gradient(var(--c), var(--c)) center / 14px 1px no-repeat, linear-gradient(var(--c), var(--c)) center / 1px 14px no-repeat; }
-  .bay span { font-size: 9px; letter-spacing: .18em; color: rgba(26,18,13,.5); animation: blink 2.4s infinite; }
+  .bay span { font-size: 9px; letter-spacing: .18em; color: rgba(var(--ink-rgb), .5); animation: blink 2.4s infinite; }
   .mod.empty .mod-body { flex: 0 0 auto; }
   @media (max-width: 640px) {
     .mod.empty { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto 1fr; }
@@ -834,6 +878,12 @@
     });
   }
   orrery(); setInterval(orrery, 1000);
+  // night sky (SKY): the drawings over the sky (solar system, module diagrams) are inked in the light ink, like the words.
+  // 3ngine's dark viewport stays dark
+  if (document.documentElement.classList.contains("ink-light"))
+    document.querySelectorAll('.orbit [fill="#1a120d"], .orbit [stroke="#1a120d"], #modules [fill="#1a120d"], #modules [stroke="#1a120d"]').forEach(e => {
+      if (e.closest("#viz-eng") && e.matches("rect[fill-opacity]")) return;
+      ["fill", "stroke"].forEach(a => { if (e.getAttribute(a) === "#1a120d") e.setAttribute(a, "#f1e9df"); }); });
   // the solar system rises from the bottom-right corner of the first screen: you only see part of it on load
   function placeOrrery() {
     const o = document.querySelector(".orbit"), hr = document.querySelector(".hero").getBoundingClientRect();
@@ -1354,24 +1404,52 @@
         if a frame is late, only the picture inside the bend is a frame old, never the geometry.
      Chromium keeps the CSS sky + real backdrop refraction (LG). preview this path in Chrome with ?glass=gl */
   (() => {
-    if (LG || !window.WebGLRenderingContext || /glass=plain/.test(location.search)) return;
+    // the dust sky on Chromium stays the CSS layers + real refraction. the other skies are drawn here on every browser
+    // (stars, moon), and on Chromium only the sky canvas is made: the panels keep their real refraction over it
+    const SK = window.SKY || { gl: false }, SKYONLY = !!LG;
+    if ((LG && !SK.gl) || !window.WebGLRenderingContext || /glass=plain/.test(location.search)) return;
+    const f3 = c => `vec3(${c.slice(0, 3).map(v => (v / 255).toFixed(4)).join(",")})`, fl = v => (+v).toFixed(4);
+    const SKYGLSL = (() => {   // sky(t) from this visit's gradient stops (the dust stops give the original function)
+      const st = (SK.stops || [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]]);
+      let b = "vec3 sky(float t){ t = clamp(t, 0., 1.);";
+      for (let i = 1; i < st.length; i++) b += (i < st.length - 1 ? ` if (t < ${fl(st[i][0])})` : "") + ` return mix(${f3(st[i - 1][1])}, ${f3(st[i][1])}, (t - ${fl(st[i - 1][0])}) / ${fl(st[i][0] - st[i - 1][0])});`;
+      return b + " }"; })();
+    const SUN = SK.sun || { disc: [255, 241, 214], rim: [255, 226, 180, .55], glow: [255, 190, 120, .35] };
+    const GLOW = SK.name === "night" ? [30, 70] : [60, 120];   // box-shadow spread, blur (as in the CSS)
+    const MARIA = (SUN.maria || []).map(([x, y, r, a]) => `{ float m = clamp((1. - length((p - uSun.xy) / S - vec2(${fl(x - .5)}, ${fl(y - .5)})) / ${fl(r)}) / .45, 0., 1.); dc = mix(dc, vec3(120.,128.,146.)/255., ${fl(a)} * m); }`).join("\n");
     const COMMON = `precision highp float;
       uniform vec2 uVp; uniform vec3 uSun;
       float erf_(float x){ float x2 = x*x, a = .147; float t = sqrt(1. - exp(-x2*(1.2732 + a*x2)/(1. + a*x2))); return x < 0. ? -t : t; }
-      vec3 sky(float t){ t = clamp(t, 0., 1.);
-        vec3 c0=vec3(122.,46.,20.)/255., c1=vec3(185.,89.,42.)/255., c2=vec3(217.,138.,69.)/255., c3=vec3(236.,192.,138.)/255., c4=vec3(243.,220.,184.)/255.;
-        if (t < .28) return mix(c0, c1, t/.28); if (t < .55) return mix(c1, c2, (t-.28)/.27); if (t < .78) return mix(c2, c3, (t-.55)/.23); return mix(c3, c4, (t-.78)/.22); }
+      ${SKYGLSL}
+      float h21(vec2 q){ q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+      // stars: one candidate per 38px cell, most of them faint, fewer toward the glowing horizon and none near the moon
+      vec3 stars(vec2 p){
+        if (${SK.stars ? "false" : "true"}) return vec3(0.);
+        vec3 acc = vec3(0.); float C = 38.;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 cell = floor(p / C) + vec2(float(i), float(j)); float r = h21(cell);
+          if (r < .38) continue;
+          vec2 at = (cell + vec2(h21(cell + 7.1), h21(cell + 3.7))) * C;
+          float b = pow(h21(cell + 1.3), 3.2), rad = .55 + 1.25 * b, d = length(p - at);
+          float a = (.25 + .95 * b) * smoothstep(rad + .7, rad - .5, d);
+          float tint = h21(cell + 9.9);
+          acc += a * (tint < .2 ? vec3(1., .86, .72) : tint > .8 ? vec3(.78, .86, 1.) : vec3(1.));
+        }
+        float t = p.y / uVp.y, dm = length(p - uSun.xy) / max(uSun.z, 1.);
+        return acc * (1. - smoothstep(.4, .82, t)) * smoothstep(.75, 2.2, dm); }
       vec3 scene(vec2 p){
-        vec3 c = sky(p.y / uVp.y);
+        vec3 c = sky(p.y / uVp.y) + stars(p);
         float S = uSun.z, Rs = .5*S, d = length(p - uSun.xy);
-        vec4 glow = vec4(1., 190./255., 120./255., .35 * .5 * (1. - erf_((d - Rs - 60.) / 84.853)));   // box-shadow: spread 60, blur 120
-        vec3 sc = vec3(1., 241./255., 214./255.), rc = vec3(1., 226./255., 180./255.);
-        vec4 disc = d < .41*S ? vec4(sc, 1.) : d < .4525*S ? mix(vec4(sc, 1.), vec4(rc, .55), (d - .41*S)/(.0425*S)) : mix(vec4(rc, .55), vec4(rc, 0.), clamp((d - .4525*S)/(.0565*S), 0., 1.));
+        vec4 glow = vec4(${f3(SUN.glow)}, ${fl(SUN.glow[3])} * .5 * (1. - erf_((d - Rs - ${GLOW[0]}.) / ${fl(GLOW[1] / Math.SQRT2)})));   // box-shadow: spread, blur
+        vec3 sc = ${f3(SUN.disc)}, rc = ${f3(SUN.rim)}; vec3 dc = sc;
+        ${MARIA}
+        vec4 disc = d < .41*S ? vec4(dc, 1.) : d < .4525*S ? mix(vec4(dc, 1.), vec4(rc, ${fl(SUN.rim[3])}), (d - .41*S)/(.0425*S)) : mix(vec4(rc, ${fl(SUN.rim[3])}), vec4(rc, 0.), clamp((d - .4525*S)/(.0565*S), 0., 1.));
         vec4 sun = mix(disc, glow, smoothstep(Rs - 2.2, Rs + .5, d));
         c = mix(c, sun.rgb, sun.a * .9);
         return c; }`;
     const SKY_FS = COMMON + `
-      void main(){ gl_FragColor = vec4(scene(vec2(gl_FragCoord.x, uVp.y - gl_FragCoord.y)), 1.); }`;
+      uniform float uK;   // canvas pixels per css px (1 on the original path; the new skies draw sharp stars at the screen's ratio)
+      void main(){ gl_FragColor = vec4(scene(vec2(gl_FragCoord.x, uVp.y * uK - gl_FragCoord.y) / uK), 1.); }`;
     // one panel's bend, in screen coordinates. drawn on a screen-fixed canvas that lives INSIDE the panel and is clipped
     // to the panel's shape by the browser: the clip moves with the panel in the same frame (so nothing ever spills or
     // trails outside it), and the picture stays fixed to the screen like the sun (so the rainbow doesn't lag)
@@ -1482,15 +1560,26 @@
     const cv = document.createElement("canvas"); cv.className = "glsky"; cv.setAttribute("aria-hidden", "true");
     const gl = cv.getContext("webgl", { ...opts, alpha: false });
     if (!gl) return;
-    const SU = program(gl, SKY_FS, SCENE_U); if (!SU) return;
+    const SU = program(gl, SKY_FS, [...SCENE_U, "uK"]); if (!SU) return;
     const skyEl = document.querySelector(".sky"), sunEl = document.querySelector(".sun");
-    skyEl.after(cv); document.documentElement.classList.add("glbg");
+    if (!SKYONLY) skyEl.after(cv); document.documentElement.classList.add(SKYONLY ? "glsk" : "glbg");
+    const SK_K = SK.gl ? Math.min(devicePixelRatio || 1, 2) : 1;
     let vw = 0, vh = 0, sun = [0, 0, 0];
-    const measureFixed = () => { const r = skyEl.getBoundingClientRect(); vw = r.width; vh = r.height; cv.width = Math.round(vw); cv.height = Math.round(vh);
+    const measureFixed = () => { const r = skyEl.getBoundingClientRect(); vw = r.width; vh = r.height; cv.width = Math.round(vw * SK_K); cv.height = Math.round(vh * SK_K);
       const s = sunEl.getBoundingClientRect(); sun = [s.left + s.width / 2, s.top + s.height / 2, s.width]; };
     const setScene = (g, U) => { g.uniform2f(U.uVp, vw, vh); g.uniform3f(U.uSun, sun[0], sun[1], sun[2]); };
 
-    const drawSky = () => { gl.viewport(0, 0, cv.width, cv.height); setScene(gl, SU); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    const drawSky = () => { gl.viewport(0, 0, cv.width, cv.height); setScene(gl, SU); gl.uniform1f(SU.uK, SK_K); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    // Chromium, sunset / night: just the sky, rendered by the same shader into a picture that becomes the .sky layer's
+    // background (a live fixed WebGL canvas under the tucked nav's refraction filter lost its top band when scrolled)
+    if (SKYONLY) {
+      let url = "", n = 0;
+      const re = () => { measureFixed(); drawSky(); const k = ++n;
+        cv.toBlob(b => { if (!b || k !== n) return; const old = url; url = URL.createObjectURL(b);
+          skyEl.style.background = `url(${url}) 0 0 / 100% 100% no-repeat`; if (old) URL.revokeObjectURL(old); }); };
+      re(); addEventListener("resize", re); if (window.visualViewport) visualViewport.addEventListener("resize", re);
+      return;
+    }
 
     // 2. the glass: a screen-fixed lens canvas inside each panel, clipped by the panel (see LENS_FS)
     const FILL = { glass: [[255, 248, 238, .06], [255, 240, 220, .01], [255, 240, 220, .03]], tele: [[255, 248, 238, .19], [255, 240, 220, .07], [255, 240, 220, .1]], now: [[240, 246, 255, .38], [225, 236, 255, .14], [225, 236, 255, .06]] };
@@ -1547,7 +1636,7 @@
     // Safari's toolbars shrink / grow while you scroll, which resizes the screen. the canvases were left at their old pixel
     // size and got stretched, so the bend sat too high or low and STAYED there. every draw now checks the real size first
     const syncSize = () => { const r = skyEl.getBoundingClientRect();
-      if (Math.round(r.width) !== cv.width || Math.round(r.height) !== cv.height) { measureFixed(); measure(); drawSky(); } };
+      if (Math.round(r.width * SK_K) !== cv.width || Math.round(r.height * SK_K) !== cv.height) { measureFixed(); measure(); drawSky(); } };
     let settle = 0;
     // the solar system as a texture: rasterised from its SVG once a second (it only moves that often), uploaded to each
     // panel, so the glass bends its orbits too
@@ -1995,7 +2084,7 @@
      the sky is a fixed gradient, so the colour behind the word is known from its height on screen */
   (() => {
     const word = document.querySelector("h1 span:last-child"); if (!word) return;
-    const stops = [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]];
+    const stops = (window.SKY && window.SKY.stops) || [[0, [122, 46, 20]], [.28, [185, 89, 42]], [.55, [217, 138, 69]], [.78, [236, 192, 138]], [1, [243, 220, 184]]];
     const lin = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
     const skyL = t => { t = Math.min(1, Math.max(0, t)); let i = 1; while (i < stops.length - 1 && t > stops[i][0]) i++;
       const [t0, a] = stops[i - 1], [t1, b] = stops[i], f = (t - t0) / (t1 - t0), c = a.map((v, j) => v + (b[j] - v) * f);
