@@ -133,9 +133,13 @@
   html.sky-sunset .nav, html.sky-sunset .hero-meta, html.sky-smoke .nav, html.sky-smoke .hero-meta, html.sky-bloom .nav, html.sky-bloom .hero-meta { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .78); --ink-dim: rgba(241, 233, 223, .56); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; color: var(--ink); }
   /* each sky tints the glass with its own light (owner, Dec 6): cool moonlight at night, rose-gold at sunset */
   html.sky-night .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(225,234,255,.07), rgba(210,222,255,.012) 45%, rgba(210,222,255,.035)); }
-  html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(225,234,255,.15), rgba(210,222,255,.05) 45%, rgba(210,222,255,.08)); }
   html.sky-sunset .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(255,226,214,.08), rgba(255,210,200,.012) 45%, rgba(255,200,180,.04)); }
-  html.sky-sunset .tele:not(.now) { background: linear-gradient(160deg, rgba(255,232,222,.2), rgba(255,214,200,.07) 45%, rgba(255,205,185,.1)); }
+  /* the inherited forecast on the dark skies (owner, Dec 6: "like the red one", make it stand out): an ember glass, darker and redder than the sky, and the 2133 reds lit instead of dark */
+  html.sky-sunset .tele:not(.now), html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(170,34,16,.5), rgba(110,16,8,.42) 45%, rgba(70,8,4,.5)); }
+  html.sky-sunset .tele:not(.now) .hot, html.sky-night .tele:not(.now) .hot { color: #ff5536; text-shadow: 0 0 22px rgba(255,70,40,.55); }
+  html.sky-sunset .tele:not(.now) .sico, html.sky-night .tele:not(.now) .sico { color: #ff8a6a; }
+  html.sky-sunset .tele:not(.now) .bio .track, html.sky-night .tele:not(.now) .bio .track { stroke: rgba(255,110,80,.2); }
+  html.sky-sunset .tele:not(.now) .bio .fill, html.sky-night .tele:not(.now) .bio .fill { stroke: #ff4a2c; filter: drop-shadow(0 0 4px rgba(255,60,30,.7)); }
   /* night: the words over the sky turn light. the letter's own surface keeps its dark ink (a ground's light ink still wins) */
   html.ink-light { --ink: #f1e9df; --ink-soft: rgba(241, 233, 223, .74); --ink-dim: rgba(241, 233, 223, .5); --ink-line: rgba(241, 233, 223, .26); --ink-rgb: 241, 233, 223; }
   :where(html.ink-light) .paper { --ink: #1a120d; --ink-soft: rgba(26, 18, 13, .7); --ink-dim: rgba(26, 18, 13, .45); --ink-line: rgba(26, 18, 13, .28); --ink-rgb: 26, 18, 13; color: var(--ink); }
