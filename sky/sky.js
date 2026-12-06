@@ -56,6 +56,11 @@
   const img = url => fetch(url).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
     const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; const x = cv.getContext("2d"); x.drawImage(bm, 0, 0);
     return { w: cv.width, h: cv.height, d: x.getImageData(0, 0, cv.width, cv.height).data }; });
+  // the scenes that aren't skies (sky/scenes.js: deep, orbit, strata, greenhouse) bring their own shader, drawing and images
+  const SC = (window.SKYSCENES || {})[SK.name] || null, SA = {};
+  if (SC && SC.assets) Promise.all(Object.entries(SC.assets).map(([k, f]) => fetch(BASE + f).then(r => r.ok ? r.blob() : Promise.reject())
+    .then(b => createImageBitmap(b)).then(bm => { SA[k] = bm; }))).then(emit).catch(() => {});
+  if (SC && SC.init) SC.init({ emit, SA, Q });
   if (SK.name === "night") {
     fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; A.mw = mwMap(j.mw); emit(); }).catch(() => {});
     Promise.all([img(BASE + "moon.jpg"), img(BASE + "moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {});
@@ -255,7 +260,7 @@
     const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o);
       if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn("sky shader", gl.getShaderInfoLog(o)); return o; };
     const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}"));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SK.name === "night" ? NIGHT : HAZES[SK.name] ? HAZE : SUNSET)); gl.linkProgram(pr);
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SC ? HEAD + SC.fs : SK.name === "night" ? NIGHT : HAZES[SK.name] ? HAZE : SUNSET)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
     gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -322,7 +327,9 @@
     gl.uniform2f(u("uR"), w, h); gl.uniform1f(u("uK"), K); gl.uniform1f(u("uSeed"), SK.seed || 0);
     const out = document.createElement("canvas"); out.width = W; out.height = Hh; const x = out.getContext("2d");
     let light = null;
-    if (SK.name === "sunset") {
+    if (SC) {
+      light = SC.draw({ gl, u, P, w, h, K, x, A: SA, seed: SK.seed || 0, place: place || guess() }) || null;
+    } else if (SK.name === "sunset") {
       const sun = [w * (w < 700 ? .74 : .79), h * .962 + Math.max(16, Math.min(34, h * .03)) * .15], sr = Math.max(16, Math.min(34, h * .03));
       gl.uniform2f(u("uSun"), sun[0], sun[1]); gl.uniform1f(u("uSr"), sr);
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(P.cv, 0, 0);
@@ -441,6 +448,6 @@
 
   window.SKYPIC = {
     render, on: f => listeners.push(f), get last() { return last; }, get mw() { return A.mw; },
-    place: (lat, lon) => { if (place && place.sure) return; place = { lat, lon, sure: true }; if (SK.name === "night") emit(); },
+    place: (lat, lon) => { if (place && place.sure) return; place = { lat, lon, sure: true }; if (SK.name === "night" || (SC && SC.place)) emit(); },
   };
 })();
