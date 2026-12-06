@@ -438,7 +438,7 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
   let orbitTex = null, orbitPatch = {}, orbitMoon = null;
   // the camera in the planet's frame (units: Earth radii): above lat0/lon0, heading north, pitched down
-  const orbitCam = (w, h, place) => {
+  const orbitCam = (w, h, place, sunv) => {
     const R = Math.PI / 180, Re = 6371, alt = 1900 / Re, phone = w < 700, fov = (phone ? 70 : 58) * R;
     const lat0 = Math.max(-75, Math.min(75, place.lat - 16)) * R, lon0 = place.lon * R;
     const up = [Math.cos(lat0) * Math.cos(lon0), Math.cos(lat0) * Math.sin(lon0), Math.sin(lat0)];
@@ -454,7 +454,7 @@
     const O = up.map(v => v * (1 + alt));
     // the sun: below this horizon, off to the north-east, so dawn is just coming round the right-hand limb
     const sAz = 72 * R, sEl = -27 * R, sh = [north[0] * Math.cos(sAz) + east[0] * Math.sin(sAz), north[1] * Math.cos(sAz) + east[1] * Math.sin(sAz), north[2] * Math.cos(sAz) + east[2] * Math.sin(sAz)];
-    const sun = sh.map((v, i) => v * Math.cos(sEl) + up[i] * Math.sin(sEl));
+    const sun = sunv || sh.map((v, i) => v * Math.cos(sEl) + up[i] * Math.sin(sEl));   // the real Sun when it's given (owner, Dec 6: day where it's day); the staged dawn otherwise
     const dir = (sx, sy) => { const a = (sx - w / 2) / (h / 2), b = (h / 2 - sy) / (h / 2), r = Math.hypot(a, b), th = 2 * Math.atan(r * tq);
       if (r < 1e-9) return F.slice(); const sn = Math.sin(th) / r; return F.map((v, i) => v * Math.cos(th) + (Rt[i] * a + Up[i] * b) * sn); };
     // and back: a direction to a screen point (null if behind)
@@ -524,7 +524,13 @@
       gl_FragColor = vec4(tone(c) + dith(), 1.);
     }`,
     draw({ gl, u, w, h, K, x, A, seed, place, base, emit, sky }) {
-      const cam = orbitCam(w, h, place);
+      // the real Sun (owner, Dec 6: "if it's day, it's going to be day on the globe"): the subsolar point now, in the planet's
+      // frame (x toward 0°N 0°E, z north). ?orbitdawn keeps the old staged dawn
+      const sunv = (() => { if (new URLSearchParams(location.search).has("orbitdawn") || !sky || !sky.astro) return null;
+        const t = sky.astro(sky.now(), 0, 0), R = Math.PI / 180, la = t.sun.dec * R, lo = (t.sun.ra - t.lst) * R;
+        return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; })();
+      window.__orbitSun = sunv;
+      const cam = orbitCam(w, h, place, sunv);
       if (!orbitTex && A.night && A.day) orbitTex = [tex(gl, 0, A.night), tex(gl, 1, A.day)];
       gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
       // the detailed patch: the 2x2 block of 30° Black Marble tiles round the visitor, fetched once, put together, uploaded
@@ -601,7 +607,7 @@
         for (let i = 0; i < 4; i++) { const s = spawn(); s.x = Math.random() * W; sats.push(s); }
         let t0 = performance.now();
         const fr = t => { const dt = Math.min(.1, (t - t0) / 1000); t0 = t; const x = cv.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
-          if (!cam || cam.w !== W || cam.h !== H) { cam = orbitCam(W, H, (window.SKYPIC && SKYPIC.place && window.__orbitPlace) || { lat: 42, lon: 23 }); cam.w = W; cam.h = H; }
+          if (!cam || cam.w !== W || cam.h !== H) { cam = orbitCam(W, H, (window.SKYPIC && SKYPIC.place && window.__orbitPlace) || { lat: 42, lon: 23 }, window.__orbitSun); cam.w = W; cam.h = H; }
           sats.forEach((s, i) => { s.x += s.vx * dt; s.y += s.vy * dt; s.ph += dt;
             if (s.x < -20 || s.x > W + 20) sats[i] = spawn();
             if (cam.hits(cam.dir(s.x, s.y))) return;                         // behind the planet: hidden
