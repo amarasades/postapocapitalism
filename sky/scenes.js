@@ -31,13 +31,99 @@
       vec2 mc = (ft.xy + ft.zw) * .5; float mw = 1.2 + 1.5 * g;
       fm = vec4(mc - mw, mc + mw); hm = (g > .55 && ht > 120.) ? ht + 18. + 50. * h1(c + 31.) : 0.;
     }
-    // ray vs box; returns entry distance (or -1) and the face normal
+    float sdB(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+    // a facade with real relief around a box (centre bc, half size bh): windows cut back into the wall (rd deep), the floor
+    // slabs standing proud (sl), piers or mullions between the bays (fn proud, fw wide). amp fades the relief out with distance.
+    // returns the distance, and in .y: 0 wall, 1 the glass at the back of a window, 2 a slab, 3 a pier
+    vec2 facade(vec3 p, vec3 bc, vec3 bh, float bay, float fl, vec2 wf, float rd, float sl, float fn, float fw, float amp){
+      vec3 q = p - bc; float d = sdB(q, bh);
+      if (amp <= .01 || d > 3.) return vec2(d, 0.);
+      vec3 aq = abs(q) - bh; float onX = step(aq.z, aq.x);
+      float u = onX > .5 ? q.z : q.x, uh = onX > .5 ? bh.z : bh.x, dep = onX > .5 ? aq.x : aq.z;
+      // the window: a box cut into the face
+      float lu = mod(u + 500. * bay, bay) - bay * .5, ly = mod(p.y, fl) - fl * .56;
+      float rec = sdB(vec3(lu, ly, dep), vec3(bay * wf.x * .5, fl * wf.y * .5, rd * amp));
+      float m = 0.;
+      if (-rec > d) { d = -rec; m = dep < -rd * amp * .55 ? 1. : 0.; }
+      // the slab edge at every floor
+      float sb = max(max(dep - sl * amp, -dep - 1.), max(abs(mod(p.y + .22, fl) - .22) - .22, abs(u) - uh - sl * amp));
+      if (sb < d) { d = sb; m = 2.; }
+      // piers between the bays
+      float pr = max(max(dep - fn * amp, -dep - 1.), max(abs(mod(u + 500. * bay + bay * .5, bay) - bay * .5) - fw, abs(u) - uh - fn * amp));
+      if (pr < d) { d = pr; m = 3.; }
+      return vec2(d, m);
+    }
+    // everything in one block as a distance field. .y = material (see facade), 4 = mast, 5 = podium stone; z = style
+    vec3 bmap(vec3 p, vec2 c, float amp){
+      vec4 fp, ft, fm; float hp, ht, hm; block(c, fp, hp, ft, ht, fm, hm);
+      float sty = h1(c + 9.4) > .5 ? 1. : 0.;              // 1 glass curtain wall, 0 concrete frame
+      vec2 r = vec2(1e9, 0.);
+      if (hp > 0.) {
+        vec3 bc = vec3((fp.x + fp.z) * .5, (hp - 5.) * .5, (fp.y + fp.w) * .5), bh = vec3((fp.z - fp.x) * .5, (hp + 5.) * .5, (fp.w - fp.y) * .5);
+        vec2 f = facade(p, bc, bh, 5., 4.6, vec2(.62, .58), .9, .0, .35, .55, amp); f.y = f.y == 0. ? 5. : f.y;
+        r = f;
+      }
+      if (ht > 0.) {
+        // the tower in two or three tiers, each set back from the one below
+        float nt = h1(c + 77.) > .45 ? 3. : 2., H0 = hp, Ht = ht - hp;
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k); if (fk >= nt) break;
+          float ya = H0 + Ht * (fk == 0. ? 0. : fk == 1. ? (nt == 3. ? .5 : .62) : .8), yb = H0 + Ht * (fk == nt - 1. ? 1. : fk == 0. ? (nt == 3. ? .5 : .62) : .8);
+          float ins = fk * (3. + 4. * h1(c + 51. + fk));
+          vec3 bc = vec3((ft.x + ft.z) * .5, (ya + yb) * .5 - 2.5, (ft.y + ft.w) * .5), bh = vec3((ft.z - ft.x) * .5 - ins, (yb - ya) * .5 + 2.5, (ft.w - ft.y) * .5 - ins);
+          vec2 f = sty > .5 ? facade(p, bc, bh, 1.5, 3.7, vec2(.9, .86), .12, .08, .22, .05, amp)
+                            : facade(p, bc, bh, 3.2, 4.2, vec2(.66, .56), .6, .32, .15, .22, amp);
+          if (f.x < r.x) r = f;
+        }
+        // broken tops: the last floors torn away along a ragged line, the floors inside left open
+        if (h1(c + 61.) > .55) { float cut = ht - 8. - 34. * fbm3(p.xz * .045 + c * 3.) - 10. * noise(p.xz * .3); r.x = max(r.x, p.y - cut); }
+        // a few whole floors blown open on one face, the room behind showing
+        if (h1(c + 88.) > .4) {
+          float fy = floor(hp / 4.2 + 4. + 20. * h1(c + 89.)) * 4.2; vec3 oc = vec3((ft.x + ft.z) * .5 + (h1(c + 90.) - .5) * 20., fy + 2.3, ft.y);
+          r.x = max(r.x, -sdB(p - oc, vec3(9. + 8. * h1(c + 91.), 1.8 + 2.4 * step(.5, h1(c + 92.)), 4.)));
+        }
+      }
+      if (hm > 0.) { float d = sdB(p - vec3((fm.x + fm.z) * .5, (ht + hm) * .5, (fm.y + fm.w) * .5), vec3((fm.z - fm.x) * .5, (hm - ht) * .5, (fm.w - fm.y) * .5)); if (d < r.x) r = vec2(d, 4.); }
+      return vec3(r, sty);
+    }
+    // ray vs box: entry and exit (tn > tf: missed)
+    vec2 slab(vec3 o, vec3 d, vec3 b0, vec3 b1){
+      vec3 ta = (b0 - o) / d, tb = (b1 - o) / d, t0 = min(ta, tb), t1 = max(ta, tb);
+      return vec2(max(max(t0.x, t0.y), t0.z), min(min(t1.x, t1.y), t1.z));
+    }
     float box(vec3 o, vec3 d, vec3 b0, vec3 b1, out vec3 n){
       vec3 ta = (b0 - o) / d, tb = (b1 - o) / d, t0 = min(ta, tb), t1 = max(ta, tb);
       float tn = max(max(t0.x, t0.y), t0.z), tf = min(min(t1.x, t1.y), t1.z);
       if (tn >= tf || tn <= 0.) return -1.;
       n = tn == t0.x ? vec3(-sign(d.x), 0., 0.) : tn == t0.z ? vec3(0., 0., -sign(d.z)) : vec3(0., -sign(d.y), 0.);
       return tn;
+    }
+    // march the city: a 2D DDA over the blocks, and inside each block's bounds a sphere trace of its distance field
+    float city(vec3 o, vec3 d, float lim, out vec2 cH){
+      vec2 cell = floor(o.xz / C), sg = sign(d.xz); vec2 dz = abs(d.xz) + 1e-5;
+      vec2 tD = C / dz, nx = (cell + max(sg, 0.)) * C, tM = abs((nx - o.xz) / dz);
+      cH = vec2(0.); int budget = 0;
+      for (int i = 0; i < 48; i++) {
+        if (float(i) > lim) break;
+        vec4 fp, ft, fm; float hp, ht, hm; block(cell, fp, hp, ft, ht, fm, hm);
+        float top = max(max(hp, ht), hm);
+        if (top > 0.) {
+          vec2 tb = slab(o, d, vec3(fp.x - 1.5, -5., fp.y - 1.5), vec3(fp.z + 1.5, top + 1., fp.w + 1.5));
+          if (tb.x < tb.y && tb.y > 0.) {
+            float t = max(tb.x, 0.), amp = smoothstep(520., 200., t);
+            for (int j = 0; j < 80; j++) {
+              float hd = bmap(o + d * t, cell, amp).x;
+              if (hd < .004 * t + .01) { cH = cell; return t; }
+              t += hd * .8;
+              if (t > tb.y) break;
+            }
+          }
+        }
+        float tc = min(tM.x, tM.y);
+        if (o.y + d.y * tc > 360. || tc > 3200.) break;
+        if (tM.x < tM.y) { tM.x += tD.x; cell.x += sg.x; } else { tM.y += tD.y; cell.y += sg.y; }
+      }
+      return -1.;
     }
     // the water's own light along a direction: bright toward the surface, dark sideways and below
     vec3 medium(vec3 d){
@@ -48,7 +134,6 @@
       c += vec3(.55, .6, .45) * (pow(s, 5.) * .18 + pow(s, 30.) * .3 + pow(s, 200.) * .4);
       return c;
     }
-    // the surface from below: soft bright lines where the waves focus the light
     float ripples(vec2 p){
       vec2 q = p * .03; q += vec2(fbm3(q * 1.1 + 2.), fbm3(q * 1.1 + 7.)) * 1.3;
       vec2 i = floor(q), f = fract(q); float m1 = 9., m2 = 9.;
@@ -64,25 +149,26 @@
         float dd = length(g + o - f); if (dd < m1) { m2 = m1; m1 = dd; } else if (dd < m2) m2 = dd; }
       return exp(-(m2 - m1) * 6.);
     }
+    // a drowned room behind a window, ray cast as a box (interior mapping); r = the ray in the facade's frame (along, up, in)
+    vec3 room(float u, float y, vec3 r, float RW, float fl, float D, vec2 id, float dl){
+      float u0 = floor(u / RW) * RW, y0 = floor(y / fl) * fl; y = clamp(y, y0 + .06, y0 + fl - .46);
+      float tu = r.x > 0. ? (u0 + RW - u) / r.x : (u0 - u) / min(r.x, -1e-4);
+      float ty = r.y > 0. ? (y0 + fl - .45 - y) / r.y : (y0 + .05 - y) / min(r.y, -1e-4);
+      float tw = D / max(r.z, 1e-3), t = max(min(min(tu, ty), tw), 0.);
+      vec3 q = vec3(u, y, 0.) + r * t; float hs = hash(id + 3.3); vec3 col;
+      if (t == tw) { vec2 bq = vec2(q.x - u0, q.y - y0); col = vec3(.2, .23, .21) * (.7 + .5 * noise(bq * 2. + id));
+        col *= 1. - .85 * step(abs(bq.x - RW * (.3 + .4 * hs)), .55) * step(bq.y, 2.2); }
+      else if (t == ty && r.y < 0.) { col = vec3(.36, .36, .29) * (.7 + .45 * fbm3(vec2(q.x, q.z) * .8 + id)); col *= 1. - .6 * smoothstep(.55, .7, noise(vec2(q.x, q.z) * 1.3 + id * 5.)); }
+      else if (t == ty) col = vec3(.07, .09, .08) * (.7 + .6 * noise(vec2(q.x, q.z) * 3. + id));
+      else col = vec3(.16, .18, .17) * (.7 + .4 * noise(vec2(q.z, q.y) * 1.5 + id));
+      float li = dl * (exp(-q.z * .25) * .9 + .1) * (t == ty && r.y < 0. ? 1.3 : 1.);
+      return mix(col * vec3(.3, .62, .62) * li * 2.6, vec3(.004, .02, .026) * dl, 1. - exp(-t * .1));
+    }
     void main(){
       vec2 p = px(); float W = uR.x, H = uR.y;
       vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tan(uFov * .5);
-      vec3 d = normalize(uF + uRt * s.x + uUp * s.y), o = uO;
-      // march the city's cells (2D DDA over x/z), testing each block's podium, tower and mast
-      vec2 cell = floor(o.xz / C), sg = sign(d.xz); vec2 dz = abs(d.xz) + 1e-5;
-      vec2 tD = C / dz, nx = (cell + max(sg, 0.)) * C, tM = abs((nx - o.xz) / dz);
-      float tHit = -1.; vec3 nH = vec3(0.); vec2 cH = vec2(0.); float part = 0., topH = 0.;
-      for (int i = 0; i < 64; i++) {
-        vec4 fp, ft, fm; float hp, ht, hm; block(cell, fp, hp, ft, ht, fm, hm);
-        float best = 1e9; vec3 n;
-        if (hp > 0.) { float t = box(o, d, vec3(fp.x, -5., fp.y), vec3(fp.z, hp, fp.w), n); if (t > 0. && t < best) { best = t; nH = n; part = 0.; topH = hp; } }
-        if (ht > 0.) { float t = box(o, d, vec3(ft.x, -5., ft.y), vec3(ft.z, ht, ft.w), n); if (t > 0. && t < best) { best = t; nH = n; part = 1.; topH = ht; } }
-        if (hm > 0.) { float t = box(o, d, vec3(fm.x, ht - 1., fm.y), vec3(fm.z, hm, fm.w), n); if (t > 0. && t < best) { best = t; nH = n; part = 2.; topH = hm; } }
-        if (best < 1e8) { tHit = best; cH = cell; break; }
-        float tc = min(tM.x, tM.y);
-        if (o.y + d.y * tc > 360. || tc > 3200.) break;
-        if (tM.x < tM.y) { tM.x += tD.x; cell.x += sg.x; } else { tM.y += tD.y; cell.y += sg.y; }
-      }
+      vec3 d = normalize(uF + uRt * s.x + uUp * s.y), o = uO; float pxw = 2. * tan(uFov * .5) / H;
+      vec2 cH; float tHit = city(o, d, 47., cH); float part = tHit > 0. ? 1. : 0.;
       // what was left in the road: cars and a bus or two, silted over, some on their sides
       float carT = 1e9; vec3 carN = vec3(0.);
       for (int i = 0; i < 18; i++) {
@@ -90,111 +176,103 @@
         if (hc < .25) continue;
         float xc = (hash(vec2(fi, 9.1 + floor(o.z / 22.))) - .5) * 60., bus = step(.9, hc), side = step(.8, hc) * (1. - bus);
         vec3 sz = bus > .5 ? vec3(2.6, 3.2, 12.) : vec3(1.9, 1.5, 4.6); if (side > .5) sz = vec3(1.5, 1.9, 4.6);
-        if (hash(vec2(fi, 2.2)) > .6) sz = sz.zyx;                                       // turned across the road
+        if (hash(vec2(fi, 2.2)) > .6) sz = sz.zyx;
         vec3 nn; float tc = box(o, d, vec3(xc, -.3, zc) - vec3(sz.x, 0., sz.z) * .5, vec3(xc, -.3, zc) + vec3(sz.x * .5, sz.y, sz.z * .5), nn);
         if (tc > 0. && tc < carT) { carT = tc; carN = nn; }
       }
+      vec3 nH = vec3(0.);
       if (carT < 1e8 && (tHit < 0. || carT < tHit)) { tHit = carT; nH = carN; part = 4.; }
-      // the floor of the boulevard: silt over the old road
       float tF = d.y < 0. ? -o.y / d.y : 1e9;
-      if (tF < 1e8 && (tHit < 0. || tF < tHit) && part < 3.5) { tHit = tF; nH = vec3(0., 1., 0.); part = 3.; }
+      if (tF < 1e8 && (tHit < 0. || tF < tHit)) { tHit = tF; nH = vec3(0., 1., 0.); part = 3.; }
       vec3 med = medium(d), c;
       float tS = d.y > 0. ? (SURF - o.y) / d.y : 1e9;
-      float sig = .0062 * (1. - .55 * smoothstep(.05, .95, d.y));       // the murk is thickest sideways; the light comes from above
-      float depthTop = 1.;
+      float sig = .0062 * (1. - .55 * smoothstep(.05, .95, d.y));
       if (tHit > 0. && (o.y + d.y * tHit) < SURF) {
         vec3 hp = o + d * tHit, n = nH; float y = hp.y;
-        vec3 alb;
-        if (part > 3.5) {
-          // a car under silt: dark body, silt lying on whatever faces up, a few windows
-          alb = mix(vec3(.12, .13, .12), vec3(.26, .26, .2), smoothstep(.3, .9, n.y + fbm3(hp.xz * .8) * .4));
-        } else if (part > 2.5) {
-          float sr = noise(hp.xz * vec2(.9, .25)) * .6 + fbm3(hp.xz * .05) * .8;
-          alb = vec3(.20, .21, .17) * (.7 + .5 * sr);
-        } else {
-          // the facade: floors and bays. glass curtain walls, concrete grids, stone podiums; drowned rooms behind
-          float sty = part < .5 ? 2. : h1(cH + 9.4) > .5 ? 1. : 0.;
-          float u = n.x != 0. ? hp.z : hp.x;
-          float fl = sty == 1. ? 3.7 : 4.2, bay = sty == 1. ? 1.5 : sty == 2. ? 5. : 3.2;
-          vec2 gi = floor(vec2(u / bay, y / fl)), g = fract(vec2(u / bay, y / fl));
-          float win = sty == 1. ? step(.05, g.x) * step(g.x, .95) * step(.08, g.y) * step(g.y, .94)
-                     : sty == 2. ? step(.2, g.x) * step(g.x, .8) * step(.2, g.y) * step(g.y, .8)
-                                 : step(.15, g.x) * step(g.x, .85) * step(.3, g.y) * step(g.y, .88);
-          float brk = step(.55, h1(cH + 61.)) * smoothstep(topH - 45., topH - 5., y);       // the top floors of some towers broken open
-          float gone = step(.84 - .62 * brk, hash(gi + cH * 3.1));                       // panes gone: black holes into the floors
-          vec3 wall = sty == 2. ? vec3(.36, .34, .3) : mix(vec3(.32, .33, .31), vec3(.24, .27, .29), h1(cH + 7.)) * (.8 + .4 * hash(cH + 1.3));
-          vec3 glass = mix(vec3(.10, .22, .24), vec3(.02, .04, .05), gone) * (.8 + .4 * hash(gi + 4.));
-          alb = mix(wall, glass, win);
-          if (sty == 0.) { alb = mix(alb, wall * 1.35, step(g.y, .07)); alb = mix(alb, alb * .45, step(.07, g.y) * step(g.y, .14) * (1. - win)); }   // floor ledges and their shadows
-          alb *= 1. - .6 * brk * step(.5, hash(gi + 7.7 + cH));                         // floors open to the water, dark inside
-          if (part > 1.5) alb = vec3(.25, .26, .25);
-          // what grows on it: weed and silt thick low down, thinning up; streaks hanging off the ledges
+        float dl = exp(-(SURF - y) * .0075), ca = caust(hp);
+        vec3 alb; float sh = 1., ao = 1., mat = 0., sty = 0.; vec3 L = normalize(vec3(uSunD.x * 2.4, uSunD.y, uSunD.z * 2.4));
+        if (part > 3.5) alb = mix(vec3(.12, .13, .12), vec3(.26, .26, .2), smoothstep(.3, .9, n.y + fbm3(hp.xz * .8) * .4));
+        else if (part > 2.5) { float sr = noise(hp.xz * vec2(.9, .25)) * .6 + fbm3(hp.xz * .05) * .8; alb = vec3(.20, .21, .17) * (.7 + .5 * sr); }
+        if (part > .5 && part < 1.5) {
+          // the facade: the normal from the field, shadows and occlusion from the field too, so every recess, slab and pier
+          // shades the wall the way the light really falls from the surface
+          float amp = smoothstep(520., 200., tHit), e = .015 + tHit * .0004;
+          vec3 b = bmap(hp, cH, amp); mat = b.y; sty = b.z;
+          n = normalize(vec3(bmap(hp + vec3(e, 0., 0.), cH, amp).x - bmap(hp - vec3(e, 0., 0.), cH, amp).x,
+                             bmap(hp + vec3(0., e, 0.), cH, amp).x - bmap(hp - vec3(0., e, 0.), cH, amp).x,
+                             bmap(hp + vec3(0., 0., e), cH, amp).x - bmap(hp - vec3(0., 0., e), cH, amp).x));
+          if (amp > .01) {
+            float st = .05;
+            for (int k = 0; k < 18; k++) { float h = bmap(hp + n * .02 + L * st, cH, amp).x; sh = min(sh, clamp(5. * h / st, 0., 1.)); st += clamp(h, .08, 1.5); if (st > 14.) break; }
+            sh = mix(1., sh, amp);
+            float oc = 0.;
+            for (int k = 1; k <= 4; k++) { float hh = .25 * float(k) * float(k); oc += (hh - bmap(hp + n * hh, cH, amp).x) / hh; }
+            ao = mix(1., clamp(1. - oc * .28, 0., 1.), amp);
+          }
+          vec3 tg = abs(n.x) > abs(n.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.); float u = dot(hp, tg);
+          vec3 wall = mat == 5. ? vec3(.38, .35, .3) : sty > .5 ? vec3(.2, .23, .24) : mix(vec3(.34, .34, .31), vec3(.26, .28, .29), h1(cH + 7.));
+          if (mat == 4.) wall = vec3(.25, .26, .25);
+          alb = wall;
+          // far off, the relief has faded: paint the windows instead (averaged where a bay is under a few pixels)
+          if (amp < .99 && mat != 4.) {
+            float bay = mat == 5. ? 5. : sty > .5 ? 1.5 : 3.2, fl = mat == 5. ? 4.6 : sty > .5 ? 3.7 : 4.2;
+            vec2 g = fract(vec2(u / bay, y / fl)); float fw = tHit * pxw / max(abs(dot(d, n)), .15);
+            float win = step(.18, g.x) * step(g.x, .82) * step(.26, g.y) * step(g.y, .84);
+            win = mix(.35, win, smoothstep(.45, .1, fw / bay));
+            alb = mix(alb, vec3(.06, .13, .14) * (.7 + .6 * hash(floor(vec2(u / bay, y / fl)) + cH)), win * (1. - amp) * (1. - step(.5, n.y)));
+          }
+          // crust at the scale of a hand, weed and silt thick low down, streaks hanging off the slabs, coral on the low walls
+          alb *= .72 + .55 * noise(vec2(u, y) * 5.) * (.6 + .4 * noise(vec2(u, y) * 17.));
           float gr = fbm(vec2(u, y) * .06 + cH) * 1.3 - smoothstep(5., 140., y) * .85 + .25;
-          float streak = smoothstep(.5, .85, fbm(vec2(u * .45, y * .015) + cH * 2.));
           alb = mix(alb, vec3(.11, .15, .07), clamp(gr, 0., 1.) * .8);
           float cor = smoothstep(.72, .8, noise(vec2(u, y) * 1.6 + cH)) * clamp(gr * 1.4, 0., 1.);
-          alb = mix(alb, mix(vec3(.55, .3, .24), vec3(.62, .55, .4), hash(floor(vec2(u, y) * 1.6))), cor * .7);     // coral and sponge on the low walls
-          alb = mix(alb, alb * .55, streak * .6);
-          alb *= 1. - .35 * smoothstep(topH - 3., topH, y) * 0.;
+          alb = mix(alb, mix(vec3(.55, .3, .24), vec3(.62, .55, .4), hash(floor(vec2(u, y) * 1.6))), cor * .7);
+          alb = mix(alb, alb * .5, smoothstep(.5, .85, fbm(vec2(u * .45, y * .015) + cH * 2.)) * .6);
+          alb = mix(alb, vec3(.42, .42, .34) * (.8 + .4 * noise(hp.xz * 4.)), smoothstep(.6, .95, n.y) * .85);   // silt settled on every top
+          part = 1.;
         }
-        // light from above, fading with depth; caustics where the walls face the sun; dark in the street canyons
-        float dl = exp(-(SURF - y) * .0075);
-        vec3 sh = normalize(vec3(uSunD.x, 0., uSunD.z));
-        float lit = part > 2.5 ? 1. : max(dot(n, sh), 0.) * .8 + .2 * max(n.y, 0.);
-        float sky = part > 2.5 ? 1. : .55 + .45 * smoothstep(-.2, 1., n.y);
-        float ca = caust(hp);
-        float ao = part > 2.5 ? 1. : .4 + .6 * smoothstep(0., 60., y);
-        c = alb * (sky * dl * vec3(.22, .55, .58) + lit * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca)) * ao * 1.6;
-        // the glass reflects (owner: the realism is in the buildings' glass): each pane tilted a hair differently, so the
-        // curtain wall breaks the reflection up pane by pane; what it mirrors is the water's light, bright from the surface
-        // above, the sun's shafts glancing off; a film of silt and growth dulls it low down; panes gone reflect nothing
-        if (part < 2.5 && part > -1.) {
-          float sty = part < .5 ? 2. : h1(cH + 9.4) > .5 ? 1. : 0.;
-          float u = n.x != 0. ? hp.z : hp.x, fl = sty == 1. ? 3.7 : 4.2, bay = sty == 1. ? 1.5 : sty == 2. ? 5. : 3.2;
-          vec2 gi = floor(vec2(u / bay, y / fl)), g = fract(vec2(u / bay, y / fl));
-          float win = sty == 1. ? step(.05, g.x) * step(g.x, .95) * step(.08, g.y) * step(g.y, .94)
-                     : sty == 2. ? step(.2, g.x) * step(g.x, .8) * step(.2, g.y) * step(g.y, .8)
-                                 : step(.15, g.x) * step(g.x, .85) * step(.3, g.y) * step(g.y, .88);
-          float brk = step(.55, h1(cH + 61.)) * smoothstep(topH - 45., topH - 5., y);
-          float gone = step(.84 - .62 * brk, hash(gi + cH * 3.1));
-          vec3 tg = n.x != 0. ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
-          float jt = smoothstep(260., 90., tHit); vec3 pn = normalize(n + (tg * (hash(gi + 2.2) - .5) * .09 + vec3(0., 1., 0.) * (hash(gi + 5.5) - .5) * .06) * jt);
+        float lit = part > 2.5 ? 1. : max(dot(n, L), 0.) * .85 + .15 * max(n.y, 0.);
+        float skyl = part > 2.5 ? 1. : .62 + .5 * smoothstep(-.3, 1., n.y);
+        float aoh = part > 2.5 ? 1. : .4 + .6 * smoothstep(0., 60., y);
+        c = alb * (skyl * dl * vec3(.22, .55, .58) * ao + lit * sh * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca)) * aoh * (part == 1. ? 2.1 : 1.6);
+        // the glass at the back of each window: the water's light mirrored (each pane a hair off true), the room behind it
+        // when the pane is gone or the glass is clear enough to see through
+        if (part == 1. && (mat == 1. || mat == 0. && sty > .5 && tHit > 520.)) {
+          vec3 tg = abs(n.x) > abs(n.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.); float u = dot(hp, tg);
+          float bay = sty > .5 ? 1.5 : 3.2, fl = sty > .5 ? 3.7 : 4.2; vec2 gi = floor(vec2(u / bay, y / fl));
+          float brk = step(.55, h1(cH + 61.)) * smoothstep(250., 120., abs(y - 140.)) * 0.;
+          float gone = step(.86, hash(gi + cH * 3.1));
+          vec3 pn = normalize(n + (tg * (hash(gi + 2.2) - .5) * .08 + vec3(0., 1., 0.) * (hash(gi + 5.5) - .5) * .05));
           vec3 rd = reflect(d, pn); float cs = max(dot(-d, pn), 0.);
-          float fres = .04 + .96 * pow(1. - cs, 5.);
-          float film = clamp(fbm3(vec2(u, y) * .3 + cH) * 1.2 - smoothstep(10., 120., y) * .7, 0., 1.);
-          vec3 rc = medium(rd) * (1. + 2.5 * smoothstep(.55, .95, rd.y));
-          rc += vec3(.6, .75, .6) * pow(max(dot(rd, uSunD), 0.), 60.) * 2.5 * dl;
-          // a crack across a few panes: a bright line where it catches the light
-          vec2 pc = g - .5; float ca2 = hash(gi + 9.9) * 6.28;
-          float crk = step(.9, hash(gi + 4.4)) * smoothstep(.02, .0, abs(dot(pc, vec2(cos(ca2), sin(ca2))) + .03 * sin(dot(pc, vec2(-sin(ca2), cos(ca2))) * 30.)));
-          c += win * (1. - gone) * (1. - film * .6) * (fres * rc * 4. + (1. - fres) * vec3(.02, .07, .08) * dl + crk * vec3(.25, .4, .38) * dl) * ao;
-          c = mix(c, vec3(.004, .012, .016), win * gone * .7);   // a black hole into the drowned floor
+          float fres = (.04 + .96 * pow(1. - cs, 5.)) * (1. - gone);
+          float film = clamp(fbm3(vec2(u, y) * .3 + cH) * 1.2 - smoothstep(10., 120., y) * .7, 0., 1.) * (1. - gone);
+          vec3 rc = medium(rd) * (1. + 2.5 * smoothstep(.55, .95, rd.y)) + vec3(.6, .75, .6) * pow(max(dot(rd, uSunD), 0.), 60.) * 2.5 * dl;
+          vec3 inside = room(u, y, vec3(dot(d, tg), d.y, -dot(d, n)), sty > .5 ? 6. : 6.4, fl, 5. + 6. * h1(cH + 12.), floor(vec2(u / 6.4, y / fl)) + cH * 7., dl);
+          vec3 gc = fres * rc * 4. * (1. - film * .6) * sh + (1. - fres) * (inside * (gone > .5 ? 1. : .5) + vec3(.05, .14, .15) * dl * (1. - gone) * (.6 + .8 * hash(gi + 4.)));
+          c = gc * ao * aoh * 1.3;
         }
-        float f = exp(-tHit * sig);
-        c = mix(med, c, f);
+        c = mix(med, c, exp(-tHit * sig * vec3(1.45, 1., .92)));
       } else if (d.y > 0.) {
-        // the surface from below: inside Snell's window (48.6° from straight up) the sky, outside it the water mirrored
         vec3 sp = o + d * tS; float ct = d.y;
         float win = smoothstep(.6, .72, ct);
         float rip = ripples(sp.xz), rip2 = ripples(sp.xz * 2.7 + 11.);
-        vec3 sky = mix(vec3(.95, .5, .26), vec3(1.05, .78, .52), smoothstep(.69, 1., ct));    // 2133's dust sky above the water
+        vec3 sky = mix(vec3(.95, .5, .26), vec3(1.05, .78, .52), smoothstep(.69, 1., ct));
         float sn = max(dot(d, uSunD), 0.);
         sky += vec3(2.4, 1.9, 1.3) * pow(sn, 300.) * (.6 + 1.2 * rip) + vec3(1., .7, .4) * pow(sn, 25.) * .55;
         vec3 cs = mix(medium(reflect(d, vec3(0., -1., 0.))) * .6, sky * (.65 + .35 * rip + .2 * rip2), win);
-        cs += vec3(.7, .6, .45) * smoothstep(.6, .655, ct) * (1. - smoothstep(.655, .7, ct)) * .3;   // the window's bright rim
-        if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);                  // a tower out of the water, broken by the ripples
+        cs += vec3(.7, .6, .45) * smoothstep(.6, .655, ct) * (1. - smoothstep(.655, .7, ct)) * .3;
+        if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);
         c = mix(med, cs, exp(-tS * sig * .9));
       } else c = med;
-      // shafts of light falling from the surface, fanning from the sun's spot; stronger through more water
       vec2 v = p - uSunS; float an = atan(v.x, v.y), r = length(v) / H;
-      float sh = smoothstep(.5, .95, fbm3(vec2(an * 6. + uSeed, 1.3)) * .55 + fbm3(vec2(an * 19. + uSeed * 1.7, 4.2)) * .6);
+      float shf = smoothstep(.5, .95, fbm3(vec2(an * 6. + uSeed, 1.3)) * .55 + fbm3(vec2(an * 19. + uSeed * 1.7, 4.2)) * .6);
       float tt = tHit > 0. ? tHit : min(tS, 700.);
-      c += vec3(.14, .3, .27) * sh * (1. - exp(-tt * .005)) * exp(-r * 1.3) * .8;
+      c += vec3(.14, .3, .27) * shf * (1. - exp(-tt * .005)) * exp(-r * 1.3) * .8;
       gl_FragColor = vec4(tone(c * 1.3) + dith(), 1.);
     }`,
     draw({ gl, u, w, h, K, x, seed }) {
       // the camera: in the boulevard, 20 m up, looking down it and up toward the surface
-      const phone = w < 700, pitch = (phone ? 17 : 24) * Math.PI / 180, yaw = (phone ? 4 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
+      const phone = w < 700, pitch = (phone ? 19 : 24) * Math.PI / 180, yaw = (phone ? -9 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
       const F = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
       const Rt = [Math.cos(yaw), 0, -Math.sin(yaw)], Up = [F[1] * Rt[2] - F[2] * Rt[1], F[2] * Rt[0] - F[0] * Rt[2], F[0] * Rt[1] - F[1] * Rt[0]];
       // the sun at 55° in the air, ahead and to the right; under water it's bent toward straight up
@@ -202,9 +280,12 @@
       const sd = [Math.sin(za) * Math.sin(az), Math.cos(za), Math.sin(za) * Math.cos(az)];
       const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tf = Math.tan(fov / 2);
       const sz = dot(sd, F), ss = [w / 2 + dot(sd, Rt) / sz / tf * h / 2, h / 2 - dot(sd, Up) / sz / tf * h / 2];
-      gl.uniform3f(u("uO"), -6, 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
+      gl.uniform3f(u("uO"), phone ? -22 : -6, 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
       gl.uniform1f(u("uFov"), fov); gl.uniform3f(u("uSunD"), ...sd); gl.uniform2f(u("uSunS"), ...ss);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(gl.canvas, 0, 0);
+      // the towers are a heavy shader: draw it in strips, flushed one by one, so a phone's GPU watchdog never sees one long draw
+      const cw = gl.drawingBufferWidth, chh = gl.drawingBufferHeight, n = 8; gl.enable(gl.SCISSOR_TEST);
+      for (let i = 0; i < n; i++) { const y0 = Math.floor(chh * i / n), y1 = Math.floor(chh * (i + 1) / n); gl.scissor(0, y0, cw, y1 - y0); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
+      gl.disable(gl.SCISSOR_TEST); x.drawImage(gl.canvas, 0, 0);
       // marine snow: specks drifting in the water, a few near ones soft and big
       x.save(); x.scale(K, K); const r = rng(1 + Math.round(seed * 100));
       for (let i = 0; i < w * h / 1600; i++) {
