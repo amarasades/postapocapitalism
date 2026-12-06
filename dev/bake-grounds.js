@@ -23,7 +23,7 @@ const IDS = {
   g4: { q: "ground=4", inline: "  if (window.GROUND_N !== 4) return;" },
   g5: { q: "ground=5", file: "ground/moss.js" },
   g6: { q: "ground=6", file: "ground/rubble.js" },
-  g7: { q: "ground=7", file: "ground/vitrine2.js", ov: true },
+  g7: { q: "ground=7&nolabel", file: "ground/vitrine2.js", ov: true },
 };
 // reference layouts. d = two columns (every desktop ≥1280 px wide gets exactly this card), p = one column (phones),
 // t = one column, tablet. the page scales the nearest one by .68–1.1 (see GBAKE in index.html); outside that the generator draws
@@ -111,7 +111,7 @@ const INIT = () => {
         const ovc = card.querySelector(":scope > canvas.vitrine");
         // the generator's source, hashed by the page's own GCACHE.hash (to check the copy above)
         const text = g.file ? await fetch("/" + g.file).then(r => r.text()) : [...document.scripts].find(s => s.textContent.includes(g.inline)).textContent;
-        return { W: card.clientWidth, H: card.clientHeight, bs: card.style.backgroundSize, cw: hit.c.width, ch: hit.c.height, mark: rel(card.querySelector(".mark")), text: rel(card.querySelector(".mark + div")),
+        return { W: card.clientWidth, H: card.clientHeight, bs: card.style.backgroundSize, cw: hit.c.width, ch: hit.c.height, lab: card.__vlab || null, mark: rel(card.querySelector(".mark")), text: rel(card.querySelector(".mark + div")),
           pageHash: GCACHE.hash(text), jpg: await enc(hit.c, "image/jpeg", Q.bg), png: await enc(hit.c, "image/png"),
           ov: ovc ? await enc(ovc, "image/webp", Q.ov) : null, ovpng: ovc ? await enc(ovc, "image/png") : null, ow: ovc && ovc.width, oh: ovc && ovc.height };
       }, { id, g, Q });
@@ -120,7 +120,7 @@ const INIT = () => {
       if (out.pageHash !== e.hash) throw new Error(`${id}: the page hashes its source as ${out.pageHash}, this script as ${e.hash}`);
       const f = `${id}-${ref}.jpg`, buf = Buffer.from(out.jpg, "base64"); fs.writeFileSync(path.join(OUT, f), buf);
       fs.mkdirSync(path.join(__dirname, "out", "bake"), { recursive: true }); fs.writeFileSync(path.join(__dirname, "out", "bake", `${id}-${ref}.png`), Buffer.from(out.png, "base64"));   // lossless, for diffs
-      const r = { f, W: out.W, H: out.H, iw: out.cw, ih: out.ch, mark: out.mark, text: out.text, kb: Math.round(buf.length / 1024) };
+      const r = { f, lab: out.lab || undefined, W: out.W, H: out.H, iw: out.cw, ih: out.ch, mark: out.mark, text: out.text, kb: Math.round(buf.length / 1024) };
       if (out.ov) { const fo = `${id}-${ref}-ov.webp`, ob = Buffer.from(out.ov, "base64"); fs.writeFileSync(path.join(OUT, fo), ob); Object.assign(r, { ov: fo, ow: out.ow, oh: out.oh, ovkb: Math.round(ob.length / 1024) });
         fs.writeFileSync(path.join(__dirname, "out", "bake", `${id}-${ref}-ov.png`), Buffer.from(out.ovpng, "base64")); }
       e.imgs[ref] = r;

@@ -29,6 +29,30 @@
   if (!card || card.classList.contains("desk") || card.classList.contains("slab")) return;
   card.classList.add("ground", "ground-7");
   const rng = seed => { let a = seed >>> 0 || 1; return () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296); };
+  // the label: a printed card lying on the lid near its front-right corner (CX, CY); its shadow falls a case-height
+  // below on the bed, down and to the right; a hairline contact shadow on the lid. y = a 2D context in CSS px, s = its
+  // pixel ratio. also called by GBAKE over the baked glass, at the label's own size wherever the picture is scaled
+  const label = (y, CX, CY, F0, s) => {
+    const f = F0, Lh = 27 * f, l1 = "Letter, crumpled", l2 = "Paper, pecked ink. Found 2026.";
+      const F1 = `600 ${8 * f}px "Inter Tight", system-ui, sans-serif`, F2 = `500 ${6.4 * f}px "Inter Tight", system-ui, sans-serif`;
+      y.font = F2; const w2 = y.measureText(l2).width; y.font = F1; const Lw = Math.round(Math.max(w2, y.measureText(l1).width) + 13 * f);
+      const lx2 = CX - Lw - 14 * f, ly2 = CY - Lh - 6 * f;
+      // the far shadow on the bed (soft, the case is tall)
+      y.save(); y.fillStyle = "rgba(0,0,0,.18)"; y.shadowColor = "rgba(0,0,0,.45)"; y.shadowBlur = 7 * f; y.fillRect(lx2 + 8 * f, ly2 + 12 * f, Lw, Lh); y.restore();
+      // the card itself, its paper made in a small canvas
+      const pc = document.createElement("canvas"), pw = Math.ceil(Lw * s), ph = Math.ceil(Lh * s); pc.width = pw; pc.height = ph; const px = pc.getContext("2d"), pd = px.createImageData(pw, ph);
+      for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) { const X = i / s, Y = j / s, t = 1 + (hs(i, j, 91) - .5) * .045 + vn(X / 1.3, Y / 1.3, 93) * .02 + vn(X / 6, Y / 6, 95) * .015 - .035 * (X / Lw) - .02 * (Y / Lh);
+        const o = 4 * (j * pw + i); pd.data[o] = 244 * t; pd.data[o + 1] = 240 * t; pd.data[o + 2] = 231 * t; pd.data[o + 3] = 255; }
+      px.putImageData(pd, 0, 0);
+      y.save(); y.shadowColor = "rgba(0,0,0,.35)"; y.shadowBlur = 1.2; y.shadowOffsetX = .4; y.shadowOffsetY = .7; y.drawImage(pc, lx2, ly2, Lw, Lh); y.restore();
+      y.fillStyle = "rgba(255,255,255,.5)"; y.fillRect(lx2, ly2, Lw, .5); y.fillRect(lx2, ly2, .5, Lh);                  // the card's lit edges
+      y.fillStyle = "rgba(0,0,0,.12)"; y.fillRect(lx2, ly2 + Lh - .5, Lw, .5); y.fillRect(lx2 + Lw - .5, ly2, .5, Lh);
+      y.textBaseline = "top"; y.fillStyle = "rgba(30,22,16,.92)"; y.font = F1; y.fillText(l1, lx2 + 6.5 * f, ly2 + 5 * f);
+      y.fillStyle = "rgba(42,32,24,.72)"; y.font = F2; y.fillText(l2, lx2 + 6.5 * f, ly2 + 15.5 * f);
+      // a whisper of the lid's reflection over the card too (it's under the same light)
+      const gl = y.createLinearGradient(lx2, ly2, lx2 + Lw, ly2 + Lh); gl.addColorStop(0, "rgba(255,255,255,.08)"); gl.addColorStop(.5, "rgba(255,255,255,0)"); y.fillStyle = gl; y.fillRect(lx2, ly2, Lw, Lh);
+  };
+  window.VLABEL = label;
   const hs = (i, j, c) => { let h = (i * 374761393 + j * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const vn = (x, y, c) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
     const a = hs(i, j, c), b = hs(i + 1, j, c), d = hs(i, j + 1, c), e = hs(i + 1, j + 1, c); return 2 * (a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy) - 1; };
@@ -353,26 +377,9 @@
       foot(2, .5, .5); }
     corner(2, true); corner(3, true);
 
-    // ---- the label: a printed card lying on the lid near its front-right corner; its shadow falls a case-height
-    // below on the bed, down and to the right; a hairline contact shadow on the lid ----
-    { const f = long ? 1 : .82, Lh = 27 * f, l1 = "Letter, crumpled", l2 = "Paper, pecked ink. Found 2026.";
-      const F1 = `600 ${8 * f}px "Inter Tight", system-ui, sans-serif`, F2 = `500 ${6.4 * f}px "Inter Tight", system-ui, sans-serif`;
-      y.font = F2; const w2 = y.measureText(l2).width; y.font = F1; const Lw = Math.round(Math.max(w2, y.measureText(l1).width) + 13 * f);
-      const lx2 = cT[2][0] - Lw - 14 * f, ly2 = cT[2][1] - Lh - 6 * f;
-      // the far shadow on the bed (soft, the case is tall)
-      y.save(); y.fillStyle = "rgba(0,0,0,.18)"; y.shadowColor = "rgba(0,0,0,.45)"; y.shadowBlur = 7 * f; y.fillRect(lx2 + 8 * f, ly2 + 12 * f, Lw, Lh); y.restore();
-      // the card itself, its paper made in a small canvas
-      const pc = document.createElement("canvas"), pw = Math.ceil(Lw * s), ph = Math.ceil(Lh * s); pc.width = pw; pc.height = ph; const px = pc.getContext("2d"), pd = px.createImageData(pw, ph);
-      for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) { const X = i / s, Y = j / s, t = 1 + (hs(i, j, 91) - .5) * .045 + vn(X / 1.3, Y / 1.3, 93) * .02 + vn(X / 6, Y / 6, 95) * .015 - .035 * (X / Lw) - .02 * (Y / Lh);
-        const o = 4 * (j * pw + i); pd.data[o] = 244 * t; pd.data[o + 1] = 240 * t; pd.data[o + 2] = 231 * t; pd.data[o + 3] = 255; }
-      px.putImageData(pd, 0, 0);
-      y.save(); y.shadowColor = "rgba(0,0,0,.35)"; y.shadowBlur = 1.2; y.shadowOffsetX = .4; y.shadowOffsetY = .7; y.drawImage(pc, lx2, ly2, Lw, Lh); y.restore();
-      y.fillStyle = "rgba(255,255,255,.5)"; y.fillRect(lx2, ly2, Lw, .5); y.fillRect(lx2, ly2, .5, Lh);                  // the card's lit edges
-      y.fillStyle = "rgba(0,0,0,.12)"; y.fillRect(lx2, ly2 + Lh - .5, Lw, .5); y.fillRect(lx2 + Lw - .5, ly2, .5, Lh);
-      y.textBaseline = "top"; y.fillStyle = "rgba(30,22,16,.92)"; y.font = F1; y.fillText(l1, lx2 + 6.5 * f, ly2 + 5 * f);
-      y.fillStyle = "rgba(42,32,24,.72)"; y.font = F2; y.fillText(l2, lx2 + 6.5 * f, ly2 + 15.5 * f);
-      // a whisper of the lid's reflection over the card too (it's under the same light)
-      const gl = y.createLinearGradient(lx2, ly2, lx2 + Lw, ly2 + Lh); gl.addColorStop(0, "rgba(255,255,255,.08)"); gl.addColorStop(.5, "rgba(255,255,255,0)"); y.fillStyle = gl; y.fillRect(lx2, ly2, Lw, Lh); }
+    // ---- the label (owner, Dec 6: the live part over the baked picture, never scaled with it): see label() ----
+    card.__vlab = [cT[2][0], cT[2][1], long ? 1 : .82];
+    if (!/[?&]nolabel/.test(location.search)) label(y, cT[2][0], cT[2][1], long ? 1 : .82, s);
     y.restore();
     if (/[?&]gtime/.test(location.search)) console.log("vitrine2 draw ms", Math.round(performance.now() - t00), "pixels", Math.round(tPix - t00), "grid", Math.round(tGrid - t00));
   };
