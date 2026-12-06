@@ -71,7 +71,16 @@
           float ya = H0 + Ht * (fk == 0. ? 0. : fk == 1. ? (nt == 3. ? .5 : .62) : .8), yb = H0 + Ht * (fk == nt - 1. ? 1. : fk == 0. ? (nt == 3. ? .5 : .62) : .8);
           float ins = fk * (3. + 4. * h1(c + 51. + fk));
           vec3 bc = vec3((ft.x + ft.z) * .5, (ya + yb) * .5 - 2.5, (ft.y + ft.w) * .5), bh = vec3((ft.z - ft.x) * .5 - ins, (yb - ya) * .5 + 2.5, (ft.w - ft.y) * .5 - ins);
-          vec2 f = sty > .5 ? facade(p, bc, bh, 1.5, 3.7, vec2(.9, .86), .12, .08, .22, .05, amp)
+          if (fk == nt - 1. && h1(c + 61.) <= .55) {
+            vec2 rc = bc.xz + (vec2(h1(c + 71.), h1(c + 72.)) - .5) * bh.xz * .8; float rt = bc.y + bh.y;
+            float pr = sdB(p - vec3(rc.x, rt + 2., rc.y), vec3(3. + 4. * h1(c + 73.), 2., 2.5 + 3. * h1(c + 74.)));     // plant room
+            vec2 tc = bc.xz - (vec2(h1(c + 75.), h1(c + 76.)) - .5) * bh.xz * .9; vec3 tq = p - vec3(tc.x, rt + 4.2, tc.y);
+            float tk = max(length(tq.xz) - 2.4, abs(tq.y) - 1.8);                                                    // water tank
+            vec3 lq = p - vec3(tc.x, rt + 1.2, tc.y); lq.xz = abs(lq.xz) - 1.6; float lg = sdB(lq, vec3(.15, 1.2, .15)); // on legs
+            vec3 aq = p - vec3(rc.x + 2., rt + 9., rc.y); float an = min(sdB(aq, vec3(.12, 7., .12)), sdB(aq - vec3(0., 3., 0.), vec3(1.4, .06, .06)));  // antennas
+            float roof = min(min(pr, tk), min(lg, an)); if (roof < r.x) r = vec2(roof, 2.);
+          }
+          vec2 f = sty > .5 ? facade(p, bc, bh, 1.5, 3.7, vec2(.9, .7), .14, .18, .32, .07, amp)
                             : facade(p, bc, bh, 3.2, 4.2, vec2(.66, .56), .6, .32, .15, .22, amp);
           if (f.x < r.x) r = f;
         }
@@ -165,12 +174,10 @@
       return mix(col * vec3(.3, .62, .62) * li * 2.6, vec3(.004, .02, .026) * dl, 1. - exp(-t * .1));
     }
     // the seabed over the old road (owner: bumpy, not just the caustics on it): silt banked in low mounds, sand ripples
-    // combed by the current, lumps of whatever fell and silted over
+    // combed by the current (the silted lumps read as holes: owner, removed)
     float bed(vec2 q){
       float h = fbm3(q * .07) * 1.1 + fbm3(q * .45 + 3.) * .38 + fbm3(q * 2.2 + 9.) * .05;
       h += .09 * sin(dot(q, vec2(.95, .3)) * 2.4 + fbm3(q * .25) * 5.) * (.5 + .5 * noise(q * .1));
-      vec2 ci = floor(q / 1.3), cf = fract(q / 1.3) - .5 - (vec2(hash(ci + .3), hash(ci + .8)) - .5) * .5;
-      h += step(.8, hash(ci + 7.)) * .4 * smoothstep(.42, 0., length(cf * vec2(1., 1.6)));
       return h;
     }
     void main(){
@@ -223,7 +230,7 @@
             ao = mix(1., clamp(1. - oc * .28, 0., 1.), amp);
           }
           vec3 tg = abs(n.x) > abs(n.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.); float u = dot(hp, tg);
-          vec3 wall = mat == 5. ? vec3(.38, .35, .3) : sty > .5 ? vec3(.2, .23, .24) : mix(vec3(.34, .34, .31), vec3(.26, .28, .29), h1(cH + 7.));
+          vec3 wall = mat == 5. ? vec3(.38, .35, .3) : sty > .5 ? (mat == 3. ? vec3(.34, .36, .35) : vec3(.27, .31, .31)) : mix(vec3(.34, .34, .31), vec3(.26, .28, .29), h1(cH + 7.));
           if (mat == 4.) wall = vec3(.25, .26, .25);
           alb = wall;
           // far off, the relief has faded: paint the windows instead (averaged where a bay is under a few pixels)
@@ -247,7 +254,7 @@
         float lit = part > 3.5 ? 1. : part > 2.5 ? .12 + 2.3 * max(dot(n, L), 0.) - .5 * max(dot(n, vec3(-L.x, 0., -L.z)), 0.) : max(dot(n, L), 0.) * .85 + .15 * max(n.y, 0.);
         float skyl = part > 3.5 ? 1. : part > 2.5 ? ao : .62 + .5 * smoothstep(-.3, 1., n.y);
         float aoh = part > 2.5 ? 1. : .4 + .6 * smoothstep(0., 60., y);
-        c = alb * (skyl * dl * vec3(.22, .55, .58) * ao + lit * sh * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca)) * aoh * (part == 1. ? 2.1 : 1.6);
+        c = alb * (skyl * dl * vec3(.22, .55, .58) * ao + lit * sh * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca) + (part == 1. ? vec3(.11, .25, .26) * dl * (.4 + .6 * ao) * (1. - .6 * max(n.y, 0.)) : vec3(0.))) * aoh * (part == 1. ? 2.1 : 1.6);
         // the glass at the back of each window: the water's light mirrored (each pane a hair off true), the room behind it
         // when the pane is gone or the glass is clear enough to see through
         if (part == 1. && (mat == 1. || mat == 0. && sty > .5 && tHit > 520.)) {
