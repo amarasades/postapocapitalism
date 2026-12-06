@@ -544,8 +544,9 @@
     }`,
     draw({ gl, u, w, h, K, x, A, seed, place, base, emit, sky }) {
       // the real Sun (owner, Dec 6: "if it's day, it's going to be day on the globe"): the subsolar point now, in the planet's
-      // frame (x toward 0°N 0°E, z north). ?orbitdawn keeps the old staged dawn
-      const sunv = (() => { if (new URLSearchParams(location.search).has("orbitdawn") || !sky || !sky.astro) return null;
+      // frame (x toward 0°N 0°E, z north). owner (Dec 6, later): too slow, back to always night with the staged dawn on
+      // the right; the real Sun and the daytime tiles only with ?orbitlive
+      const sunv = (() => { if (!new URLSearchParams(location.search).has("orbitlive") || !sky || !sky.astro) return null;
         const t = sky.astro(sky.now(), 0, 0), R = Math.PI / 180, la = t.sun.dec * R, lo = (t.sun.ra - t.lst) * R;
         return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; })();
       window.__orbitSun = sunv;
@@ -557,14 +558,14 @@
       // by day a second copy blurred to the global day texture's resolution (60° of it is 341 px) gives the detail's base
       const pl = place, ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
       if ((pl.sure || pl.timed) && orbitPatch.key !== key && !orbitPatch.busy) {   // only once the place is known (or given up on): a guess fetched the wrong tiles first
-        const P = orbitPatch = { key, busy: 2, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3] };
+        const P = orbitPatch = { key, busy: sunv ? 2 : 1, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3] };
         const block = k => Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
           return fetch(base + "earth/" + k + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); }))
           .then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
             bm.forEach((m, k2) => { c2.drawImage(m, (k2 % 2) * 2048, (k2 >> 1) * 2048, 2048, 2048); m.close && m.close(); }); return cv; });
         const done = () => { P.busy--; if (P === orbitPatch) emit(); };
         block("n").then(cv => { P.cv = cv; }).catch(() => {}).then(done);
-        block("d").then(cv => { const lo = document.createElement("canvas"); lo.width = lo.height = 512; const c3 = lo.getContext("2d");
+        if (sunv) block("d").then(cv => { const lo = document.createElement("canvas"); lo.width = lo.height = 512; const c3 = lo.getContext("2d");
           c3.imageSmoothingQuality = "high";
           // 4096 → 1024 → 341 (the global's texel) → 512 to keep it a power of two; halving first so the downscale averages
           const mid = document.createElement("canvas"); mid.width = mid.height = 1024; const cm = mid.getContext("2d"); cm.imageSmoothingQuality = "high"; cm.drawImage(cv, 0, 0, 1024, 1024);
