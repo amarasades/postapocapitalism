@@ -164,6 +164,15 @@
       float li = dl * (exp(-q.z * .25) * .9 + .1) * (t == ty && r.y < 0. ? 1.3 : 1.);
       return mix(col * vec3(.3, .62, .62) * li * 2.6, vec3(.004, .02, .026) * dl, 1. - exp(-t * .1));
     }
+    // the seabed over the old road (owner: bumpy, not just the caustics on it): silt banked in low mounds, sand ripples
+    // combed by the current, lumps of whatever fell and silted over
+    float bed(vec2 q){
+      float h = fbm3(q * .07) * 1.1 + fbm3(q * .45 + 3.) * .38 + fbm3(q * 2.2 + 9.) * .05;
+      h += .09 * sin(dot(q, vec2(.95, .3)) * 2.4 + fbm3(q * .25) * 5.) * (.5 + .5 * noise(q * .1));
+      vec2 ci = floor(q / 1.3), cf = fract(q / 1.3) - .5 - (vec2(hash(ci + .3), hash(ci + .8)) - .5) * .5;
+      h += step(.8, hash(ci + 7.)) * .4 * smoothstep(.42, 0., length(cf * vec2(1., 1.6)));
+      return h;
+    }
     void main(){
       vec2 p = px(); float W = uR.x, H = uR.y;
       vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tan(uFov * .5);
@@ -192,7 +201,11 @@
         float dl = exp(-(SURF - y) * .0075), ca = caust(hp);
         vec3 alb; float sh = 1., ao = 1., mat = 0., sty = 0.; vec3 L = normalize(vec3(uSunD.x * 2.4, uSunD.y, uSunD.z * 2.4));
         if (part > 3.5) alb = mix(vec3(.12, .13, .12), vec3(.26, .26, .2), smoothstep(.3, .9, n.y + fbm3(hp.xz * .8) * .4));
-        else if (part > 2.5) { float sr = noise(hp.xz * vec2(.9, .25)) * .6 + fbm3(hp.xz * .05) * .8; alb = vec3(.20, .21, .17) * (.7 + .5 * sr); }
+        else if (part > 2.5) { float sr = noise(hp.xz * vec2(.9, .25)) * .6 + fbm3(hp.xz * .05) * .8; alb = vec3(.20, .21, .17) * (.7 + .5 * sr);
+          float eb = .06 + tHit * .002, b0 = bed(hp.xz);
+          n = normalize(vec3(-(bed(hp.xz + vec2(eb, 0.)) - bed(hp.xz - vec2(eb, 0.))) / (2. * eb), 1., -(bed(hp.xz + vec2(0., eb)) - bed(hp.xz - vec2(0., eb))) / (2. * eb)));
+          alb *= .85 + .4 * smoothstep(.3, 1.1, b0);                        // the crests paler, fine silt; the hollows darker
+          ao = .55 + .45 * smoothstep(.2, .9, b0); }
         if (part > .5 && part < 1.5) {
           // the facade: the normal from the field, shadows and occlusion from the field too, so every recess, slab and pier
           // shades the wall the way the light really falls from the surface
@@ -231,8 +244,8 @@
           alb = mix(alb, vec3(.42, .42, .34) * (.8 + .4 * noise(hp.xz * 4.)), smoothstep(.6, .95, n.y) * .85);   // silt settled on every top
           part = 1.;
         }
-        float lit = part > 2.5 ? 1. : max(dot(n, L), 0.) * .85 + .15 * max(n.y, 0.);
-        float skyl = part > 2.5 ? 1. : .62 + .5 * smoothstep(-.3, 1., n.y);
+        float lit = part > 3.5 ? 1. : part > 2.5 ? .12 + 2.3 * max(dot(n, L), 0.) - .5 * max(dot(n, vec3(-L.x, 0., -L.z)), 0.) : max(dot(n, L), 0.) * .85 + .15 * max(n.y, 0.);
+        float skyl = part > 3.5 ? 1. : part > 2.5 ? ao : .62 + .5 * smoothstep(-.3, 1., n.y);
         float aoh = part > 2.5 ? 1. : .4 + .6 * smoothstep(0., 60., y);
         c = alb * (skyl * dl * vec3(.22, .55, .58) * ao + lit * sh * dl * vec3(.55, .85, .78) * (.3 + 1.7 * ca)) * aoh * (part == 1. ? 2.1 : 1.6);
         // the glass at the back of each window: the water's light mirrored (each pane a hair off true), the room behind it
