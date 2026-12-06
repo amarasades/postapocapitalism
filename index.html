@@ -63,12 +63,12 @@
     // the colours here are only a first guess for the frame before the picture is painted (sky/sky.js), and the fallback
     // with no WebGL; once painted, the page's sky colours are read from the picture
     sunset: { stops: [[0, [40, 30, 70]], [.3, [130, 50, 90]], [.56, [200, 80, 70]], [.82, [235, 130, 60]], [1, [120, 50, 40]]],
-      sun: { disc: [255, 238, 196], rim: [255, 196, 120, .6], glow: [255, 120, 50, .5], w: "min(52vmin, 460px)", x: "30vw", y: "74vh" }, light: 1, glow: ["255,242,232", "255,204,176", "255,150,118"] },
+      sun: { disc: [255, 238, 196], rim: [255, 196, 120, .6], glow: [255, 120, 50, .5], w: "min(52vmin, 460px)", x: "30vw", y: "74vh" }, light: 1, bright: 1.2, glow: ["255,242,232", "255,204,176", "255,150,118"] },
     // 2133 at night: no city lights left overhead, so it's full of stars; the horizon still glows (fires, not cities)
     night: { stops: [[0, [4, 6, 15]], [.32, [10, 16, 40]], [.6, [24, 30, 62]], [.84, [58, 42, 70]], [1, [118, 66, 50]]],
       sun: { disc: [236, 238, 240], rim: [214, 222, 236, .5], glow: [160, 184, 230, .2], w: "min(17vmin, 140px)", x: "18vw", y: "13vh",
         maria: [[.33, .45, .19, .15], [.41, .3, .12, .17], [.59, .34, .08, .16], [.65, .47, .1, .15], [.75, .6, .07, .12], [.82, .37, .05, .14], [.47, .7, .06, .08]] },
-      stars: 1, light: 1, glow: ["238,244,255", "200,218,255", "160,186,255"] },
+      stars: 1, light: 1, bright: 1.1, glow: ["238,244,255", "200,218,255", "160,186,255"] },
     // a wildfire's smoke: the sun a red coin you can look at, plumes off the horizon (owner, Dec 6: idea 5)
     smoke: { stops: [[0, [60, 32, 20]], [.3, [150, 70, 30]], [.56, [200, 100, 45]], [.82, [220, 140, 70]], [1, [120, 60, 30]]], glow: ["255,236,220", "255,196,150", "255,150,90"] },
     // algae spores in the air: a sick green haze, a pale sun with a ring round it (idea 5)
@@ -134,8 +134,11 @@
   /* each sky tints the glass with its own light (owner, Dec 6): cool moonlight at night, rose-gold at sunset */
   html.sky-night .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(225,234,255,.07), rgba(210,222,255,.012) 45%, rgba(210,222,255,.035)); }
   html.sky-sunset .glass:not(.tele):not(.bar) { background: linear-gradient(160deg, rgba(255,226,214,.08), rgba(255,210,200,.012) 45%, rgba(255,200,180,.04)); }
-  /* the inherited forecast on the dark skies (owner, Dec 6: "like the red one", make it stand out): an ember glass, darker and redder than the sky, and the 2133 reds lit instead of dark */
-  html.sky-sunset .tele:not(.now), html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(170,34,16,.5), rgba(110,16,8,.42) 45%, rgba(70,8,4,.5)); }
+  /* the inherited forecast on the dark skies (owner, Dec 6: make it stand out): the 2133 reds lit instead of dark; the glass stays the sky's normal tint (owner: "why the fuck is it orange") */
+  html.sky-night .tele:not(.now) { background: linear-gradient(160deg, rgba(225,234,255,.15), rgba(210,222,255,.05) 45%, rgba(210,222,255,.08)); }
+  html.sky-sunset .tele:not(.now) { background: linear-gradient(160deg, rgba(255,232,222,.2), rgba(255,214,200,.07) 45%, rgba(255,205,185,.1)); }
+  /* the headline a little brighter on the dark skies (owner, Dec 6: sunset +20%, night +10%; the glow on "futures." too, via SKY.bright) */
+  html.sky-sunset .hero h1 { color: #fffaf4; text-shadow: 0 0 34px rgba(255,236,222,.28); } html.sky-night .hero h1 { color: #f8f2ea; text-shadow: 0 0 30px rgba(236,242,255,.14); }
   html.sky-sunset .tele:not(.now) .hot, html.sky-night .tele:not(.now) .hot { color: #ff5536; text-shadow: 0 0 22px rgba(255,70,40,.55); }
   html.sky-sunset .tele:not(.now) .sico, html.sky-night .tele:not(.now) .sico { color: #ff8a6a; }
   html.sky-sunset .tele:not(.now) .bio .track, html.sky-night .tele:not(.now) .bio .track { stroke: rgba(255,110,80,.2); }
@@ -2103,7 +2106,7 @@
     // the two ends of the glow are rendered once: the word itself carries the dark-sky glow (k = 0), an identical copy on top
     // carries the pale-sky glow (k = 1), and scrolling only changes that copy's opacity. an opacity change is done by the
     // compositor; rewriting text-shadow on 24vw text every scroll frame was a full repaint each time (lag on iPhone)
-    const shadow = k => { const f = n => n.toFixed(3), b = 1 + .05 * (1 - k);   // the dark side gets 5% more; the pale side is right as it is
+    const shadow = k => { const f = n => n.toFixed(3), b = (1 + .05 * (1 - k)) * ((window.SKY && window.SKY.bright) || 1);   // the dark side gets 5% more; the pale side is right as it is
       // each sky lends the glow its own light (owner, Dec 6): moonlight-cool at night, rose-gold at sunset; dust = the original
       const G = (window.SKY && window.SKY.glow) || ["255,250,240", "255,232,194", "255,214,160"];
       return `0 0 ${f(10 + 6 * k)}px rgba(${G[0]},${f((.12 + .6 * k) * b)}), 0 0 40px rgba(${G[1]},${f(Math.min(1, (.56 + .34 * k) * b))}), 0 0 ${f(80 + 30 * k)}px rgba(${G[2]},${f((.1 + .48 * k) * b)})`; };
