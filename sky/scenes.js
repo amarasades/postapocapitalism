@@ -47,9 +47,11 @@
       if (-rec > d) { d = -rec; m = dep < -rd * amp * .55 ? 1. : 0.; }
       // the slab edge at every floor
       float sb = max(max(dep - sl * amp, -dep - 1.), max(abs(mod(p.y + .22, fl) - .22) - .22, abs(u) - uh - sl * amp));
+      if (uVar == 2.) sb += amp * (.55 * smoothstep(.55, .78, noise(vec2(u * .55, p.y * .23))) + .12 * noise(vec2(u * 3., p.y * 3.)));   // slab edges broken off in places
       if (sb < d) { d = sb; m = 2.; }
       // piers between the bays
       float pr = max(max(dep - fn * amp, -dep - 1.), max(abs(mod(u + 500. * bay + bay * .5, bay) - bay * .5) - fw, abs(u) - uh - fn * amp));
+      if (uVar == 2.) pr += amp * (.3 * smoothstep(.6, .8, noise(vec2(u * .4 + 7., p.y * .35))) + .06 * noise(vec2(u * 5., p.y * 5.)));
       if (pr < d) { d = pr; m = 3.; }
       return vec2(d, m);
     }
@@ -407,6 +409,15 @@
           float cor = smoothstep(.72, .8, noise(vec2(u, y) * 1.6 + cH)) * clamp(gr * 1.4, 0., 1.);
           alb = mix(alb, mix(vec3(.55, .3, .24), vec3(.62, .55, .4), hash(floor(vec2(u, y) * 1.6))), cor * .7);
           alb = mix(alb, alb * .5, smoothstep(.5, .85, fbm(vec2(u * .45, y * .015) + cH * 2.)) * .6);
+          if (uVar == 2.) {
+            float bayD = sty > .5 ? 1.5 : 3.2, flD = sty > .5 ? 3.7 : 4.2, cu = floor(u / bayD);
+            float drip = smoothstep(.45, .8, noise(vec2(u * 2.6, y * .05 + hash(vec2(cu, 1.) + cH) * 9.))) * (.5 + .5 * smoothstep(.0, .6, fract(y / flD)));
+            alb *= 1. - .45 * drip;                                                                                         // dark runs down from each sill
+            float rs = smoothstep(.6, .85, noise(vec2(u * 1.3 + 3., y * .07))) * step(.55, hash(vec2(cu, floor(y / flD)) + cH * 1.7));
+            alb = mix(alb, vec3(.3, .17, .09) * (.7 + .5 * noise(vec2(u, y) * 8.)), rs * .55);                               // rust bleeding from the rebar
+            float sp = smoothstep(.68, .74, fbm3(vec2(u, y) * .35 + cH * 4.));
+            alb = mix(alb, vec3(.17, .17, .16) * (.6 + .8 * noise(vec2(u, y) * 14.)), sp * .8);                             // spalled: the aggregate showing
+          }
           alb = mix(alb, vec3(.42, .42, .34) * (.8 + .4 * noise(hp.xz * 4.)), smoothstep(.6, .95, n.y) * .85);   // silt settled on every top
           part = 1.;
         }
@@ -420,14 +431,15 @@
           vec3 tg = abs(n.x) > abs(n.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.); float u = dot(hp, tg);
           float bay = sty > .5 ? 1.5 : 3.2, fl = sty > .5 ? 3.7 : 4.2; vec2 gi = floor(vec2(u / bay, y / fl));
           float brk = step(.55, h1(cH + 61.)) * smoothstep(250., 120., abs(y - 140.)) * 0.;
-          float gone = step(.86, hash(gi + cH * 3.1));
+          float gone = step(uVar == 2. ? .7 : .86, hash(gi + cH * 3.1));
           vec3 pn = normalize(n + (tg * (hash(gi + 2.2) - .5) * .08 + vec3(0., 1., 0.) * (hash(gi + 5.5) - .5) * .05));
           vec3 rd = reflect(d, pn); float cs = max(dot(-d, pn), 0.);
           float fres = (.04 + .96 * pow(1. - cs, 5.)) * (1. - gone);
           float film = clamp(fbm3(vec2(u, y) * .3 + cH) * 1.2 - smoothstep(10., 120., y) * .7, 0., 1.) * (1. - gone);
+          if (uVar == 2.) film = clamp(film + .45 + .5 * noise(vec2(u * 3., y * .12)) - .3, 0., 1.) * (1. - gone);   // b: every pane crusted, streaked
           vec3 rc = medium(rd) * (1. + 2.5 * smoothstep(.55, .95, rd.y)) + vec3(.6, .75, .6) * pow(max(dot(rd, uSunD), 0.), 60.) * 2.5 * dl;
           vec3 inside = room(u, y, vec3(dot(d, tg), d.y, -dot(d, n)), sty > .5 ? 6. : 6.4, fl, 5. + 6. * h1(cH + 12.), floor(vec2(u / 6.4, y / fl)) + cH * 7., dl);
-          vec3 gc = fres * rc * 4. * (1. - film * .6) * sh + (1. - fres) * (inside * (gone > .5 ? 1. : .5) + vec3(.05, .14, .15) * dl * (1. - gone) * (.6 + .8 * hash(gi + 4.)));
+          vec3 gc = fres * rc * (uVar == 2. ? 2.6 : 4.) * (1. - film * .6) * sh + (1. - fres) * (inside * (gone > .5 ? 1. : .5) + vec3(.05, .14, .15) * dl * (1. - gone) * (.6 + .8 * hash(gi + 4.)));
           c = gc * ao * aoh * 1.3;
         }
         c = mix(med, c, exp(-tHit * sig * vec3(1.45, 1., .92)));
@@ -440,8 +452,22 @@
         sky += vec3(2.4, 1.9, 1.3) * pow(sn, 300.) * (.6 + 1.2 * rip) + vec3(1., .7, .4) * pow(sn, 25.) * .55;
         vec3 cs = mix(medium(reflect(d, vec3(0., -1., 0.))) * .6, sky * (.65 + .35 * rip + .2 * rip2), win);
         cs += vec3(.7, .6, .45) * smoothstep(.6, .655, ct) * (1. - smoothstep(.655, .7, ct)) * .3;
-        if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);
-        c = mix(med, cs, exp(-tS * sig * .9));
+        if (tHit > 0. && uVar == 2.) {
+          // ?deep=b: the tops that stand out of the water, seen up through the surface: solid against the bright air, never
+          // see-through; dark backlit concrete, their windows, rust, a lit edge where they face the sun, wobbled by the ripples
+          vec3 hp = o + d * tHit; hp.xz += (vec2(rip, rip2) - .5) * 1.6;
+          float e = .05 + tHit * .001; vec3 b0 = bmap(hp, cH, 0.);
+          vec3 n = normalize(vec3(bmap(hp + vec3(e, 0., 0.), cH, 0.).x - b0.x, bmap(hp + vec3(0., e, 0.), cH, 0.).x - b0.x, bmap(hp + vec3(0., 0., e), cH, 0.).x - b0.x));
+          vec3 tg = abs(n.x) > abs(n.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.); float u = dot(hp, tg), y = hp.y;
+          float bay = b0.z > .5 ? 1.5 : 3.2, fl = b0.z > .5 ? 3.7 : 4.2; vec2 g = fract(vec2(u / bay, y / fl)), gi = floor(vec2(u / bay, y / fl));
+          float wn = step(.18, g.x) * step(g.x, .82) * step(.26, g.y) * step(g.y, .84) * (1. - step(.5, abs(n.y)));
+          vec3 tc = vec3(.11, .1, .085) * (.6 + .7 * fbm3(vec2(u, y) * .4 + cH));
+          tc = mix(tc, vec3(.16, .09, .05), smoothstep(.55, .8, noise(vec2(u * 1.5, y * .06) + cH)) * .7);                 // rust runs
+          tc = mix(tc, vec3(.015, .015, .02) + vec3(.16, .12, .08) * step(.9, hash(gi + cH)) , wn * .85);                  // windows; a few blown through
+          tc += vec3(.55, .4, .25) * pow(max(dot(n, normalize(vec3(uSunD.x, .3, uSunD.z))), 0.), 3.) * .35;                 // lit side
+          cs = mix(cs, tc * (.75 + .5 * rip), win);
+        } else if (tHit > 0.) cs = mix(cs, vec3(.03, .06, .07) * (.7 + .6 * rip), .8);
+        c = mix(med, cs, tHit > 0. && uVar == 2. ? max(exp(-tS * sig * .9), .72 * win) : exp(-tS * sig * .9));
       } else c = med;
       vec2 v = p - uSunS; float an = atan(v.x, v.y), r = length(v) / H;
       float shf = smoothstep(.5, .95, fbm3(vec2(an * 6. + uSeed, 1.3)) * .55 + fbm3(vec2(an * 19. + uSeed * 1.7, 4.2)) * .6);
