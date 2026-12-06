@@ -261,7 +261,7 @@
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bm); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
-  let orbitTex = null;
+  let orbitTex = null, orbitPatch = {}, orbitMoon = null;
   // the camera in the planet's frame (units: Earth radii): above lat0/lon0, heading north, pitched down
   const orbitCam = (w, h, place) => {
     const R = Math.PI / 180, Re = 6371, alt = 1900 / Re, phone = w < 700, fov = (phone ? 70 : 58) * R;
@@ -269,7 +269,9 @@
     const up = [Math.cos(lat0) * Math.cos(lon0), Math.cos(lat0) * Math.sin(lon0), Math.sin(lat0)];
     const east = [-Math.sin(lon0), Math.cos(lon0), 0], north = [-Math.sin(lat0) * Math.cos(lon0), -Math.sin(lat0) * Math.sin(lon0), Math.cos(lat0)];
     const dip = Math.acos(1 / (1 + alt)), hz = phone ? .5 : .54;       // the horizon sits this far down the screen
-    const pitch = dip - Math.atan((hz - .5) * 2 * Math.tan(fov / 2)), yaw = (phone ? 6 : 12) * R;
+    // a stereographic view (owner: "the Earth doesn't look completely circular"): a plain perspective draws the planet's
+    // limb as an ellipse once it's off the middle of the screen; stereographic keeps every circle a circle
+    const tq = Math.tan(fov / 4), pitch = dip - 2 * Math.atan((hz - .5) * 2 * tq), yaw = (phone ? 6 : 12) * R;
     const fh = [north[0] * Math.cos(yaw) + east[0] * Math.sin(yaw), north[1] * Math.cos(yaw) + east[1] * Math.sin(yaw), north[2] * Math.cos(yaw) + east[2] * Math.sin(yaw)];
     const F = fh.map((v, i) => v * Math.cos(pitch) - up[i] * Math.sin(pitch));
     const Rt = [F[1] * up[2] - F[2] * up[1], F[2] * up[0] - F[0] * up[2], F[0] * up[1] - F[1] * up[0]], rl = Math.hypot(...Rt); Rt.forEach((v, i) => Rt[i] = v / rl);
@@ -278,22 +280,25 @@
     // the sun: below this horizon, off to the north-east, so dawn is just coming round the right-hand limb
     const sAz = 72 * R, sEl = -27 * R, sh = [north[0] * Math.cos(sAz) + east[0] * Math.sin(sAz), north[1] * Math.cos(sAz) + east[1] * Math.sin(sAz), north[2] * Math.cos(sAz) + east[2] * Math.sin(sAz)];
     const sun = sh.map((v, i) => v * Math.cos(sEl) + up[i] * Math.sin(sEl));
-    const dir = (sx, sy) => { const a = (sx - w / 2) / (h / 2) * Math.tan(fov / 2), b = (h / 2 - sy) / (h / 2) * Math.tan(fov / 2);
-      const d = F.map((v, i) => v + Rt[i] * a + Up[i] * b), l = Math.hypot(...d); return d.map(v => v / l); };
+    const dir = (sx, sy) => { const a = (sx - w / 2) / (h / 2), b = (h / 2 - sy) / (h / 2), r = Math.hypot(a, b), th = 2 * Math.atan(r * tq);
+      if (r < 1e-9) return F.slice(); const sn = Math.sin(th) / r; return F.map((v, i) => v * Math.cos(th) + (Rt[i] * a + Up[i] * b) * sn); };
+    // and back: a direction to a screen point (null if behind)
+    const proj = v => { const z = v[0] * F[0] + v[1] * F[1] + v[2] * F[2], X = v[0] * Rt[0] + v[1] * Rt[1] + v[2] * Rt[2], Y = v[0] * Up[0] + v[1] * Up[1] + v[2] * Up[2];
+      const hy = Math.hypot(X, Y); if (z < -.9) return null; const r = Math.tan(Math.atan2(hy, z) / 2) / tq; return hy < 1e-9 ? [w / 2, h / 2] : [w / 2 + X / hy * r * h / 2, h / 2 - Y / hy * r * h / 2]; };
     const hits = d => { const b = O[0] * d[0] + O[1] * d[1] + O[2] * d[2], c = O[0] * O[0] + O[1] * O[1] + O[2] * O[2] - 1.012; return b * b - c > 0 && b < 0; };
-    return { fov, O, F, Rt, Up, sun, dir, hits };
+    return { fov, O, F, Rt, Up, sun, dir, proj, hits, tq };
   };
   S.orbit = {
-    assets: { night: "earth-night.jpg", day: "earth-day.jpg" }, place: 1,
+    assets: { night: "earth-night.jpg", day: "earth-day.jpg" }, place: 1, stars: 1,
     fs: `
-    uniform vec3 uO, uF, uRt, uUp, uSun; uniform float uFov; uniform sampler2D uNight, uDay; uniform float uTex;
+    uniform vec3 uO, uF, uRt, uUp, uSun; uniform float uFov; uniform sampler2D uNight, uDay, uPatch; uniform float uTex, uHasP; uniform vec4 uPB;
     const float RE = 6371.;
     vec2 ll(vec3 n){ return vec2(atan(n.y, n.x), asin(clamp(n.z, -1., 1.))); }
     vec2 uvOf(vec2 l){ return vec2(fract(l.x / 6.2831853 + .5), .5 - l.y / 3.1415927); }
     void main(){
       vec2 p = px(); float W = uR.x, H = uR.y;
-      vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5) * tan(uFov * .5);
-      vec3 d = normalize(uF + uRt * s.x + uUp * s.y), o = uO;
+      vec2 s = vec2(p.x - W * .5, H * .5 - p.y) / (H * .5); float sr = length(s), th = 2. * atan(sr * tan(uFov * .25));
+      vec3 d = sr < 1e-6 ? uF : normalize(uF * cos(th) + (uRt * s.x + uUp * s.y) / sr * sin(th)), o = uO;
       float b = dot(o, d), cc = dot(o, o) - 1., disc = b * b - cc;
       // the closest the ray comes to the planet (km above the ground), and where
       float tc = max(-b, 0.); vec3 pc = o + d * tc; float aC = (length(pc) - 1.) * RE;
@@ -303,6 +308,10 @@
         float t = -b - sqrt(disc); vec3 n = normalize(o + d * t);
         vec2 l = ll(n), uv = uvOf(l);
         vec3 nt = uTex > .5 ? texture2D(uNight, uv).rgb : vec3(.02, .03, .07);
+        // the visitor's part of the world at four times the detail (750 m Black Marble, 1.5 km a pixel), faded in at its edges
+        if (uHasP > .5) { vec2 pu = vec2(mod(l.x - uPB.x + 6.2831853, 6.2831853) / uPB.z, (uPB.y - l.y) / uPB.w);
+          float pe = smoothstep(0., .04, pu.x) * smoothstep(1., .96, pu.x) * smoothstep(0., .04, pu.y) * smoothstep(1., .96, pu.y);
+          if (pe > 0.) nt = mix(nt, texture2D(uPatch, pu).rgb, pe); }
         vec3 dy = uTex > .5 ? texture2D(uDay, uv).rgb : vec3(.2, .3, .4);
         // the lights are the warm part of the night picture; the blue is moonlit land. some of them are gone already:
         // whole regions dark, the rest dimmer than now
@@ -339,21 +348,43 @@
       }
       gl_FragColor = vec4(tone(c) + dith(), 1.);
     }`,
-    draw({ gl, u, w, h, K, x, A, seed, place }) {
+    draw({ gl, u, w, h, K, x, A, seed, place, base, emit, sky }) {
       const cam = orbitCam(w, h, place);
       if (!orbitTex && A.night && A.day) orbitTex = [tex(gl, 0, A.night), tex(gl, 1, A.day)];
-      gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
+      gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
+      // the detailed patch: the 2x2 block of 30° Black Marble tiles round the visitor, fetched once, put together, uploaded
+      const pl = place, ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
+      if (orbitPatch.key !== key && !orbitPatch.busy) {
+        orbitPatch.busy = true;
+        const ts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
+          return fetch(base + "earth/n" + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); });
+        Promise.all(ts).then(bm => { const cv = document.createElement("canvas"); cv.width = cv.height = 4096; const c2 = cv.getContext("2d");
+          bm.forEach((m, k) => c2.drawImage(m, (k % 2) * 2048, (k >> 1) * 2048, 2048, 2048));
+          orbitPatch = { key, cv, b: [(ci * 30 - 180) * Math.PI / 180, (90 - rj * 30) * Math.PI / 180, Math.PI / 3, Math.PI / 3], up: false }; emit(); })
+          .catch(() => { orbitPatch.busy = false; orbitPatch.key = key; });
+      }
+      if (orbitPatch.cv && !orbitPatch.up) { tex(gl, 2, orbitPatch.cv); orbitPatch.up = true; }
+      gl.uniform1f(u("uHasP"), orbitPatch.up ? 1 : 0); if (orbitPatch.b) gl.uniform4f(u("uPB"), ...orbitPatch.b);
       gl.uniform3f(u("uO"), ...cam.O); gl.uniform3f(u("uF"), ...cam.F); gl.uniform3f(u("uRt"), ...cam.Rt); gl.uniform3f(u("uUp"), ...cam.Up);
       gl.uniform3f(u("uSun"), ...cam.sun); gl.uniform1f(u("uFov"), cam.fov);
       gl.drawArrays(gl.TRIANGLES, 0, 3); x.drawImage(gl.canvas, 0, 0);
       x.save(); x.scale(K, K); const r = rng(11 + Math.round(seed * 100));
-      // stars: only where the ray misses the planet
+      // the stars where they really are right now, seen from over the visitor's region (Hipparcos to magnitude 6), only where
+      // the planet doesn't hide them; Earth turns under them, so the frame is turned by sidereal time
       x.globalCompositeOperation = "lighter";
-      for (let i = 0; i < w * h / 1100; i++) {
-        const sx = r() * w, sy = r() * h, m = Math.pow(r(), 3.2); if (cam.hits(cam.dir(sx, sy))) continue;
-        const a = .12 + .85 * m, rad = .45 + 1.2 * m * m, tint = r();
-        x.fillStyle = tint < .2 ? `rgba(255,214,180,${a})` : tint > .8 ? `rgba(190,210,255,${a})` : `rgba(240,242,255,${a})`;
-        x.beginPath(); x.arc(sx, sy, rad, 0, 7); x.fill();
+      const t = sky && sky.astro(sky.now(), 0, 0), gm = t ? t.lst * Math.PI / 180 : 0;
+      const ecef = (ra, dec) => { const a = ra * Math.PI / 180 - gm, d = dec * Math.PI / 180; return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)]; };
+      if (sky && sky.stars) {
+        const S = sky.stars;
+        for (let k = 0; k < S.length; k += 4) {
+          const v = ecef(S[k] / 100, S[k + 1] / 100), q = cam.proj(v); if (!q || q[0] < -4 || q[0] > w + 4 || q[1] < -4 || q[1] > h + 4) continue;
+          if (cam.hits(v)) continue;
+          const m = S[k + 2] / 100, a = Math.min(1, .25 + Math.pow(10, -.4 * (m - 4.2)) * .8), rad = .45 + Math.min(1.6, .32 * Math.max(0, 5.2 - m));
+          let [rr, gg, bb] = sky.bvRGB(S[k + 3] / 100); rr += (255 - rr) * .4; gg += (255 - gg) * .4; bb += (255 - bb) * .4;
+          if (m < 1.5) { const gr = x.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad * 5); gr.addColorStop(0, `rgba(${rr | 0},${gg | 0},${bb | 0},${.25 * a})`); gr.addColorStop(1, "rgba(0,0,0,0)");
+            x.fillStyle = gr; x.fillRect(q[0] - rad * 5, q[1] - rad * 5, rad * 10, rad * 10); }
+          x.fillStyle = `rgba(${rr | 0},${gg | 0},${bb | 0},${a})`; x.beginPath(); x.arc(q[0], q[1], rad, 0, 7); x.fill();
+        }
       }
       // the debris field: dead satellites and fragments still in sunlight high above the dark side
       for (let i = 0; i < w * h / 9000; i++) {
@@ -365,6 +396,18 @@
       // one derelict up close, its foil and panels catching the sun from the right
       const phone = w < 700, sx = w * (phone ? .72 : .52), sy = h * (phone ? .25 : .16), sc = (phone ? .42 : .72) * Math.min(1.25, Math.max(.8, w / 1440 * 1.1));
       satellite(x, sx, sy, sc, r);
+      // the Moon where it really is, if it's in this view and not behind the planet: real phase, bright limb toward the real Sun
+      // (drawn three times its true size: at this field of view a real one is ~8 px). the dawn on the limb is staged, the Moon isn't
+      if (t && sky.moonReady) {
+        const M = t.moon, dist = 1 / Math.sin(.9508 * Math.PI / 180) , g = ecef(M.ra, M.dec).map((v, i) => v * dist - cam.O[i]), gl2 = Math.hypot(...g), v = g.map(c => c / gl2);
+        const q = cam.proj(v), Rp = .25 * Math.PI / 180 / (2 * cam.tq) * h / 2 * 3 * 2;
+        if (q && q[0] > -Rp && q[0] < w + Rp && q[1] > -Rp && q[1] < h + Rp && !cam.hits(v)) {
+          const nq = cam.proj(ecef(M.ra, Math.min(89.9, M.dec + .5)).map((c, i) => c * dist - cam.O[i]));
+          const rot = nq ? Math.atan2(nq[0] - q[0], -(nq[1] - q[1])) * 180 / Math.PI : 0;
+          x.restore(); sky.drawMoon(x, q[0] * K, q[1] * K, Rp * K, M, -rot, [1, 1, 1]); x.save(); x.scale(K, K);
+          orbitMoon = window.__orbitMoon = { x: q[0], y: q[1], r: Rp };
+        } else orbitMoon = null;
+      }
       x.restore();
       return { x: w * .98, y: h * .5 };
     },
