@@ -65,10 +65,10 @@
     fetch(BASE + "stars.json").then(r => r.json()).then(j => { A.stars = j.s; emit(); }).catch(() => {});
     // the Milky Way (owner: "do it proper justice"): ESO's all-sky photograph (S. Brunier, CC BY 4.0), its point stars taken out
     // (the catalogue draws those) and reprojected from galactic to RA/Dec offline (milkyway.jpg, 4096 x 2048)
-    fetch(BASE + "milkyway.jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
+    if (SK.name === "night") fetch(BASE + "milkyway.jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).then(bm => {
       const cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height; cv.getContext("2d").drawImage(bm, 0, 0); A.mw = cv; emit(); }).catch(() => {});
     Promise.all([img(BASE + "moon.jpg"), img(BASE + "moon-relief.jpg")]).then(([m, h]) => { A.moon = m; A.relief = h; emit(); }).catch(() => {});
-    if (!place) setTimeout(() => { if (!place) { place = guess(); emit(); } }, 1800);
+    if (!place) setTimeout(() => { if (!place) { place = { ...guess(), timed: true }; emit(); } }, 1800);
     setInterval(emit, 6e5);   // the sky turns: redrawn every 10 minutes
   }
 
@@ -363,8 +363,8 @@
         }
         // beyond the catalogue (fainter than 6th magnitude): filled in where the Milky Way says the stars are dense.
         // these are statistical, not real positions; every star brighter than 6 above is a real one
-        const mwc = A.mw.getContext("2d").getImageData(0, 0, A.mw.width, A.mw.height).data, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
-        const nF = Math.round(w * h / 140 * (1 - .85 * mk));
+        const mwc = A.mw ? A.mw.getContext("2d").getImageData(0, 0, A.mw.width, A.mw.height).data : null, rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+        const nF = mwc ? Math.round(w * h / 140 * (1 - .85 * mk)) : 0;   // (the stars can arrive before the Milky Way picture)
         for (let k = 0; k < nF; k++) {
           const sx = rnd() * w, sy = rnd() * h, [alt, az] = unscr(sx, sy); if (alt < 1) continue;
           const eq = (() => { const a = alt * R, Az = az * R, f = pl.lat * R;

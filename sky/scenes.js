@@ -419,7 +419,7 @@
       gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
       // the detailed patch: the 2x2 block of 30° Black Marble tiles round the visitor, fetched once, put together, uploaded
       const pl = place, ci = Math.floor((pl.lon + 180) / 30 - .5), rj = Math.max(0, Math.min(4, Math.floor((90 - (pl.lat - 6)) / 30 - .5))), key = ci + "," + rj;
-      if (orbitPatch.key !== key && !orbitPatch.busy) {
+      if ((pl.sure || pl.timed) && orbitPatch.key !== key && !orbitPatch.busy) {   // only once the place is known (or given up on): a guess fetched the wrong tiles first
         orbitPatch.busy = true;
         const ts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const i = ((ci + a) % 12 + 12) % 12, j = rj + b;
           return fetch(base + "earth/n" + j + String(i).padStart(2, "0") + ".jpg").then(r => r.ok ? r.blob() : Promise.reject()).then(b2 => createImageBitmap(b2)); });
