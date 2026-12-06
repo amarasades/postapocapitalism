@@ -667,7 +667,7 @@
 (q => {
   // LIVE (owner, Dec 5: "make the cracked earth live"): the plain URL alternates desk 4 and the cracked earth (1) on
   // every refresh, never the same twice in a row. ?ground=random still previews all four
-  const ROTATE = true, LIVE = [0, 1], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
+  const ROTATE = true, LIVE = [0, 1, 4], pick = set => { let last = -1; try { last = +localStorage.getItem("pac-ground"); } catch (e) {}
     let n; do n = set[Math.floor(Math.random() * set.length)]; while (n === last); try { localStorage.setItem("pac-ground", n); } catch (e) {} return n; };
   const g = q.get("ground"), n = q.has("desk") ? -1 : g === "random" ? pick([0, 1, 2, 3, 4]) : !g && ROTATE ? pick(LIVE) : +g || 0;
   window.GROUND_N = n > 0 && n <= 4 ? n : 0;
@@ -2846,7 +2846,7 @@
    stamped in as its own angular chip (crushed stone, not pebbles), sitting proud of a weathered grey binder full of
    sand; the height field is then lit from the upper left like the 3D sheet (normals, a short shadow march toward the
    light, occlusion in the gaps). On it: an old white stall line running off the edge (paint sits on the stones, flakes
-   off in patches, thinner on the highest tops), an oil stain where a car stood, and one crack through the binder with
+   off in patches, thinner on the highest tops), and one crack through the binder with
    dirt in it and weeds growing out of it (the place after people). Per-pixel 2D canvas, no svg (CLAUDE.md §2b). */
 (() => {
   if (window.GROUND_N !== 4) return;
@@ -2885,8 +2885,6 @@
     if (long) { const lb = Math.max(...labs.map(l => l[3]), u1) + 16, vis = Math.min(LW * .62, H - lb); band = { c: H - vis + LW / 2, dir: 1 }; }
     else { const lt = Math.min(...labs.map(l => l[1]), mk.top - cr.top + mk.height * .12) - 12, vis = Math.max(18, Math.min(LW * .5, lt)); band = { c: vis - LW / 2, dir: -1 }; }
     const bandD = (X, Y) => Y - (band.c + (X - W / 2) * ang);                    // signed distance across the line
-    // the oil stain: under where the engine was, between the letter and the text (desktop), behind the text (phones)
-    const OX = long ? Math.min(t0 - 30 * mmC, mk.right - cr.left + 10 * mmC) : W * .62, OY = long ? H * .5 : (u0 + u1) / 2 + 20, OA = 62 * mmC, OB = 40 * mmC;
     // the crack: through the binder, down the free margin left of the letter; weeds come up out of it
     const R = rng(907), crack = [];
     { const x0 = long ? W * .035 : W * .075, y0 = long ? H + 6 : -6, a0 = long ? -Math.PI / 2 + .1 : Math.PI / 2 - .07, len = long ? H * .92 : H * .58;
@@ -2912,7 +2910,7 @@
       alb[3 * p] = BIN[0] * l * (1 + w); alb[3 * p + 1] = BIN[1] * l; alb[3 * p + 2] = BIN[2] * l * (1 - w);
     }
     // the aggregate: crushed stone, angular chips. coarse 5–12 mm, then the fine fraction in between
-    const KIND = [[118, 116, 112], [100, 99, 97], [72, 72, 74], [150, 146, 138], [126, 110, 98], [108, 101, 90], [176, 172, 164]], KW = [.26, .22, .16, .12, .1, .1, .04];
+    const KIND = [[100, 99, 96], [92, 91, 89], [78, 78, 79], [114, 111, 106], [102, 94, 88], [96, 92, 85], [126, 123, 117]], KW = [.26, .22, .16, .12, .1, .1, .04];
     const pickKind = r => { let a = 0; for (let n = 0; n < KW.length; n++) { a += KW[n]; if (r < a) return KIND[n]; } return KIND[0]; };
     const SR = rng(4441);
     const stone = (cx, cy, r) => {
@@ -2937,7 +2935,7 @@
     for (let n = 0, M = area * .42 / ac; n < M; n++) stone(SR() * cw, SR() * ch, (2.2 + 2.8 * SR() ** 1.6) * mm);
     for (let n = 0, M = area * .3 / af; n < M; n++) stone(SR() * cw, SR() * ch, (.6 + 1.5 * SR()) * mm);
 
-    // ---- paint, oil, the crack (all before the light, so the light sees them) ----
+    // ---- paint, the crack (all before the light, so the light sees them) ----
     const gloss = new Uint8Array(N), dusty = new Float32Array(N);
     for (let j = 0, p = 0; j < ch; j++) for (let i = 0; i < cw; i++, p++) {
       const X = i / s, Y = j / s, mx = X / mmC, my = Y / mmC;
@@ -2955,13 +2953,6 @@
           for (let c = 0; c < 3; c++) alb[3 * p + c] += (PC[c] - alb[3 * p + c]) * pc;
           hgt[p] += (.15 * mm + Math.max(0, -hgt[p]) * .5) * pc; }
       }
-      // oil: a dark soaked patch with a tide line, a few drips toward the middle, still faintly glossy
-      if (Math.abs(X - OX) < OA * 1.5 && Math.abs(Y - OY) < OB * 1.5) { const dx = (X - OX) / OA, dy = (Y - OY) / OB, wr = Math.hypot(dx, dy) + .28 * fbm(mx / 22, my / 22, 3, 41);
-        let o = ss(1, .55, wr) * .55 + ss(.42, .1, wr) * .25;
-        o += .12 * ss(.08, 0, Math.abs(wr - .93)) * (vn(mx / 6, my / 6, 43) * .5 + .5);
-        for (let n = 0; n < 5; n++) { const ddx = X - OX - (hs(n, 1, 45) - .5) * OA * .9, ddy = Y - OY - (hs(n, 2, 45) - .5) * OB * .9, rr = (5 + 7 * hs(n, 3, 45)) * mmC; o += .35 * ss(rr, rr * .6, Math.hypot(ddx, ddy) + vn(mx, my, 47) * mmC); }
-        o = cl(o) * (.85 + .15 * vn(mx / 3, my / 3, 49));
-        if (o > .01) { const k = 1 - .62 * o; alb[3 * p] *= k * .98; alb[3 * p + 1] *= k * .97; alb[3 * p + 2] *= k; gloss[p] = o * 255; } }
       // the crack: a break through the binder that goes round the stones (it can't cut a stone's core), dark, dirt in it;
       // round it the surface has ravelled (stones loose, sand washed in)
       const cv = CK[4 * p] / 255, nb = NB[4 * p] / 255;
@@ -2995,8 +2986,8 @@
       const nx = -gx / nl, ny = -gy / nl, nz = 1 / nl, dif = Math.max(0, nx * lx + ny * ly + nz * lz);
       let sh = 0; for (const t of STEP) { const e = at(Math.round(i + sdx * t), Math.round(j + sdy * t)) - h - t * slope; if (e > sh) sh = e; }
       sh = cl(sh / (.5 * mm)) * relief;
-      const ao = 1 - relief * cl((blur[p] - h) / (1.1 * mm)) * .42, sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hn), 40);
-      let L = (.34 + .66 * dif / lz) * (1 - .42 * sh) * ao;
+      const ao = 1 - relief * cl((blur[p] - h) / (1.1 * mm)) * .28, sp = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hn), 40);
+      let L = (.52 + .48 * dif / lz) * (1 - .28 * sh) * ao;
       // dust settles in the lows round the crack: pale, warm
       let r = alb[3 * p], g = alb[3 * p + 1], b = alb[3 * p + 2];
       const du = dusty[p] * cl((blur[p] - h) / (.6 * mm) + .2) * .55; if (du) { r += (132 - r) * du; g += (120 - g) * du; b += (102 - b) * du; }
@@ -3043,7 +3034,7 @@
         for (let m = 1; m <= 24; m++) { const t = m / 24; q = P(t * L, half(t, 1)); x.lineTo(q[0], q[1]); }
         for (let m = 24; m >= 0; m--) { const t = m / 24; q = P(t * L, -half(t, -1)); x.lineTo(q[0], q[1]); }
         x.closePath(); return [P(0, 0), P(L * .9, 0)]; };
-      x.fillStyle = "rgba(10,8,6,.32)"; for (const lf of leaves) { leaf(lf, 1.6 * mmC * sc, 2 * mmC * sc); x.fill(); }
+      for (const [a, o2] of [[.22, 3.2], [.3, 1.8]]) { x.fillStyle = `rgba(10,8,6,${a})`; for (const lf of leaves) { leaf(lf, o2 * .8 * mmC * sc, o2 * mmC * sc); x.fill(); } }
       for (const lf of leaves) { const [a0, a1] = leaf(lf, 0, 0), g = x.createLinearGradient(a0[0], a0[1], a1[0], a1[1]), lit = .9 + .25 * Math.max(0, -Math.cos(lf.a) * .5 - Math.sin(lf.a) * .6);
         const C = lf.dry ? [[84, 74, 40], [128, 108, 62]] : [[40, 58, 26], [70, 92, 42]]; g.addColorStop(0, `rgb(${C[0].map(v => v * lit | 0)})`); g.addColorStop(1, `rgb(${C[1].map(v => v * lit | 0)})`);
         x.fillStyle = g; x.fill(); x.strokeStyle = "rgba(20,30,10,.35)"; x.lineWidth = .5; x.stroke();
