@@ -110,7 +110,8 @@
           vec3 cq = p - vec3(cx, y0 + sz * 1.4, cz);
           float bite = sdB(cq, vec3(sz, sz * 1.4, sz)) + 1.4 * fbm3(p.xz * .4 + p.y * .3);
           vec2 ed = abs(cq.xz) - sz * .8; float sag = .9 * smoothstep(-6., 1., max(ed.x, ed.y));           // the plates droop toward the break
-          float plates = max(abs(mod(p.y + sag + .3, 4.2) - .3) - .3, sdB(cq, vec3(sz * .8, sz * 1.4, sz * .8)) + .8 * noise(p.xz * 1.3));
+          float fi = floor((p.y + sag + .3) / 4.2);
+          float plates = max(abs(mod(p.y + sag + .3, 4.2) - .3) - .38, sdB(cq, vec3(sz * .8, sz * 1.4, sz * .8)) + .8 * noise(p.xz * 1.3) + 3.5 * hash(vec2(fi, c.x + c.y)));
           r.x = max(r.x, -bite); if (plates < r.x && bite < 0.) r = vec2(plates, 2.);
         }
         // broken tops: the last floors torn away along a ragged line, the floors inside left open
@@ -283,16 +284,31 @@
         bq.xy = R2((hash(ci + bi) - .5) * .9) * bq.xy; float bl = .3 + 1.6 * hash(ci + bi + 3.);
         float rb = max(length(bq.yz) - .03, abs(bq.x - bl) - bl); if (hash(ci + bi + 7.) < .5 || abs(fq.z) > sz.z) rb = 1e9;   // rebar out of the broken edge
         if (rb < r.x) r = vec2(rb, 4.);
+        r.x += .07 * (noise(p.xz * 3.1 + p.y * 2.) - .5) * (r.y == 2. ? 1. : 0.);   // chipped, pitted concrete
+        // silt drifted up against everything: a soft fillet between each piece and the bed, only near the pieces
+        float sl = max(p.y + .12, r.x - 1.6), fh = clamp(.5 + .5 * (sl - r.x) / .9, 0., 1.), fd = mix(sl, r.x, fh) - .9 * fh * (1. - fh);
+        if (fd < r.x - .005 && fh < .5) r.y = 5.; r.x = min(r.x, fd);
         // one storey-deep section of a tower lying across the boulevard, broken at both ends, settled at a tilt
-        vec3 tq = p - vec3(-4., 0., uO.z + 135.); tq.xz = R2(1.22) * tq.xz; tq.xy = R2(.12) * tq.xy;
-        float tw = sdB(tq - vec3(0., 9., 0.), vec3(38., 10., 13.)) + 2.5 * fbm3(tq.xz * .15);
-        tw = max(tw, -sdB(vec3(mod(tq.x + 100., 3.2) - 1.6, mod(tq.y + 2., 4.2) - 2.1, tq.z), vec3(1.05, 1.2, 14.)));
-        if (tw < r.x) r = vec2(tw, 2.);
+        // (in the building's own frame: B.y runs up what was the tower, now lying along the road; its floors stand on end)
+        vec3 tq = p - vec3(6., 0., uO.z + 150.); tq.xz = R2(1.95) * tq.xz; tq.xy = R2(.16) * tq.xy;
+        if (false && sdB(tq - vec3(0., 9., 0.), vec3(42., 14., 17.)) < 4.) {   // the fallen section: off for now (it read as a box)
+          vec3 B = vec3(tq.z, tq.x + 100., tq.y - 9.);
+          vec2 fw = facade(B, vec3(0., 100., 0.), vec3(13., 38., 10.), 3.2, 4.2, vec2(.66, .56), .6, .32, .15, .22, 1.);
+          float tw = fw.x;
+          float brk = abs(tq.x) - 34. + .45 * tq.z * sign(tq.x) + .3 * tq.y + 11. * fbm3(tq.yz * .11 + sign(tq.x) * 3.) + 1.5 * noise(tq.yz * .9);   // torn off at both ends
+          tw = max(tw, brk);
+          // hollow inside: the floor plates and a few columns left, so the broken ends and the windows show the storeys
+          float plate = max(abs(mod(B.y + .3, 4.2) - .3) - .32, .75 - 1.6 * fbm3(B.xz * .13 + floor(B.y / 4.2) * 7.3)), col = sdB(vec3(mod(B.x + 3.2, 6.4) - 3.2, B.y, mod(B.z + 3.3, 6.6) - 3.3), vec3(.35, 1e3, .35));
+          float hollow = max(sdB(B - vec3(0., 100., 0.), vec3(12.4, 40., 9.4)), -min(plate, col));
+          tw = max(tw, -hollow);
+          tw += .25 * noise(tq.xz * .5) * step(0., tq.y - 17.);
+          vec2 tr = vec2(tw, fw.y == 1. ? 1. : 2.); if (tr.x < r.x) r = tr;
+        }
       }
       return r;
     }
     float traceJunk(vec3 o, vec3 d, float tmax, out float jm){
-      float top = uVar == 2. ? 26. : 4.; jm = 0.;
+      float top = uVar == 2. ? 5. : 4.; jm = 0.;
       float t0 = 0., t1 = tmax;
       if (o.y > top) { if (d.y >= 0.) return -1.; t0 = (o.y - top) / -d.y; }
       if (d.y > 0.) t1 = min(t1, (top - o.y) / d.y);
@@ -343,7 +359,7 @@
         vec3 alb; float sh = 1., ao = 1., mat = 0., sty = 0.; vec3 L = normalize(vec3(uSunD.x * 2.4, uSunD.y, uSunD.z * 2.4));
         if (part > 3.5 && jm >= 0.) {
           // the things on the floor: paint gone dull under a crust, glass dark, concrete pale, rubber black; silt on every top
-          vec3 jc = jm == 1. ? vec3(.015, .03, .035) : jm == 2. ? vec3(.36, .35, .31) : jm == 3. ? vec3(.06, .06, .06) : jm == 4. ? vec3(.2, .19, .17)
+          vec3 jc = jm == 5. ? vec3(.22, .23, .18) * (.75 + .5 * noise(hp.xz * .9)) : jm == 1. ? vec3(.015, .03, .035) : jm == 2. ? vec3(.36, .35, .31) : jm == 3. ? vec3(.06, .06, .06) : jm == 4. ? vec3(.2, .19, .17)
                   : uVar == 1. ? mix(paint(hash(floor(vec2(hp.x / 3.7, hp.z / 6.6)) + 17.)), vec3(.34, .34, .31), .45) : mix(vec3(.3, .14, .1), vec3(.18, .24, .26), hash(floor(hp.xz / 14.) + 5.));
           jc *= .7 + .5 * noise(hp.xz * 6. + hp.y * 3.);
           jc = mix(jc, vec3(.13, .17, .1), smoothstep(.55, .8, fbm3(hp.xz * 1.5 + hp.y)) * .6 * (1. - step(.5, jm) * step(jm, 1.5)));   // weed and crust
@@ -438,7 +454,7 @@
       // ?deep=a (the street: cars, a bus, lamps and signs, balconies) and ?deep=b (the collapse: facade pieces, rubble, a fallen
       // section of tower, sheared corners) stand lower and look less steeply up, so the floor is in the picture
       const V = ({ a: 1, b: 2 })[new URLSearchParams(location.search).get("deep")] || 0;
-      const phone = w < 700, pitch = (V ? (phone ? 11 : 14) : (phone ? 19 : 24)) * Math.PI / 180, yaw = (phone ? -9 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
+      const phone = w < 700, pitch = (V == 1 ? (phone ? 11 : 14) : (phone ? 19 : 24)) * Math.PI / 180, yaw = (phone ? -9 : 7) * Math.PI / 180, fov = (phone ? 76 : 66) * Math.PI / 180;
       gl.uniform1f(u("uVar"), V);
       const F = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
       const Rt = [Math.cos(yaw), 0, -Math.sin(yaw)], Up = [F[1] * Rt[2] - F[2] * Rt[1], F[2] * Rt[0] - F[0] * Rt[2], F[0] * Rt[1] - F[1] * Rt[0]];
@@ -447,7 +463,7 @@
       const sd = [Math.sin(za) * Math.sin(az), Math.cos(za), Math.sin(za) * Math.cos(az)];
       const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tf = Math.tan(fov / 2);
       const sz = dot(sd, F), ss = [w / 2 + dot(sd, Rt) / sz / tf * h / 2, h / 2 - dot(sd, Up) / sz / tf * h / 2];
-      gl.uniform3f(u("uO"), phone ? -22 : -6, V ? 7 : 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
+      gl.uniform3f(u("uO"), phone ? -22 : -6, V == 1 ? 7 : 20, 40 + (Math.round(seed) % 9) * 80); gl.uniform3f(u("uF"), ...F); gl.uniform3f(u("uRt"), ...Rt); gl.uniform3f(u("uUp"), ...Up);
       gl.uniform1f(u("uFov"), fov); gl.uniform3f(u("uSunD"), ...sd); gl.uniform2f(u("uSunS"), ...ss);
       // the towers are a heavy shader: draw it in strips, flushed one by one, so a phone's GPU watchdog never sees one long draw
       const cw = gl.drawingBufferWidth, chh = gl.drawingBufferHeight, n = 8; gl.enable(gl.SCISSOR_TEST);
