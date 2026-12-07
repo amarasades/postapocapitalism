@@ -17,7 +17,7 @@ const mod = html.slice(html.indexOf("/* ---------- PAC3D:"));
 const a = mod.indexOf("  const reduce ="), b = mod.indexOf("  // otherwise the fold runs in a worker");
 if (a < 0 || b < 0) throw new Error("PAC3D markers not found in index.html (const reduce / '// otherwise the fold runs in a worker')");
 let src = mod.slice(a, b);
-const drop = [", tex2d = paperTexture(lines, null, M && M.bigP)", /\n  const cv = document\.createElement\("canvas"\); cv\.className = "pac3d".*\n/, /\n  const flatFallback = .*\n/];
+const drop = [", tex2d = paperTexture(lines, null, M && M.bigP)", /\n  (?:const|let) cv = document\.createElement\("canvas"\); cv\.className = "pac3d".*\n/, /\n  const flatFallback = .*\n/];
 for (const d of drop) { const before = src; src = src.replace(d, "\n"); if (before === src && typeof d === "string") throw new Error("not found: " + d); }
 const run = new Function("matchMedia", "location", "console", src + "\nreturn { FOLD_IN, FOLD_KEY, unpackFold, foldSheet };");
 const P = run(() => ({ matches: false }), { search: "" }, { log: () => {} });

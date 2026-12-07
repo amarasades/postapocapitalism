@@ -440,8 +440,8 @@
   /* phones: room under the text for the pencil, reserved up front so the desk texture is drawn at the final height */
   @media (max-width: 900px) { .paper.desk, .paper.slab { padding-bottom: 104px; } }
   /* desk 6, round 2 (owner: "shove a fuck ton of shit on the steel table"): a deeper bench, room above and below the letter and the text */
-  .paper.slab-3 { padding-top: calc(clamp(28px, 5vw, 64px) + 60px); padding-bottom: calc(clamp(28px, 5vw, 64px) + 150px); }
-  @media (max-width: 900px) { .paper.slab-3 { padding-top: calc(clamp(28px, 5vw, 64px) + 40px); padding-bottom: 250px; } }
+  .paper.slab-3 { padding-top: calc(clamp(28px, 5vw, 64px) + 60px); padding-bottom: calc(clamp(28px, 5vw, 64px) + 96px); }
+  @media (max-width: 900px) { .paper.slab-3 { padding-top: calc(clamp(28px, 5vw, 64px) + 40px); padding-bottom: 200px; } }
 
   /* ?ground=1/2/3: not a desk, the place the letter was found (GROUND script, texture set inline at the card's size) */
   .paper.ground { position: relative; border-color: transparent; background-repeat: no-repeat; box-shadow: 0 34px 60px -26px rgba(30,10,2,.75); }
@@ -2783,13 +2783,15 @@ window.GCACHE = (() => {
   })();
 
   /* ---------- LAB: desk 6 only (owner, Dec 6: "rethink the steel desk to put things that make sense on a steel desk").
-     the steel bench is where the recovered letter is examined, so its props are a forensic bench's, not a drafting
-     desk's: an ABFO No. 2 L-scale at the letter's corner (the photo scale every evidence shot has), a stand magnifier
-     resting on the scale that really magnifies what's under it (the steel and the scale's millimetres, remapped per
-     pixel with a little barrel and colour fringe at the rim, and the bright spot it focuses into its own shadow), a
-     yellow evidence tent "02", and fine-tip stainless tweezers put down beside the text. all at the letter's scale
-     (1 unit = 1 mm, the sheet 175 mm across, PENCIL's pxmm), lit from the upper left, shadows only on the steel. no
-     mat, lamp, knife, clips or pencil here; desks 1–5 are untouched. ---------- */
+     the steel bench is where the recovered letter is examined, so its props are a forensic bench's. round 3 (owner,
+     Dec 7, after round 2's 23 objects): what was kept, now lying UNDER the letter as if it had been put down on top of
+     them (they're on this canvas, z 2, the letter's canvas is z 3 and its shadow falls on them): the evidence bag
+     smooshed at the bottom of the pile, the clipboard (hardboard, a steel lever clip, the custody form curling a little),
+     the steel rule, the spiral pad and its pen, a loose vial; beside them a small tent "03". out on the steel: tent
+     "02", the stand magnifier (it magnifies whatever's drawn under it), the scalpel (the X-Acto's metal), tweezers, the
+     sticky note, and a petri dish holding the fragment cut out of the letter (PAC3D hands its pixels over, see
+     PAC_FRAG; the letter has that piece missing). all at the letter's scale (1 unit = 1 mm, the sheet 175 mm across,
+     PENCIL's pxmm), lit from the upper left, shadows only on the steel. desks 1–5 are untouched. ---------- */
   let LABBG = null;   // the steel itself (the card's background as a bitmap), for what the magnifier shows
   const LAB = (x, L, c, PX, PT) => {
     const { M, one } = L, mm = M.w * (4 / 5.2) / 175, R2 = rng(61);
@@ -2799,151 +2801,18 @@ window.GCACHE = (() => {
     // a soft shadow of any path, on the steel only (the shape pushed off-canvas, its shadow brought back)
     const shade = (path, blur, a) => { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.translate(-1e4, 0);
       x.shadowColor = `rgba(10,12,16,${a})`; x.shadowBlur = blur * K; x.shadowOffsetX = 1e4 * K; x.shadowOffsetY = 0; x.fillStyle = "#000"; x.beginPath(); path(); x.fill(); x.restore(); };
+    // the same, but landing on whatever is already drawn (an object lying on another one), not clipped to the steel
+    const shadeOn = (path, blur, a) => { x.save(); x.translate(-1e4, 0);
+      x.shadowColor = `rgba(10,12,16,${a})`; x.shadowBlur = blur * K; x.shadowOffsetX = 1e4 * K; x.shadowOffsetY = 0; x.fillStyle = "#000"; x.beginPath(); path(); x.fill(); x.restore(); };
     const inMM = (px, py, a, f) => at(x, px, py, a, () => { x.scale(mm, mm); f(); });
     const hp = .5 / mm;   // half a pixel, in mm
     const vig = () => { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();   // build()'s fall-off, for the magnifier's own picture
       const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H); x.restore(); };
-
-    // ---- the ABFO No. 2 scale: an L of matte white plastic, legs 100 mm, 18 mm wide, 1 mm thick. mm ticks along the
-    // outer edges, cm numbered, black/white bars along the inner edges, three distortion circles. origin = the outer corner
-    const LW = 18, LL = 100, sg = 4 * mm, ox = S.l - LW * mm - sg, oy = S.b + LW * mm + sg, la = one ? -.025 : -.018;
-    const Lpath = () => { x.moveTo(0, 0); x.lineTo(LL, 0); x.lineTo(LL, -LW); x.lineTo(LW, -LW); x.lineTo(LW, -LL); x.lineTo(0, -LL); x.closePath(); };
-    const drawScale = () => {
-    { const [sx, sy] = sdir(ox, oy);
-      shade(() => inMM(ox + sx * 1.6 * mm, oy + sy * 1.6 * mm, la, Lpath), 2.2 * mm, .5);
-      shade(() => inMM(ox + sx * .5 * mm, oy + sy * .5 * mm, la, Lpath), .8 * mm, .55); }
-    inMM(ox, oy, la, () => {
-      x.save(); x.beginPath(); Lpath(); x.clip();
-      x.fillStyle = "#ecebe6"; x.fillRect(-1, -LL - 1, LL + 2, LL + 2);
-      let g = x.createLinearGradient(0, -LL, LL, 0); g.addColorStop(0, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(120,118,112,.16)"); x.fillStyle = g; x.fillRect(-1, -LL - 1, LL + 2, LL + 2);
-      for (let i = 0; i < 900; i++) { const px = R2() * LL, py = -R2() * LL; x.fillStyle = R2() < .5 ? "rgba(90,88,80,.08)" : "rgba(255,255,255,.18)"; x.fillRect(px, py, .25 + R2() * .3, .25 + R2() * .3); }
-      const ink = "#141416", tw = Math.max(.14, hp * .9);
-      x.fillStyle = ink;
-      for (let i = 1; i < LL; i++) { const l = i % 10 === 0 ? 5 : i % 5 === 0 ? 3.4 : 2; x.fillRect(i - tw / 2, -l, tw, l); if (i >= LW || true) x.fillRect(0, -i - tw / 2, l, tw); }
-      x.font = `600 2.7px "Chakra Petch", "Inter Tight", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-      for (let i = 1; i < 10; i++) { x.fillText(String(i), i * 10, -6.9); x.save(); x.translate(6.9, -i * 10); x.rotate(Math.PI / 2); x.fillText(String(i), 0, 0); x.restore(); }
-      // the bars: alternating 10 mm black/white along both inner edges, a thin black rule outside them
-      for (let i = 0; i < 9; i++) { if (i % 2 === 0) { x.fillRect(LW + i * 9.1, -LW, 9.1, 3); x.fillRect(LW - 3, -LW - (i + 1) * 9.1, 3, 9.1); } }
-      x.fillRect(LW, -LW + 3, LL - LW - 1.5, .3); x.fillRect(LW - 3.3, -LL + 1.5, .3, LL - LW - 1.5);
-      // the three circles: at the corner and at each leg's end
-      for (const [cx, cy] of [[LW / 2 + .5, -LW / 2 - .5], [LL - 7.5, -10.2], [10.2, -LL + 7.5]]) {
-        x.beginPath(); x.arc(cx, cy, 3.4, 0, 7); x.fill(); x.fillStyle = "#ecebe6"; x.beginPath(); x.arc(cx, cy, 2.5, 0, 7); x.fill();
-        x.fillStyle = ink; x.beginPath(); x.arc(cx, cy, .55, 0, 7); x.fill(); }
-      x.font = `600 2px "Chakra Petch", "Inter Tight", sans-serif`; x.textAlign = "left";
-      x.fillText("ABFO  No. 2", 24, -11.6); x.textAlign = "right"; x.fillText("mm", LL - 14, -11.6);
-      x.save(); x.translate(11.6, -24); x.rotate(-Math.PI / 2); x.textAlign = "right"; x.fillText("REF 2133-02", 0, 0); x.restore();
-      // a little wear: a couple of scuffs and a fingerprint-ish smudge near the corner
-      g = x.createRadialGradient(30, -8, 0, 30, -8, 9); g.addColorStop(0, "rgba(110,105,96,.12)"); g.addColorStop(1, "rgba(110,105,96,0)"); x.fillStyle = g; x.fillRect(20, -18, 20, 18);
-      x.restore();
-      // its 1 mm edge: lit along the top-left, in shade along the bottom-right
-      x.lineJoin = "round"; x.lineWidth = Math.max(.35, hp * 1.6);
-      x.strokeStyle = "rgba(60,58,54,.55)"; x.beginPath(); x.moveTo(0, 0); x.lineTo(LL, 0); x.lineTo(LL, -LW); x.stroke();
-      x.beginPath(); x.moveTo(LW, -LW); x.lineTo(LW, -LL); x.stroke();
-      x.strokeStyle = "rgba(255,255,255,.9)"; x.beginPath(); x.moveTo(LL, -LW); x.lineTo(LW, -LW); x.moveTo(LW, -LL); x.lineTo(0, -LL); x.lineTo(0, 0); x.stroke();
-    });
-
-    };
-    // ---- the tent: a folded yellow evidence marker "02", seen from above: two sloped faces meeting at the ridge. the
-    // face toward the light is the brighter one, and its number reads upside down (its top is at the ridge)
-    const tent = (cx, cy, a, lab = "02", s = 1) => {
-      const TW = 52, D = 16, TH = 30, face = Math.hypot(D, TH), [sx, sy] = sdir(cx, cy), ca = Math.cos(-a), sa = Math.sin(-a);
-      const lsx = (sx * ca - sy * sa) * TH * .85, lsy = (sx * sa + sy * ca) * TH * .85;   // the ridge's shadow, in the tent's own frame
-      const pts = [[-TW / 2, -D], [TW / 2, -D], [TW / 2, D], [-TW / 2, D], [-TW / 2 + lsx, lsy], [TW / 2 + lsx, lsy]];
-      const hull = (() => { const p = pts.slice().sort((u, v) => u[0] - v[0] || u[1] - v[1]), cr = (o, u, v) => (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
-        const lo = [], up = []; for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-        for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); })();
-      shade(() => inMM(cx, cy, a, () => { x.scale(s, s); hull.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); }), 2.2 * mm, .5);
-      shade(() => inMM(cx, cy, a, () => { x.scale(s, s); x.rect(-TW / 2, -D, TW, 2 * D); }), 1 * mm, .35);
-      inMM(cx, cy, a, () => { x.scale(s, s);
-        const faceDraw = (top) => {
-          const y0 = top ? -D : 0, g = x.createLinearGradient(0, y0, 0, y0 + D);
-          if (top) { g.addColorStop(0, "#ffe04d"); g.addColorStop(1, "#ffea7a"); } else { g.addColorStop(0, "#b98b06"); g.addColorStop(1, "#c99a0a"); }
-          x.fillStyle = g; x.beginPath(); x.roundRect(-TW / 2, y0, TW, D, top ? [1, 1, 0, 0] : [0, 0, 1, 1]); x.fill();
-          // the number and the face's printed rule, foreshortened (the face is tipped ~62° away from us)
-          x.save(); x.translate(0, y0 + D / 2); x.scale(1, D / face); if (top) x.rotate(Math.PI);
-          x.fillStyle = top ? "rgba(18,16,12,.92)" : "rgba(14,12,8,.95)"; x.font = `800 23px "Inter Tight", Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-          x.fillText(lab, 0, 1.2);
-          x.fillRect(-TW / 2 + 2.5, face / 2 - 3.6, TW - 5, .7);
-          for (let i = 0; i <= 40; i++) { const l = i % 10 === 0 ? 2.2 : i % 5 === 0 ? 1.5 : .9; x.fillRect(-20 + i - .12, face / 2 - 3.6 - l, .24, l); }
-          x.restore();
-          // round 2 (less flat): the printed ink worn through in specks, the moulded card's grain, the face bowing a
-          // little (darker toward its ends, a soft sheen across the middle), grime settled along its foot
-          { const tr = rng(top ? 501 : 502), gx = x.createLinearGradient(-TW / 2, 0, TW / 2, 0);
-            gx.addColorStop(0, "rgba(110,70,0,.22)"); gx.addColorStop(.18, "rgba(110,70,0,0)"); gx.addColorStop(.45, top ? "rgba(255,255,235,.16)" : "rgba(255,240,180,.08)"); gx.addColorStop(.82, "rgba(110,70,0,0)"); gx.addColorStop(1, "rgba(110,70,0,.26)");
-            x.fillStyle = gx; x.fillRect(-TW / 2, y0, TW, D);
-            for (let i = 0; i < 46; i++) { x.fillStyle = top ? "rgba(255,226,80,.95)" : "rgba(196,150,12,.95)"; x.fillRect(-15 + tr() * 30, y0 + 3 + tr() * (D - 6), .3 + tr() * .7, .25 + tr() * .4); }
-            for (let i = 0; i < 160; i++) { x.fillStyle = tr() < .5 ? "rgba(255,255,230,.12)" : "rgba(90,60,0,.1)"; x.fillRect(-TW / 2 + tr() * TW, y0 + tr() * D, .35, .35); }
-            const gy = top ? x.createLinearGradient(0, -D, 0, -D + 3) : x.createLinearGradient(0, D, 0, D - 3); gy.addColorStop(0, "rgba(70,50,10,.35)"); gy.addColorStop(1, "rgba(70,50,10,0)"); x.fillStyle = gy; x.fillRect(-TW / 2, top ? -D : D - 3, TW, 3); }
-          // plastic: a few scuffs and a little grime on the lower edge
-          for (let i = 0; i < 7; i++) { const px = (R2() - .5) * TW * .9, py = y0 + R2() * D, l = 1 + R2() * 4; x.strokeStyle = `rgba(${R2() < .5 ? "255,255,240" : "80,60,0"},${.12 + R2() * .15})`; x.lineWidth = .12; x.beginPath(); x.moveTo(px, py); x.lineTo(px + l, py + (R2() - .5) * .8); x.stroke(); }
-        };
-        faceDraw(true); faceDraw(false);
-        // the fold: a bright rounded ridge, its far side falling into shade
-        let g = x.createLinearGradient(0, -.9, 0, .9); g.addColorStop(0, "rgba(255,248,200,0)"); g.addColorStop(.45, "rgba(255,252,230,.9)"); g.addColorStop(.55, "rgba(120,86,0,.55)"); g.addColorStop(1, "rgba(120,86,0,0)");
-        x.fillStyle = g; x.fillRect(-TW / 2, -.9, TW, 1.8);
-        x.lineWidth = Math.max(.3, hp * 1.4); x.strokeStyle = "rgba(255,250,220,.75)"; x.beginPath(); x.moveTo(-TW / 2 + .4, -D + .3); x.lineTo(TW / 2 - .4, -D + .3); x.stroke();
-        x.strokeStyle = "rgba(90,64,0,.55)"; x.beginPath(); x.moveTo(-TW / 2 + .4, D - .3); x.lineTo(TW / 2 - .4, D - .3); x.moveTo(TW / 2 - .3, -D + .5); x.lineTo(TW / 2 - .3, D - .5); x.stroke();
-      });
-    };
-
-    // ---- the stand magnifier, resting on the scale's bottom leg: a lens in a black ring on a clear acrylic skirt,
-    // standing at its focal height. the lens shows what's under it ×2.6 (more at the rim, with a little colour
-    // fringe), and focuses a bright spot into the middle of its own shadow
-    const loupe = (cx, cy) => {
-      const RL = 17, RB = 20.2, RS = 22, HS = 13, m0 = 2.6, [sx, sy] = sdir(cx, cy), ox2 = sx * HS * .85 * mm, oy2 = sy * HS * .85 * mm;
-      // what's under the lens: the steel (once it's drawn) and the scale, drawn again at the lens's magnification (so
-      // the millimetres stay sharp), then remapped per pixel: a little barrel toward the rim and a colour fringe
-      const r = RL * mm, ms = m0 * .8, rs = r / ms + 2, Ks = K * m0, SW = Math.ceil(2 * rs * Ks) + 2, sc = document.createElement("canvas"); sc.width = sc.height = SW;
-      const sxx = sc.getContext("2d"); sxx.setTransform(Ks, 0, 0, Ks, -(cx - rs) * Ks, -(cy - rs) * Ks);
-      if (LABBG) sxx.drawImage(LABBG, 0, 0, W, H);
-      { const x0 = x, K0 = K; x = sxx; K = Ks; try { vig(); drawScale(); } finally { x = x0; K = K0; } }
-      const si = sxx.getImageData(0, 0, SW, SW).data, So = Math.ceil(2 * r * K) + 2, src = document.createElement("canvas"); src.width = src.height = So;
-      let g; const ox3 = src.getContext("2d"), out = ox3.createImageData(So, So), d = out.data, C = r * K, X0 = cx - r, Y0 = cy - r;
-      const smp = (u, v, ch) => { u = Math.max(0, Math.min(SW - 1.001, u)); v = Math.max(0, Math.min(SW - 1.001, v)); const i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = (j * SW + i) * 4 + ch;
-        return (si[o] * (1 - fu) + si[o + 4] * fu) * (1 - fv) + (si[o + SW * 4] * (1 - fu) + si[o + SW * 4 + 4] * fu) * fv; };
-      for (let j = 0; j < So; j++) for (let i = 0; i < So; i++) {
-        const dx = (i + .5 - C) / K, dy = (j + .5 - C) / K, q = Math.hypot(dx, dy) / r; if (q > 1.03) continue;
-        const o = (j * So + i) * 4, base = m0 * (1 - .2 * q * q * q);   // barrel: less magnified toward the rim, so the rim crowds in
-        for (let ch = 0; ch < 3; ch++) { const m = base * (1 + (ch - 1) * .03 * q * q); d[o + ch] = smp((rs + dx / m) * Ks, (rs + dy / m) * Ks, ch); }
-        d[o + 3] = smp((rs + dx / base) * Ks, (rs + dy / base) * Ks, 3);
-      }
-      ox3.putImageData(out, 0, 0);
-      // shadow: the clear skirt shades a little where it stands, the black ring casts a soft band, and the lens
-      // gathers the light it passes into a bright spot in the middle of it
-      shade(() => x.arc(cx + ox2 * .5, cy + oy2 * .5, RS * mm, 0, 7), 2.6 * mm, .2);
-      shade(() => { x.arc(cx + ox2, cy + oy2, RB * mm, 0, 7); x.moveTo(cx + ox2 + RL * mm, cy + oy2); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7, true); }, 3.2 * mm, .32);
-      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
-      g = x.createRadialGradient(cx + ox2, cy + oy2, 0, cx + ox2, cy + oy2, RL * mm * .55);
-      g.addColorStop(0, "rgba(255,250,232,.5)"); g.addColorStop(.3, "rgba(255,248,230,.18)"); g.addColorStop(1, "rgba(255,248,230,0)");
-      x.fillStyle = g; x.beginPath(); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7); x.fill(); x.restore();
-      x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip(); x.drawImage(src, X0, Y0, So / K, So / K);
-      // the glass: a faint cool tint, darker toward the rim, a broad reflection of the room light upper-left, a hot spot
-      g = x.createRadialGradient(cx, cy, r * .55, cx, cy, r); g.addColorStop(0, "rgba(40,60,70,0)"); g.addColorStop(1, "rgba(20,30,40,.32)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
-      g = x.createRadialGradient(cx - r * .38, cy - r * .42, 0, cx - r * .38, cy - r * .42, r * .7); g.addColorStop(0, "rgba(255,255,255,.3)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
-      x.fillStyle = "rgba(255,255,255,.75)"; x.beginPath(); x.ellipse(cx - r * .45, cy - r * .5, r * .13, r * .07, -.7, 0, 7); x.fill();
-      g = x.createRadialGradient(cx, cy, r * .78, cx, cy, r); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.7, "rgba(255,255,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)");
-      x.save(); x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, -.1, Math.PI * .65); x.closePath(); x.fillStyle = g; x.fill(); x.restore();   // the rim's inner refraction, far side
-      x.restore();
-      // the black ring holding the lens
-      x.save(); x.beginPath(); x.arc(cx, cy, RB * mm, 0, 7); x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, 7, true);
-      g = x.createLinearGradient(cx - RB * mm, cy - RB * mm, cx + RB * mm, cy + RB * mm); g.addColorStop(0, "#55585e"); g.addColorStop(.35, "#232428"); g.addColorStop(1, "#0d0e10"); x.fillStyle = g; x.fill("evenodd");
-      x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = Math.max(.5, .25 * mm); x.beginPath(); x.arc(cx, cy, RB * mm - .4, Math.PI * .95, Math.PI * 1.75); x.stroke();
-      x.strokeStyle = "rgba(0,0,0,.7)"; x.beginPath(); x.arc(cx, cy, r + .3, 0, 7); x.stroke();
-      // the clear skirt below it: a thin ring of acrylic, bright where its edge catches the light
-      x.beginPath(); x.arc(cx, cy, RS * mm, 0, 7); x.moveTo(cx + RB * mm, cy); x.arc(cx, cy, RB * mm, 0, 7, true); x.fillStyle = "rgba(200,220,230,.12)"; x.fill("evenodd");
-      x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = Math.max(.6, .3 * mm); x.beginPath(); x.arc(cx, cy, RS * mm - .5, Math.PI * .9, Math.PI * 1.8); x.stroke();
-      x.strokeStyle = "rgba(30,36,44,.35)"; x.beginPath(); x.arc(cx, cy, RS * mm - .5, -.2, Math.PI * .75); x.stroke();
-      x.restore();
-    };
-
-    /* ---------- round 2 (owner, Dec 6: "shove a fuck ton of shit on the steel table, and I'll tell you what to keep"):
-       a crowded examination bench. every object at the letter's scale (1 unit = 1 mm), lit from the upper left, with a
-       cast shadow by its height and a contact shadow, both only on the steel (shade()); drawn bottom to top, so things
-       overlap like on a real bench. numbers in the comments are the ones the owner was given to keep/drop by. ---------- */
     const TAU = Math.PI * 2, [LSX, LSY] = sdir(W / 2, H / 2);   // the shadow direction (toward the lower right)
-    const drop = (px, py, a, h, path, k = 1) => { const [sx, sy] = sdir(px, py), h0 = Math.min(h, 1.5) * .3;
-      if (h > .8) shade(() => inMM(px + sx * h * .75 * mm, py + sy * h * .75 * mm, a, path), (1 + h * .32) * mm, .3 * k);
-      shade(() => inMM(px + sx * h0 * mm, py + sy * h0 * mm, a, path), .8 * mm, .42 * k); };
+    // cast + contact shadow by height (mm). on = true: it may land on other objects (things in the pile), not only the steel
+    const drop = (px, py, a, h, path, k = 1, on = false) => { const [sx, sy] = sdir(px, py), h0 = Math.min(h, 1.5) * .3, sh = on ? shadeOn : shade;
+      if (h > .8) sh(() => inMM(px + sx * h * .75 * mm, py + sy * h * .75 * mm, a, path), (1 + h * .32) * mm, .3 * k);
+      sh(() => inMM(px + sx * h0 * mm, py + sy * h0 * mm, a, path), .8 * mm, .42 * k); };
     // soft shading inside a shape (in its own frame): a dark rim on the side away from the light, a lit rim toward it.
     // the region outside the shape is drawn 1e4 device px away, only its shadow comes back (no fringe)
     const rim = (path, bb, blur, o, dark, light) => {
@@ -2954,96 +2823,189 @@ window.GCACHE = (() => {
         x.fillStyle = "#000"; x.fill("evenodd"); x.restore(); } };
     // a soft drop shadow for something lying on another object (paper on a board, a clip on paper), in its own frame
     const lift = (h, a, f) => { x.save(); x.shadowColor = `rgba(0,0,0,${a})`; x.shadowBlur = (.5 + h * .5) * mm * K; x.shadowOffsetX = LSX * h * .7 * mm * K; x.shadowOffsetY = LSY * h * .7 * mm * K; f(); x.restore(); };
-    // handwriting: a light italic, every letter nudged, slanted and sized a little differently
+    // printed / typed small text that is meant to look handwritten (forms): a light italic, every letter nudged
     const hand = (str, x0, y0, sz, col, seed, wt = 500) => { const hr = rng(seed); x.fillStyle = col; x.font = `${wt} ${sz}px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "alphabetic";
       let cx = x0, dy = 0; for (const ch of str) { const w = x.measureText(ch).width; dy = dy * .7 + (hr() - .5) * sz * .07;
         if (ch !== " ") { x.save(); x.translate(cx, y0 + dy); x.rotate((hr() - .5) * .12); x.transform(1, 0, -.24, 1, 0, 0); x.scale(.95 + hr() * .1, .9 + hr() * .16); x.fillText(ch, 0, 0); x.restore(); }
         cx += w * (.88 + hr() * .12); } return cx; };
+    // real handwriting (the sticky note, the dish): every letter a ballpoint stroke path (a cap-height-1 box, baseline 0),
+    // each written a little differently (jitter, slant, size, baseline drift), the ink heavier where the pen starts
+    const GL = { n: [.46, [[0, -.5], [.01, 0]], [[.01, -.32], [.1, -.48], [.24, -.52], [.36, -.44], [.39, -.28], [.4, 0]]],
+      a: [.46, [[.38, -.38], [.29, -.5], [.15, -.51], [.04, -.4], [.01, -.18], [.1, -.02], [.24, 0], [.35, -.13], [.39, -.48], [.38, -.12], [.44, 0]]],
+      i: [.17, [[.06, -.48], [.05, -.06], [.11, 0]], [[.07, -.71], [.08, -.69]]],
+      t: [.34, [[.15, -.86], [.13, -.1], [.2, 0], [.31, -.04]], [[0, -.5], [.32, -.53]]],
+      e: [.42, [[.04, -.25], [.36, -.29], [.37, -.41], [.25, -.52], [.1, -.48], [.02, -.3], [.06, -.08], [.2, 0], [.36, -.07]]],
+      s: [.38, [[.33, -.45], [.21, -.52], [.07, -.48], [.05, -.36], [.18, -.27], [.32, -.18], [.33, -.06], [.19, 0], [.02, -.06]]],
+      "?": [.44, [[.03, -.78], [.12, -.95], [.28, -.99], [.4, -.88], [.38, -.7], [.24, -.58], [.2, -.42], [.2, -.27]], [[.2, -.06], [.21, -.03]]],
+      E: [.44, [[.38, -1], [.04, -1], [.02, 0], [.4, .01]], [[.03, -.52], [.3, -.54]]],
+      z: [.42, [[.02, -.5], [.36, -.5], [.03, 0], [.39, -.01]]],
+      k: [.4, [[.04, -1.02], [.02, 0]], [[.34, -.53], [.05, -.26], [.37, 0]]],
+      l: [.17, [[.07, -1.02], [.05, -.08], [.12, 0]]],
+      "2": [.5, [[.04, -.75], [.13, -.94], [.31, -.99], [.43, -.84], [.38, -.62], [.02, 0], [.47, -.01]]],
+      "5": [.48, [[.42, -1], [.11, -1], [.07, -.56], [.22, -.62], [.38, -.55], [.45, -.32], [.38, -.08], [.2, 0], [.03, -.08]]],
+      ":": [.16, [[.06, -.44], [.07, -.42]], [[.05, -.08], [.06, -.06]]],
+      "1": [.3, [[.04, -.8], [.2, -1], [.18, 0]]],
+      "7": [.46, [[.02, -.99], [.44, -1], [.17, 0]], [[.12, -.5], [.36, -.51]]],
+      "0": [.46, [[.22, -1], [.07, -.86], [.02, -.5], [.07, -.12], [.22, 0], [.37, -.12], [.42, -.5], [.37, -.86], [.22, -1], [.2, -.98]]],
+      A: [.5, [[0, 0], [.22, -1], [.46, 0]], [[.1, -.36], [.36, -.36]]],
+      "-": [.3, [[.03, -.45], [.26, -.47]]] };
+    const script = (str, x0, y0, cap, col, seed, lw = .42) => { const hr = rng(seed); let cx = x0, by = 0;
+      x.save(); x.lineCap = "round"; x.lineJoin = "round";
+      for (const ch of str) { const g = GL[ch]; if (!g) { cx += cap * .34; continue; }
+        const sl = .2 + (hr() - .5) * .08, sc = cap * (.93 + hr() * .14); by = by * .6 + (hr() - .5) * cap * .06;
+        for (let k = 1; k < g.length; k++) {
+          const P = g[k].map(([u, v]) => { u += (hr() - .5) * .04; v += (hr() - .5) * .04; return [cx + (u - v * sl) * sc, y0 + by + v * sc]; });
+          const path = () => { x.beginPath(); x.moveTo(P[0][0], P[0][1]);
+            if (P.length < 3) x.lineTo(P[P.length - 1][0] + .01, P[P.length - 1][1]);
+            else { for (let i = 1; i < P.length - 1; i++) x.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); x.lineTo(P[P.length - 1][0], P[P.length - 1][1]); } };
+          x.strokeStyle = col; x.globalAlpha = .78 + hr() * .16; x.lineWidth = lw * (P.length < 3 ? 1.5 : .9 + hr() * .25); path(); x.stroke();
+          x.globalAlpha = .35; x.lineWidth = lw * .45; path(); x.stroke();   // the ball's groove, darker down the middle
+          x.globalAlpha = .5; x.fillStyle = col; x.beginPath(); x.arc(P[0][0], P[0][1], lw * .62, 0, TAU); x.fill();   // a little ink where the pen lands
+        }
+        cx += (g[0] + .1 + (hr() - .5) * .06) * sc; }
+      x.restore(); return cx; };
     const rgb = (c, k) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(",")})`;
-    // a cylinder lying along x (pens, the torch, swab sticks): shaded across its width, the light from above-left
+    // a cylinder lying along x (pens, the vial's cap): shaded across its width, the light from above-left
     const cylG = (r, c, sp = 1.6) => { const g = x.createLinearGradient(0, -r, 0, r);
       g.addColorStop(0, rgb(c, .7)); g.addColorStop(.16, rgb(c, sp)); g.addColorStop(.3, rgb(c, 1.15)); g.addColorStop(.62, rgb(c, .82)); g.addColorStop(.88, rgb(c, .5)); g.addColorStop(1, rgb(c, .38)); return g; };
     const seg = (x0, x1, r0, r1, c, sp) => { x.fillStyle = cylG(Math.max(r0, r1), c, sp); x.beginPath(); x.moveTo(x0, -r0); x.lineTo(x1, -r1); x.lineTo(x1, r1); x.lineTo(x0, r0); x.closePath(); x.fill(); };
-    const capsule = (x0, x1, r) => { x.moveTo(x0, -r); x.lineTo(x1, -r); x.arc(x1, 0, r, -Math.PI / 2, Math.PI / 2); x.lineTo(x0, r); x.arc(x0, 0, r, Math.PI / 2, Math.PI * 1.5); };
-
-    // 5 — a purple nitrile glove, flat, palm down; wrist at the origin, fingers toward -y, cuff toward +y
-    const FING = [[-31, -95, -.11, 70, 20], [-10, -100, -.03, 80, 21], [11, -98, .05, 73, 20], [31, -90, .17, 57, 18]], THUMB = [-43, -36, -.78, 64, 25];
-    const glovePath = () => {
-      x.moveTo(-57, 72); x.lineTo(-50, 10); x.lineTo(-48, -14);
-      const fin = ([bx, by, an, len, w], cr) => { const dx = Math.sin(an), dy = -Math.cos(an), nx = -dy, ny = dx, r = w / 2 * .94;
-        const lx = bx - nx * w / 2, ly = by - ny * w / 2, tx = bx + dx * (len - r), ty = by + dy * (len - r), a0 = Math.atan2(-ny, -nx);
-        if (cr) { const [qx, qy] = cr; x.quadraticCurveTo(qx, qy + 6, lx, ly); } else x.lineTo(lx, ly);
-        x.lineTo(tx - nx * r, ty - ny * r); x.arc(tx, ty, r, a0, a0 + Math.PI); x.lineTo(bx + nx * w / 2, by + ny * w / 2); return [bx + nx * w / 2, by + ny * w / 2]; };
-      fin(THUMB); let e = null; for (const f of FING) { const p = e; e = fin(f, p && [(p[0] + f[0] - f[4] / 2) / 2, (p[1] + f[1]) / 2]); }
-      x.lineTo(47, -72); x.lineTo(48, -12); x.lineTo(50, 10); x.lineTo(58, 72);
-      for (let i = 1; i <= 10; i++) { const t = i / 10; x.lineTo(58 - 115 * t, 72 + Math.sin(t * 9 + 1) * 1.1); } x.closePath(); };
     const crease = (x0, y0, x1, y1, bend, dk, lt, w = .7) => { const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2 + bend * .4;
       x.lineWidth = w; x.strokeStyle = dk; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(mx, my, x1, y1); x.stroke();
       x.lineWidth = w * .7; x.strokeStyle = lt; x.beginPath(); x.moveTo(x0 - .6, y0 - .6); x.quadraticCurveTo(mx - .6, my - .6, x1 - .6, y1 - .6); x.stroke(); };
-    const glove = (px, py, a, s = 1, fl = 1) => {
-      const P = glovePath, bb = [-75, -190, 150, 270];
-      drop(px, py, a, 2.4, () => { x.scale(s * fl, s); P(); });
-      inMM(px, py, a, () => { x.scale(s * fl, s);
-        let g = x.createLinearGradient(-60, -180, 60, 70); g.addColorStop(0, "#8b74d4"); g.addColorStop(.55, "#6c55bd"); g.addColorStop(1, "#5843a2");
-        x.fillStyle = g; x.beginPath(); P(); x.fill();
-        x.save(); x.beginPath(); P(); x.clip(); x.lineCap = "round";
-        // each finger and the palm a little domed (air trapped in the film): a soft light ridge down the middle
-        for (const [bx, by, an, len, w] of FING.concat([THUMB])) { const dx = Math.sin(an), dy = -Math.cos(an);
-          for (const [lw, al] of [[w * .7, .035], [w * .45, .04], [w * .22, .045]]) { x.strokeStyle = `rgba(236,228,255,${al})`; x.lineWidth = lw; x.beginPath(); x.moveTo(bx + dx * 4 - 1.5, by + dy * 4 - 1.5); x.lineTo(bx + dx * (len - w * .7) - 1.5, by + dy * (len - w * .7) - 1.5); x.stroke(); } }
-        g = x.createRadialGradient(-10, -50, 4, -10, -50, 58); g.addColorStop(0, "rgba(230,220,255,.17)"); g.addColorStop(1, "rgba(230,220,255,0)"); x.fillStyle = g; x.fillRect(-70, -120, 140, 140);
-        const cr = rng(71), DK = "rgba(36,16,80,.42)", LT = "rgba(222,212,255,.32)";
-        for (const [bx, by, an, len, w] of FING) { const dx = Math.sin(an), dy = -Math.cos(an), nx = -dy, ny = dx;
-          for (const t of [.3, .63]) { if (cr() < .3) continue; const cx2 = bx + dx * len * t + nx * (cr() - .5) * 6, cy2 = by + dy * len * t + ny * (cr() - .5) * 6, h = w * (.12 + cr() * .14), o = (cr() - .5) * 5;
-            crease(cx2 - nx * h + dx * o, cy2 - ny * h + dy * o, cx2 + nx * h - dx * o * .5, cy2 + ny * h - dy * o * .5, (cr() - .5) * 4, "rgba(36,16,80,.26)", "rgba(222,212,255,.22)", .55); } }
-        for (let i = 0; i < 6; i++) { const y0 = -85 + cr() * 80, x0 = -44 + cr() * 40; crease(x0, y0, x0 + 22 + cr() * 40, y0 + (cr() - .5) * 26, (cr() - .5) * 10, DK, LT); }
-        for (let i = 0; i < 9; i++) { const x0 = -54 + cr() * 100, y0 = 8 + cr() * 50; crease(x0, y0, x0 + (cr() - .3) * 14, y0 + 10 + cr() * 14, (cr() - .5) * 5, DK, LT, .9); }   // the cuff, crumpled lengthwise
-        for (let i = 0; i < 600; i++) { x.fillStyle = cr() < .5 ? "rgba(255,255,255,.07)" : "rgba(20,0,50,.08)"; x.fillRect(-62 + cr() * 124, -185 + cr() * 260, .45, .45); }
-        x.restore();
-        rim(P, bb, 3.2, 1.5, "rgba(22,8,58,.6)", "rgba(240,232,255,.4)");
-        // the rolled bead round the cuff's mouth
-        x.lineCap = "round"; x.lineWidth = 3; x.strokeStyle = "#5d48a9"; x.beginPath(); x.moveTo(-56.5, 71); x.lineTo(57.5, 71); x.stroke();
-        x.lineWidth = .9; x.strokeStyle = "rgba(232,222,255,.5)"; x.beginPath(); x.moveTo(-55, 70.1); x.lineTo(56, 70.1); x.stroke();
-        x.strokeStyle = "rgba(20,8,50,.55)"; x.beginPath(); x.moveTo(-55, 72.7); x.lineTo(56, 72.7); x.stroke();
-      }); };
+    // the X-Acto's metal (owner: "amazing"), for the flat steel tools: a gradient across the part with a hard white
+    // chamfer toward the light and a dark one away from it, fine brushed streaks along it, a crisp dark outline
+    const metal = (y0, y1, st) => { const g = x.createLinearGradient(0, y0, 0, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+    const brushed = (x0, x1, y0, y1, n, seed, a = 1) => { const br = rng(seed);
+      for (let i = 0; i < n; i++) { const f = br(), yy = y0 + br() * (y1 - y0), t0 = x0 + br() * (x1 - x0) * .85, l = (x1 - x0) * (.08 + br() * .45);
+        x.fillStyle = f > .5 ? `rgba(255,255,255,${(.06 + .12 * br()) * a})` : `rgba(0,0,0,${(.05 + .1 * br()) * a})`; x.fillRect(t0, yy, l, Math.max(.12, hp * .7)); } };
 
-    // 6 — the other glove, pulled off inside out and balled up: the paler inner surface, the cuff rolled over it, two
-    // fingers poking out of the wad
-    const glove2 = (px, py, a) => {
-      const gr = rng(83), N = 18, pts = [];
-      for (let i = 0; i < N; i++) { const t = i / N * TAU, rr = 27 * (1 + .16 * Math.sin(t * 3 + 1.3) + .2 * (gr() - .5)); pts.push([Math.cos(t) * rr * 1.3, Math.sin(t) * rr]); }
-      const blob = () => { const m = i => { const q = pts[i % N], n = pts[(i + 1) % N]; return [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; };
-        x.moveTo(...m(0)); for (let i = 1; i <= N; i++) { const q = pts[i % N], e = m(i); x.quadraticCurveTo(q[0], q[1], e[0], e[1]); } x.closePath(); };
-      const F = [[-2.5, 15, 6.5, .1], [.45, 11, 6, .2]];
-      const fingers = () => { for (const [t, l, w] of F) { at(x, Math.cos(t) * 24, Math.sin(t) * 19, t, () => capsule(0, l, w)); } };
-      const P = () => { blob(); fingers(); };
-      drop(px, py, a, 9, P, .9);
-      inMM(px, py, a, () => {
-        for (const [t, l, w, b] of F) at(x, Math.cos(t) * 24, Math.sin(t) * 19, t, () => {
-          x.fillStyle = cylG(w, [138, 116, 210], 1.15); x.beginPath(); capsule(0, l, w); x.fill();
-          crease(l * .45, -w * .8, l * .5 + 2, w * .7, b * 8, "rgba(36,16,80,.4)", "rgba(222,212,255,.3)"); });
-        x.fillStyle = "#8a74d0"; x.beginPath(); blob(); x.fill();
-        x.save(); x.beginPath(); blob(); x.clip();
-        // the wad's folds: overlapping lumps, each lit on the side that faces the light
-        for (let i = 0; i < 30; i++) { const cx2 = (gr() - .5) * 60, cy2 = (gr() - .5) * 46, r = 6 + gr() * 12, an = gr() * TAU, q = Math.cos(an - 3.9);
-          const g = x.createLinearGradient(cx2 - Math.cos(an) * r, cy2 - Math.sin(an) * r, cx2 + Math.cos(an) * r, cy2 + Math.sin(an) * r);
-          g.addColorStop(0, `rgba(${q > 0 ? "240,232,255" : "30,12,70"},${.1 + Math.abs(q) * .18})`); g.addColorStop(1, "rgba(80,60,140,0)");
-          x.fillStyle = g; x.beginPath(); for (let k = 0; k < 6; k++) { const u = an + k / 6 * TAU, rr = r * (.6 + gr() * .5); x[k ? "lineTo" : "moveTo"](cx2 + Math.cos(u) * rr, cy2 + Math.sin(u) * rr); } x.closePath(); x.fill(); }
-        for (let i = 0; i < 12; i++) { const x0 = (gr() - .5) * 60, y0 = (gr() - .5) * 44, an = gr() * TAU, l = 8 + gr() * 18; crease(x0, y0, x0 + Math.cos(an) * l, y0 + Math.sin(an) * l, (gr() - .5) * 6, "rgba(36,16,80,.45)", "rgba(230,222,255,.35)", .8); }
-        // the cuff, rolled over the wad: a band of the darker outer surface with its bead
-        x.lineCap = "round"; x.lineWidth = 9; x.strokeStyle = "#5e49aa"; x.beginPath(); x.ellipse(5, 6, 30, 20, .2, -.4, 1.9); x.stroke();
-        x.lineWidth = 2.6; x.strokeStyle = "#523d9c"; x.beginPath(); x.ellipse(5, 6, 25.5, 15.8, .2, -.4, 1.9); x.stroke();
-        x.lineWidth = .8; x.strokeStyle = "rgba(232,222,255,.45)"; x.beginPath(); x.ellipse(5, 6, 34, 23.6, .2, -.2, 1.5); x.stroke();
-        for (let i = 0; i < 300; i++) { x.fillStyle = gr() < .5 ? "rgba(255,255,255,.08)" : "rgba(20,0,50,.08)"; x.fillRect((gr() - .5) * 75, (gr() - .5) * 60, .45, .45); }
+    // ---- tent: a folded yellow evidence marker, seen from above: two sloped faces meeting at the ridge. the face toward
+    // the light is the brighter one, and its number reads upside down (its top is at the ridge). round 3 (owner: "make it
+    // look more realistic"): moulded semi-gloss polypropylene, rounded corners, the print laid on the plastic with voids
+    // and rubbed-off edges, stress-whitened scuffs, dust, a sheen that runs across both faces, shade where it meets the steel
+    const tent = (cx, cy, a, lab = "02", s = 1, seed = 501) => {
+      const TW = 52, D = 16, TH = 30, face = Math.hypot(D, TH), [sx, sy] = sdir(cx, cy), ca = Math.cos(-a), sa = Math.sin(-a);
+      const lsx = (sx * ca - sy * sa) * TH * .85, lsy = (sx * sa + sy * ca) * TH * .85;   // the ridge's shadow, in the tent's own frame
+      const pts = [[-TW / 2, -D], [TW / 2, -D], [TW / 2, D], [-TW / 2, D], [-TW / 2 + lsx, lsy], [TW / 2 + lsx, lsy]];
+      const hull = (() => { const p = pts.slice().sort((u, v) => u[0] - v[0] || u[1] - v[1]), cr = (o, u, v) => (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
+        const lo = [], up = []; for (const q of p) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+        for (const q of p.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); })();
+      shade(() => inMM(cx, cy, a, () => { x.scale(s, s); hull.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); }), 2.4 * mm * s, .5);
+      shade(() => inMM(cx, cy, a, () => { x.scale(s, s); x.rect(-TW / 2, -D, TW, 2 * D); }), .9 * mm * s, .4);
+      const tr = rng(seed), body = () => x.roundRect(-TW / 2, -D, TW, 2 * D, 2.2);
+      // the print, drawn on its own small canvas and then worn: voids where the ink didn't take, rubbed-off specks
+      const prn = top => { const k = mm * K * s * 1.5, pc = document.createElement("canvas"); pc.width = Math.ceil(TW * k); pc.height = Math.ceil(D * k);
+        const p = pc.getContext("2d"); p.scale(k, k); p.translate(TW / 2, D / 2); p.scale(1, D / face); if (top) p.rotate(Math.PI);
+        p.fillStyle = "#121008"; p.font = `800 23px "Inter Tight", Arial, sans-serif`; p.textAlign = "center"; p.textBaseline = "middle"; p.fillText(lab, 0, 1.2);
+        p.fillRect(-TW / 2 + 2.5, face / 2 - 3.6, TW - 5, .7);
+        for (let i = 0; i <= 40; i++) { const l = i % 10 === 0 ? 2.2 : i % 5 === 0 ? 1.5 : .9; p.fillRect(-20 + i - .12, face / 2 - 3.6 - l, .24, l); }
+        p.setTransform(1, 0, 0, 1, 0, 0); p.globalCompositeOperation = "destination-out";
+        for (let i = 0; i < 520; i++) { const u = tr() * pc.width, v = tr() * pc.height, r = (.08 + tr() * tr() * .5) * k; p.globalAlpha = .4 + tr() * .6; p.beginPath(); p.ellipse(u, v, r, r * (.4 + tr() * .6), tr() * 3, 0, TAU); p.fill(); }
+        // rubbed along the edges of the strokes most (where a hand grips it): a few longer drags
+        p.globalAlpha = .55; for (let i = 0; i < 14; i++) { const u = tr() * pc.width, v = tr() * pc.height; p.fillRect(u, v, (2 + tr() * 7) * k, (.15 + tr() * .2) * k); }
+        return pc; };
+      inMM(cx, cy, a, () => { x.scale(s, s);
+        x.save(); x.beginPath(); body(); x.clip();
+        for (const top of [true, false]) {
+          const y0 = top ? -D : 0;
+          // each face is lit by how it tilts: the lit face brightest near the ridge (it faces the light most squarely
+          // there? no: a flat face is evenly lit) — so: even, with ambient occlusion at the foot and a soft sheen band
+          let g = x.createLinearGradient(0, y0, 0, y0 + D);
+          if (top) { g.addColorStop(0, "#e9c71c"); g.addColorStop(.12, "#f7d73a"); g.addColorStop(1, "#fde45a"); }
+          else { g.addColorStop(0, "#b48708"); g.addColorStop(.88, "#a27806"); g.addColorStop(1, "#86620a"); }
+          x.fillStyle = g; x.fillRect(-TW / 2, y0, TW, D);
+          x.drawImage(prn(top), -TW / 2, y0, TW, D);
+          // moulded texture: a fine stipple, light and dark
+          for (let i = 0; i < 420; i++) { x.fillStyle = tr() < .5 ? `rgba(255,255,230,${tr() * .12})` : `rgba(80,55,0,${tr() * .1})`; x.fillRect(-TW / 2 + tr() * TW, y0 + tr() * D, .3, .3); }
+          // the face bows a little between its ends (darker at the ends, a broad sheen in the middle)
+          const gx = x.createLinearGradient(-TW / 2, 0, TW / 2, 0);
+          gx.addColorStop(0, "rgba(90,55,0,.26)"); gx.addColorStop(.12, "rgba(90,55,0,0)"); gx.addColorStop(.88, "rgba(90,55,0,0)"); gx.addColorStop(1, "rgba(90,55,0,.3)"); x.fillStyle = gx; x.fillRect(-TW / 2, y0, TW, D);
+        }
+        // semi-gloss: the room's light as a soft diagonal band across both faces (stronger on the lit one)
+        let g = x.createLinearGradient(-TW / 2, -D, TW * .1, D); g.addColorStop(.2, "rgba(255,255,245,0)"); g.addColorStop(.36, "rgba(255,255,245,.22)"); g.addColorStop(.43, "rgba(255,255,245,.05)"); g.addColorStop(.5, "rgba(255,255,245,0)");
+        x.fillStyle = g; x.fillRect(-TW / 2, -D, TW, D); x.globalAlpha = .35; x.fillRect(-TW / 2, 0, TW, D); x.globalAlpha = 1;
+        // stress-whitened scuffs and nicks, more toward the corners; dust settled in the low parts
+        for (let i = 0; i < 26; i++) { const e = tr() < .6, u = e ? (tr() < .5 ? -1 : 1) * (TW / 2 - tr() * 8) : (tr() - .5) * TW * .9, v = (tr() - .5) * 2 * D * .92, l = .6 + tr() * 3.2, an = (tr() - .5) * .8;
+          x.strokeStyle = `rgba(255,250,225,${.18 + tr() * .3})`; x.lineWidth = .14 + tr() * .16; x.beginPath(); x.moveTo(u, v); x.lineTo(u + Math.cos(an) * l, v + Math.sin(an) * l); x.stroke(); }
+        for (let i = 0; i < 180; i++) { const v = tr() < .5 ? -D + tr() * 3 : D - tr() * 3; x.fillStyle = `rgba(${tr() < .6 ? "235,230,215" : "70,60,40"},${.12 + tr() * .2})`; x.fillRect(-TW / 2 + tr() * TW, v, .25 + tr() * .3, .25); }
+        // contact: the foot of each face darkens into the steel
+        for (const top of [true, false]) { const gy = top ? x.createLinearGradient(0, -D, 0, -D + 2.6) : x.createLinearGradient(0, D, 0, D - 2.6); gy.addColorStop(0, "rgba(50,35,5,.45)"); gy.addColorStop(1, "rgba(50,35,5,0)"); x.fillStyle = gy; x.fillRect(-TW / 2, top ? -D : D - 2.6, TW, 2.6); }
         x.restore();
-        rim(blob, [-45, -35, 90, 70], 6, 3, "rgba(22,8,58,.65)", "rgba(245,238,255,.5)");
-      }); };
+        // the fold: a bright rounded ridge, its far side falling into shade
+        g = x.createLinearGradient(0, -1.1, 0, 1.1); g.addColorStop(0, "rgba(255,248,200,0)"); g.addColorStop(.4, "rgba(255,253,236,.95)"); g.addColorStop(.56, "rgba(110,78,0,.6)"); g.addColorStop(1, "rgba(110,78,0,0)");
+        x.fillStyle = g; x.fillRect(-TW / 2 + .3, -1.1, TW - .6, 2.2);
+        // the moulded edges: lit along the top and the left, dark along the bottom and right; the corners rounded
+        x.lineWidth = Math.max(.28, hp * 1.2); x.strokeStyle = "rgba(255,250,220,.8)"; x.beginPath(); x.moveTo(-TW / 2 + 2, -D + .25); x.lineTo(TW / 2 - 2, -D + .25); x.moveTo(-TW / 2 + .25, -D + 2); x.lineTo(-TW / 2 + .25, -1); x.stroke();
+        x.strokeStyle = "rgba(70,48,0,.65)"; x.beginPath(); x.moveTo(-TW / 2 + 2, D - .25); x.lineTo(TW / 2 - 2, D - .25); x.moveTo(TW / 2 - .25, -D + 2); x.lineTo(TW / 2 - .25, D - 2); x.stroke();
+      });
+    };
 
-    // 7 — a clear zip evidence bag, red print, a filled-in chain-of-custody block, with a torn scrap and fibres inside
+    // ---- the stand magnifier: a lens in a black ring on a clear acrylic skirt, standing at its focal height. the lens
+    // shows what's under it ×2.6 (the steel and everything this canvas has drawn so far), with a little barrel toward the
+    // rim and a colour fringe, and focuses a bright spot into the middle of its own shadow. round 3 (owner: the glass "a tad
+    // more realistic"): the window it reflects, a Fresnel rim, the far rim's inner reflection, dust and a smudge on it
+    const loupe = (cx, cy, crisp) => {
+      const RL = 17, RB = 20.2, RS = 22, HS = 13, m0 = 2.6, [sx, sy] = sdir(cx, cy), ox2 = sx * HS * .85 * mm, oy2 = sy * HS * .85 * mm;
+      const r = RL * mm, ms = m0 * .8, rs = r / ms + 2, Ks = K * m0, SW = Math.ceil(2 * rs * Ks) + 2, sc = document.createElement("canvas"); sc.width = sc.height = SW;
+      const sxx = sc.getContext("2d"); sxx.setTransform(Ks, 0, 0, Ks, -(cx - rs) * Ks, -(cy - rs) * Ks);
+      if (LABBG) sxx.drawImage(LABBG, 0, 0, W, H);
+      { const x0 = x, K0 = K; x = sxx; K = Ks; try { vig(); } finally { x = x0; K = K0; } }
+      sxx.drawImage(c, -PX, -PT, c.width / K, c.height / K);   // what's on the bench under it
+      if (crisp) { const x0 = x, K0 = K; x = sxx; K = Ks; try { crisp(); } finally { x = x0; K = K0; } }   // and what it's standing on again, sharp at its magnification
+      const si = sxx.getImageData(0, 0, SW, SW).data, So = Math.ceil(2 * r * K) + 2, src = document.createElement("canvas"); src.width = src.height = So;
+      let g; const ox3 = src.getContext("2d"), out = ox3.createImageData(So, So), d = out.data, C = r * K, X0 = cx - r, Y0 = cy - r;
+      const smp = (u, v, ch) => { u = Math.max(0, Math.min(SW - 1.001, u)); v = Math.max(0, Math.min(SW - 1.001, v)); const i = u | 0, j = v | 0, fu = u - i, fv = v - j, o = (j * SW + i) * 4 + ch;
+        return (si[o] * (1 - fu) + si[o + 4] * fu) * (1 - fv) + (si[o + SW * 4] * (1 - fu) + si[o + SW * 4 + 4] * fu) * fv; };
+      for (let j = 0; j < So; j++) for (let i = 0; i < So; i++) {
+        const dx = (i + .5 - C) / K, dy = (j + .5 - C) / K, q = Math.hypot(dx, dy) / r; if (q > 1.03) continue;
+        const o = (j * So + i) * 4, base = m0 * (1 - .2 * q * q * q);   // barrel: less magnified toward the rim, so the rim crowds in
+        for (let ch = 0; ch < 3; ch++) { const m = base * (1 + (ch - 1) * .035 * q * q); d[o + ch] = smp((rs + dx / m) * Ks, (rs + dy / m) * Ks, ch); }
+        d[o + 3] = 255;
+      }
+      ox3.putImageData(out, 0, 0);
+      shade(() => x.arc(cx + ox2 * .5, cy + oy2 * .5, RS * mm, 0, 7), 2.6 * mm, .2);
+      shade(() => { x.arc(cx + ox2, cy + oy2, RB * mm, 0, 7); x.moveTo(cx + ox2 + RL * mm, cy + oy2); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7, true); }, 3.2 * mm, .32);
+      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
+      g = x.createRadialGradient(cx + ox2, cy + oy2, 0, cx + ox2, cy + oy2, RL * mm * .55);
+      g.addColorStop(0, "rgba(255,250,232,.5)"); g.addColorStop(.3, "rgba(255,248,230,.18)"); g.addColorStop(1, "rgba(255,248,230,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(cx + ox2, cy + oy2, RL * mm, 0, 7); x.fill(); x.restore();
+      x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip(); x.drawImage(src, X0, Y0, So / K, So / K);
+      // the glass: a faint cool tint, darker toward the rim (Fresnel: the rim reflects the dark room, not the bench)
+      g = x.createRadialGradient(cx, cy, r * .5, cx, cy, r); g.addColorStop(0, "rgba(40,60,70,0)"); g.addColorStop(.8, "rgba(20,30,40,.12)"); g.addColorStop(1, "rgba(10,16,22,.5)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
+      // the window it reflects: four soft panes, bowed by the lens, upper left
+      x.save(); x.translate(cx - r * .36, cy - r * .4); x.rotate(-.5);
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const pw = r * .17, ph = r * .12; g = x.createLinearGradient(u * pw * .55, v * ph * .55 - ph / 2, u * pw * .55, v * ph * .55 + ph / 2); g.addColorStop(0, "rgba(255,255,255,.34)"); g.addColorStop(1, "rgba(255,255,255,.12)");
+        x.fillStyle = g; x.beginPath(); x.ellipse(u * pw * .56, v * ph * .58, pw / 2, ph / 2, 0, 0, TAU); x.fill(); }
+      x.restore();
+      g = x.createRadialGradient(cx - r * .38, cy - r * .42, 0, cx - r * .38, cy - r * .42, r * .8); g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
+      // the far rim's inner reflection (a bright crescent inside the lower right edge), a thin hot line on the near rim
+      g = x.createRadialGradient(cx, cy, r * .8, cx, cy, r); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.72, "rgba(255,255,255,.3)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.save(); x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, -.2, Math.PI * .7); x.closePath(); x.fillStyle = g; x.fill(); x.restore();
+      x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = Math.max(.6, .35 * mm); x.beginPath(); x.arc(cx, cy, r - .9 * mm, Math.PI * 1.02, Math.PI * 1.62); x.stroke();
+      // dust and a thumb smudge (the lens gets handled)
+      const lr = rng(611); for (let i = 0; i < 26; i++) { const an = lr() * TAU, rr = Math.sqrt(lr()) * r * .95; x.fillStyle = `rgba(255,255,255,${.25 + lr() * .45})`; x.beginPath(); x.arc(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr, (.12 + lr() * .25) * mm, 0, TAU); x.fill(); }
+      g = x.createRadialGradient(cx + r * .3, cy + r * .35, 0, cx + r * .3, cy + r * .35, r * .4); g.addColorStop(0, "rgba(230,236,240,.12)"); g.addColorStop(1, "rgba(230,236,240,0)"); x.fillStyle = g; x.fillRect(X0, Y0, 2 * r, 2 * r);
+      x.restore();
+      // the black ring holding the lens
+      x.save(); x.beginPath(); x.arc(cx, cy, RB * mm, 0, 7); x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, 7, true);
+      g = x.createLinearGradient(cx - RB * mm, cy - RB * mm, cx + RB * mm, cy + RB * mm); g.addColorStop(0, "#55585e"); g.addColorStop(.35, "#232428"); g.addColorStop(1, "#0d0e10"); x.fillStyle = g; x.fill("evenodd");
+      x.strokeStyle = "rgba(255,255,255,.4)"; x.lineWidth = Math.max(.5, .25 * mm); x.beginPath(); x.arc(cx, cy, RB * mm - .4, Math.PI * .95, Math.PI * 1.75); x.stroke();
+      x.strokeStyle = "rgba(0,0,0,.7)"; x.beginPath(); x.arc(cx, cy, r + .3, 0, 7); x.stroke();
+      x.beginPath(); x.arc(cx, cy, RS * mm, 0, 7); x.moveTo(cx + RB * mm, cy); x.arc(cx, cy, RB * mm, 0, 7, true); x.fillStyle = "rgba(200,220,230,.12)"; x.fill("evenodd");
+      x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = Math.max(.6, .3 * mm); x.beginPath(); x.arc(cx, cy, RS * mm - .5, Math.PI * .9, Math.PI * 1.8); x.stroke();
+      x.strokeStyle = "rgba(30,36,44,.35)"; x.beginPath(); x.arc(cx, cy, RS * mm - .5, -.2, Math.PI * .75); x.stroke();
+      x.restore();
+    };
+
+    // ---- 7: the evidence bag, smooshed at the bottom of the pile (owner): clear film crumpled flat, red print, the
+    // filled-in custody block, a torn scrap and fibres inside. its outline wanders (the film's been squashed and creased)
     const bag = (px, py, a, BW = 130, BH = 190) => {
-      const P = () => x.roundRect(-BW / 2, -BH / 2, BW, BH, 2.5), bb = [-BW / 2, -BH / 2, BW, BH], br = rng(97);
-      drop(px, py, a, 1.4, P, .6);
+      const br = rng(97), ol = [];
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 9; k++) { const t = k / 9, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]], p0 = c[i], p1 = c[(i + 1) % 4];
+        ol.push([(p0[0] + (p1[0] - p0[0]) * t) * BW / 2 + (br() - .5) * 3.2, (p0[1] + (p1[1] - p0[1]) * t) * BH / 2 + (br() - .5) * 3.2]); }
+      const P = () => { ol.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); };
+      drop(px, py, a, 1.2, P, .55, true);
       inMM(px, py, a, () => {
-        // what's in it: a torn scrap of the letter's paper with three pecks on it, and loose fibres
         const sc = [[-30, 44], [-12, 39], [4, 43], [21, 37], [27, 52], [19, 66], [-2, 70], [-24, 66], [-33, 55]].map(([u, v]) => [u + (br() - .5) * 4, v + (br() - .5) * 4]);
         lift(.8, .35, () => { x.fillStyle = "#dcc6a2"; x.beginPath(); sc.forEach((q, i) => x[i ? "lineTo" : "moveTo"](q[0], q[1])); x.closePath(); x.fill(); });
         x.save(); x.beginPath(); sc.forEach((q, i) => x[i ? "lineTo" : "moveTo"](q[0], q[1])); x.closePath(); x.clip();
@@ -3054,15 +3016,9 @@ window.GCACHE = (() => {
         x.lineCap = "round";
         for (let i = 0; i < 7; i++) { let u = -40 + br() * 80, v = 40 + br() * 45, an = br() * TAU; x.strokeStyle = i < 2 ? "rgba(40,60,140,.7)" : "rgba(40,36,32,.6)"; x.lineWidth = .18; x.beginPath(); x.moveTo(u, v);
           for (let k = 0; k < 8; k++) { an += (br() - .5) * 1.4; u += Math.cos(an) * 2.2; v += Math.sin(an) * 2.2; x.lineTo(u, v); } x.stroke(); }
-        // the film: barely there, a cool sheen, bright streaks where it buckles
+        // the film: barely there, a cool sheen
         x.fillStyle = "rgba(225,232,240,.16)"; x.beginPath(); P(); x.fill();
         x.save(); x.beginPath(); P(); x.clip();
-        for (let i = 0; i < 16; i++) {
-          const x0 = -BW / 2 + br() * BW, y0 = -BH / 2 + 16 + br() * (BH - 16), an = (br() - .5) * .9 + (br() < .5 ? 0 : Math.PI / 2), l = 14 + br() * 48, bw = .8 + br() * 3.5;
-          const ex = x0 + Math.cos(an) * l, ey = y0 + Math.sin(an) * l, mx = (x0 + ex) / 2 + (br() - .5) * 10, my = (y0 + ey) / 2 + (br() - .5) * 10;
-          g = x.createLinearGradient(x0, y0, ex, ey); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, `rgba(255,255,255,${.2 + br() * .25})`); g.addColorStop(1, "rgba(255,255,255,0)");
-          x.strokeStyle = g; x.lineWidth = bw; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(mx, my, ex, ey); x.stroke();
-          x.strokeStyle = "rgba(10,20,30,.12)"; x.lineWidth = .4; x.beginPath(); x.moveTo(x0 + 1, y0 + 1); x.quadraticCurveTo(mx + 1, my + 1, ex + 1, ey + 1); x.stroke(); }
         // heat-sealed sides and bottom (fine ribs), the zip's two ridges across the top
         x.fillStyle = "rgba(240,245,250,.14)"; x.fillRect(-BW / 2, -BH / 2, 4, BH); x.fillRect(BW / 2 - 4, -BH / 2, 4, BH); x.fillRect(-BW / 2, BH / 2 - 5, BW, 5);
         x.fillStyle = "rgba(255,255,255,.16)"; for (let yy = -BH / 2; yy < BH / 2; yy += .9) { x.fillRect(-BW / 2 + .6, yy, 2.8, .22); x.fillRect(BW / 2 - 3.4, yy, 2.8, .22); }
@@ -3077,15 +3033,21 @@ window.GCACHE = (() => {
         rows.forEach(([t, v], i) => { const yy = fy + 7.2 + i * 8.4; x.fillStyle = "#c41a20"; x.font = `600 2.4px "Inter Tight", Arial, sans-serif`; x.textAlign = "left"; x.textBaseline = "alphabetic";
           x.fillText(t, -BW / 2 + 9.5, yy); const tw2 = x.measureText(t).width; x.fillRect(-BW / 2 + 10.5 + tw2, yy + .5, BW - 21 - tw2, .22);
           hand(v, -BW / 2 + 13 + tw2, yy - .2, 4.6, "rgba(14,14,20,.9)", 400 + i); });
-        // the custody strip: who had it, when
-        const cy0 = fy + rows.length * 8.4 + 7; x.fillStyle = "rgba(250,250,246,.94)"; x.fillRect(-BW / 2 + 7, cy0, BW - 14, 25);
-        x.fillStyle = "#c41a20"; x.fillRect(-BW / 2 + 7, cy0, BW - 14, 4.6); x.fillStyle = "#fff"; x.font = `700 2.6px "Inter Tight", Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("CHAIN OF CUSTODY", 0, cy0 + 2.4);
-        x.fillStyle = "#c41a20"; for (let k = 1; k <= 3; k++) x.fillRect(-BW / 2 + 7, cy0 + 4.6 + k * 6.8, BW - 14, .22); for (const u of [-.18, .18]) x.fillRect(u * BW - .1, cy0 + 4.6, .22, 20.4);
-        [["R.V.", "lab 3", "06.12 14:20"], ["lab 3", "K.O.", "06.12 16:05"]].forEach((r, i) => r.forEach((v, j) => hand(v, -BW / 2 + 10 + j * BW * .36, cy0 + 9.8 + i * 6.8, 4, "rgba(14,14,20,.85)", 430 + i * 3 + j)));
+        // squashed flat (owner: "smooshed"): the film is folded into facets. each crease is a straight line right across
+        // with a kink; one side of it catches the light a little more than the other (half-planes, so the facets they
+        // cut tile the bag with slightly different sheens), the crease itself a hard bright ridge with a dark valley
+        for (let i = 0; i < 13; i++) {
+          const an = br() * Math.PI, ux = Math.cos(an), uy = Math.sin(an), ox = (br() - .5) * BW * .9, oy = (br() - .5) * BH * .9, kink = (br() - .5) * .35, Lk = 260;
+          const ax = ox - ux * Lk, ay = oy - uy * Lk, bx = ox + (ux * Math.cos(kink) - uy * Math.sin(kink)) * Lk, by = oy + (uy * Math.cos(kink) + ux * Math.sin(kink)) * Lk, nx = -uy, ny = ux;
+          x.fillStyle = br() < .55 ? `rgba(255,255,255,${.03 + br() * .07})` : `rgba(0,8,16,${.03 + br() * .06})`;
+          x.beginPath(); x.moveTo(ax, ay); x.lineTo(ox, oy); x.lineTo(bx, by); x.lineTo(bx + nx * 400, by + ny * 400); x.lineTo(ax + nx * 400, ay + ny * 400); x.closePath(); x.fill();
+          const sh = .25 + br() * .45; x.lineJoin = "round";
+          x.strokeStyle = `rgba(255,255,255,${sh})`; x.lineWidth = .35; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ox, oy); x.lineTo(bx, by); x.stroke();
+          x.strokeStyle = `rgba(0,10,20,${sh * .45})`; x.lineWidth = .5; x.beginPath(); x.moveTo(ax + nx * .6, ay + ny * .6); x.lineTo(ox + nx * .6, oy + ny * .6); x.lineTo(bx + nx * .6, by + ny * .6); x.stroke(); }
+        // two broad soft glints where the film bows up between creases
+        for (let i = 0; i < 2; i++) { const cx2 = (br() - .5) * BW * .6, cy2 = (br() - .5) * BH * .6; g = x.createRadialGradient(cx2, cy2, 0, cx2, cy2, 22); g.addColorStop(0, "rgba(255,255,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(cx2 - 22, cy2 - 22, 44, 44); }
         x.restore();
-        // the film's cut edge: fine and bright on the lit side, dark on the far side
-        x.lineWidth = .5; x.strokeStyle = "rgba(255,255,255,.75)"; x.beginPath(); x.moveTo(-BW / 2, BH / 2); x.lineTo(-BW / 2, -BH / 2); x.lineTo(BW / 2, -BH / 2); x.stroke();
-        x.strokeStyle = "rgba(10,14,20,.35)"; x.beginPath(); x.moveTo(BW / 2, -BH / 2); x.lineTo(BW / 2, BH / 2); x.lineTo(-BW / 2, BH / 2); x.stroke();
+        x.lineWidth = .5; x.strokeStyle = "rgba(255,255,255,.7)"; x.beginPath(); P(); x.stroke();
       }); };
 
     // the photo of the letter (a 6×4 print), as clipped to the custody form
@@ -3096,73 +3058,115 @@ window.GCACHE = (() => {
       x.fillStyle = "#cfb894"; x.beginPath(); [[-22, -26], [18, -28], [24, -4], [21, 25], [-20, 27], [-25, 3]].forEach((q, i) => x[i ? "lineTo" : "moveTo"](q[0] * ih / 64, q[1] * ih / 64)); x.closePath(); x.fill();
       x.fillStyle = "rgba(70,40,20,.85)"; for (let i = 0; i < 60; i++) { const t = i / 60 * TAU * .92 - 1.2; x.beginPath(); x.arc(Math.cos(t) * ih * .28, Math.sin(t) * ih * .3, .35, 0, TAU); x.fill(); }
       x.font = `800 ${(ih * .2).toFixed(1)}px "Inter Tight", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("PAC", 0, 1);
-      x.fillStyle = "#ecebe6"; x.fillRect(-ih * .5, ih * .36, ih * .5, 2.2); x.fillRect(-ih * .5, -ih * .1, 2.2, ih * .48);
       x.fillStyle = "#e9c63a"; x.fillRect(-iw / 2 + 4, -ih / 2 + 3, 9, 4);
       for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${pr() * .05})`; x.fillRect(-iw / 2 + pr() * iw, -ih / 2 + pr() * ih, .5, .5); }
       g = x.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.42, "rgba(255,255,255,.2)"); g.addColorStop(.5, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-pw / 2, -ph / 2, pw, ph);
       x.restore();
       hand("02 / overview", -pw / 2 + 3, ph / 2 - .7, 2.6, "rgba(20,20,30,.8)", 160); };
 
-    // 8 — a clipboard with the chain-of-custody record and a photo of the letter under its clip, hanging off the desk
-    const clipboard = (px, py, a, s = 1) => {
-      const BW = 230, BH = 320, P = () => { x.scale(s, s); x.roundRect(-BW / 2, -BH / 2, BW, BH, 9); }, cr = rng(131);
-      drop(px, py, a, 3, P);
-      inMM(px, py, a, () => { x.scale(s, s); const P = () => x.roundRect(-BW / 2, -BH / 2, BW, BH, 9);
-        let g = x.createLinearGradient(-BW / 2, -BH / 2, BW / 2, BH / 2); g.addColorStop(0, "#8d6038"); g.addColorStop(1, "#6a4325"); x.fillStyle = g; x.beginPath(); P(); x.fill();
+    // ---- 8: the clipboard. round 3 (owner: "could be made better for sure"): a tempered hardboard (masonite) board,
+    // smooth dark-brown face with its fine fibre mottle, eased edges, a few scuffs; a nickel-plated steel lever clip (the
+    // base plate riveted on, the rolled hinge, the jaw's curled lip pressing the paper, the lever with its hanging hole
+    // lying over it); the custody form under it, its free corner curling up a little and throwing a wider shadow
+    const BOARD = [229, 318];
+    const clipboard = (px, py, a) => {
+      const [BW, BH] = BOARD, P = () => x.roundRect(-BW / 2, -BH / 2, BW, BH, 7), cr = rng(131);
+      drop(px, py, a, 3.2, P, 1, true);
+      inMM(px, py, a, () => {
         x.save(); x.beginPath(); P(); x.clip();
-        for (let i = 0; i < 900; i++) { x.fillStyle = cr() < .5 ? "rgba(255,222,180,.06)" : "rgba(40,20,5,.09)"; x.fillRect(-BW / 2 + cr() * BW, -BH / 2 + cr() * BH, 1.5 + cr() * 6, .35); }
+        x.drawImage(field(BW, BH, Math.max(.35, .9 / (mm * K)), (u, v) => { const m = fbm(u / 40, v / 40, 41, 3) * .07 + fbm(u / 6, v / 2.5, 43, 2) * .035 + vn(u / .7, v / .7, 45) * .03;
+          const k = 1 + m; return [104 * k, 70 * k, 42 * k]; }), -BW / 2, -BH / 2, BW, BH); x.restore();
+        // the face's satin sheen (it's tempered: oil-hardened), a broad soft gradient from the light
+        let g = x.createLinearGradient(-BW / 2, -BH / 2, BW / 2, BH / 2); g.addColorStop(0, "rgba(255,225,190,.14)"); g.addColorStop(.5, "rgba(255,225,190,0)"); g.addColorStop(1, "rgba(20,8,0,.16)"); x.fillStyle = g; x.beginPath(); P(); x.fill();
+        x.save(); x.beginPath(); P(); x.clip();
+        for (let i = 0; i < 30; i++) { const u = -BW / 2 + cr() * BW, v = -BH / 2 + cr() * BH, an = (cr() - .5) * .6, l = 3 + cr() * 22; x.strokeStyle = `rgba(${cr() < .7 ? "200,160,120" : "30,15,5"},${.1 + cr() * .18})`; x.lineWidth = .2 + cr() * .4; x.beginPath(); x.moveTo(u, v); x.lineTo(u + Math.cos(an) * l, v + Math.sin(an) * l); x.stroke(); }
         x.restore();
-        rim(P, [-BW / 2, -BH / 2, BW, BH], 1.4, .7, "rgba(20,8,0,.55)", "rgba(255,230,200,.35)");
-        // the form (A4)
-        const fx = -105, fy = -BH / 2 + 13, fw = 210, fh = 297;
-        lift(.6, .3, () => { x.fillStyle = "#f3f2ec"; x.fillRect(fx, fy, fw, fh); });
-        x.save(); x.beginPath(); x.rect(fx, fy, fw, fh); x.clip();
-        for (let i = 0; i < 200; i++) { x.fillStyle = `rgba(120,110,90,${cr() * .05})`; x.fillRect(fx + cr() * fw, fy + cr() * fh, 1, 1); }
+        // eased edges: a lit bevel toward the light, a dark one away from it, the fibrous core showing at the corners
+        rim(P, [-BW / 2, -BH / 2, BW, BH], .9, .6, "rgba(20,8,0,.7)", "rgba(255,220,180,.45)");
+        x.lineWidth = .5; x.strokeStyle = "rgba(25,12,4,.6)"; x.beginPath(); P(); x.stroke();
+        // the form (A4), its bottom-right corner curling up off the board
+        const fx = -105, fy = -BH / 2 + 15, fw = 210, fh = 297, cu = 16;
+        const form = () => { x.moveTo(fx, fy); x.lineTo(fx + fw, fy); x.lineTo(fx + fw, fy + fh - cu); x.quadraticCurveTo(fx + fw - 1.2, fy + fh - 2.2, fx + fw - cu - 1, fy + fh + .6); x.lineTo(fx, fy + fh); x.closePath(); };
+        lift(.6, .3, () => { x.fillStyle = "#f2f1ea"; x.beginPath(); form(); x.fill(); });
+        lift(3.5, .22, () => { x.fillStyle = "#f2f1ea"; x.beginPath(); x.moveTo(fx + fw, fy + fh - 40); x.lineTo(fx + fw, fy + fh - cu); x.quadraticCurveTo(fx + fw - 1.2, fy + fh - 2.2, fx + fw - cu - 1, fy + fh + .6); x.lineTo(fx + fw - 40, fy + fh); x.closePath(); x.fill(); });
+        x.save(); x.beginPath(); form(); x.clip();
+        for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(120,110,90,${cr() * .05})`; x.fillRect(fx + cr() * fw, fy + cr() * fh, .6 + cr(), .6); }
         x.fillStyle = "#1a1c22"; x.textAlign = "left"; x.textBaseline = "alphabetic";
         x.font = `800 7px "Inter Tight", Arial, sans-serif`; x.fillText("CHAIN OF CUSTODY RECORD", fx + 12, fy + 44);
         x.font = `500 3px "Chakra Petch", Arial, sans-serif`; x.fillText("FORM CC-7  ·  RECOVERED OBJECTS UNIT  ·  PAGE 1 OF 1", fx + 12, fy + 50);
         x.fillRect(fx + 12, fy + 53, fw - 24, .5);
         const fl = [["CASE", "2133-02"], ["OBJECT", "02  letter, crumpled"], ["MATERIAL", "paper (?), pecked ink"], ["RECOVERED", "2026, site unknown"]];
-        fl.forEach(([t, v], i) => { const yy = fy + 62 + i * 8; x.font = `600 2.8px "Inter Tight", Arial, sans-serif`; x.fillStyle = "#1a1c22"; x.fillText(t, fx + 12, yy); x.fillRect(fx + 36, yy + .6, 150, .25); hand(v, fx + 38, yy - .3, 5, "rgba(20,30,90,.88)", 170 + i); });
+        fl.forEach(([t, v], i) => { const yy = fy + 62 + i * 8; x.font = `600 2.8px "Inter Tight", Arial, sans-serif`; x.fillStyle = "#1a1c22"; x.fillText(t, fx + 12, yy); x.fillRect(fx + 36, yy + .6, 150, .25); hand(v, fx + 40, yy - .3, 4.4, "rgba(20,30,90,.85)", 140 + i); });
         const ty = fy + 100, cols = [12, 26, 62, 102, 142, 198], heads = ["ITEM", "DATE / TIME", "RELEASED BY", "RECEIVED BY", "PURPOSE"];
         x.fillStyle = "#1a1c22"; x.fillRect(fx + 12, ty, fw - 24, 6); x.fillStyle = "#f3f2ec"; x.font = `700 2.6px "Inter Tight", Arial, sans-serif`;
         heads.forEach((h, i) => x.fillText(h, fx + cols[i] + 1.5, ty + 4.2));
         x.fillStyle = "#1a1c22"; for (let k = 1; k <= 14; k++) x.fillRect(fx + 12, ty + 6 + k * 9, fw - 24, .25); for (const c of cols) x.fillRect(fx + c, ty, .25, 6 + 14 * 9);
-        [["02", "06.12  09:10", "site / K.O.", "R.V.", "transport"], ["02", "06.12  11:45", "R.V.", "lab 3", "examination"], ["02-B", "06.12  14:20", "lab 3", "evid. store", "fibre ID"], ["02", "06.12  16:05", "lab 3", "K.O.", "imaging"]]
-          .forEach((r, i) => r.forEach((v, j) => hand(v, fx + cols[j] + 2, ty + 12.6 + i * 9, 4.4, "rgba(20,30,90,.86)", 180 + i * 7 + j)));
+        [["02", "06.12  09:10", "site / K.O.", "R.V.", "transport"], ["02", "06.12  11:45", "R.V.", "lab 3", "examination"], ["02-A", "07.12  10:05", "lab 3", "evid. store", "fragment, ink"], ["02", "07.12  16:05", "lab 3", "K.O.", "imaging"]]
+          .forEach((r, i) => r.forEach((v, j) => hand(v, fx + cols[j] + 2, ty + 13 + i * 9, 3.9, "rgba(20,30,90,.85)", 170 + i * 7 + j)));
+        // the foot of the form: a signature line signed, and the lab's rubber stamp, inked unevenly
+        x.fillStyle = "#1a1c22"; x.font = `600 2.6px "Inter Tight", Arial, sans-serif`; x.fillText("RECEIVED BY (SIGN)", fx + 12, fy + fh - 30); x.fillRect(fx + 44, fy + fh - 29.6, 70, .25);
+        x.save(); x.strokeStyle = "rgba(20,30,90,.85)"; x.lineWidth = .4; x.lineCap = "round"; x.beginPath(); x.moveTo(fx + 48, fy + fh - 32);   // a quick signature: a tall loop, a run of small humps, a flourish back under it
+        for (const [a1, b1, c1, d1, e1, f1] of [[52, -48, 58, -44, 55, -31], [53, -27, 60, -36, 63, -33], [65, -30, 66, -37, 69, -34], [71, -31, 72, -38, 75, -34], [77, -30, 80, -40, 84, -35], [88, -30, 96, -29, 100, -34], [103, -38, 80, -25, 58, -28]])
+          x.bezierCurveTo(fx + a1, fy + fh + b1, fx + c1, fy + fh + d1, fx + e1, fy + fh + f1);
+        x.stroke(); x.beginPath(); x.arc(fx + 92, fy + fh - 39, .45, 0, TAU); x.fillStyle = "rgba(20,30,90,.85)"; x.fill(); x.restore();
+        x.save(); x.translate(fx + 160, fy + fh - 40); x.rotate(-.16); const sr2 = rng(137);
+        x.strokeStyle = "rgba(176,30,38,.62)"; x.fillStyle = "rgba(176,30,38,.62)"; x.lineWidth = 1; x.beginPath(); x.roundRect(-26, -11, 52, 22, 3); x.stroke(); x.lineWidth = .4; x.beginPath(); x.roundRect(-24, -9, 48, 18, 2); x.stroke();
+        x.font = `800 6px "Inter Tight", Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("RECEIVED", 0, -3.2);
+        x.font = `700 3px "Chakra Petch", Arial, sans-serif`; x.fillText("LAB 3  ·  07 DEC 2026", 0, 4.4);
+        x.fillStyle = "#f2f1ea"; for (let i = 0; i < 300; i++) { x.globalAlpha = .4 + sr2() * .6; x.fillRect(-27 + sr2() * 54, -12 + sr2() * 24, .3 + sr2() * .8, .3 + sr2() * .5); }   // where the stamp didn't ink
+        x.restore(); x.textAlign = "left"; x.textBaseline = "alphabetic";
+        // the curl: the lifted corner turns toward the light (brighter), its rolled edge catches a line of shade
+        g = x.createLinearGradient(fx + fw - 34, fy + fh - 34, fx + fw, fy + fh); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.6, "rgba(255,255,255,.35)"); g.addColorStop(.85, "rgba(120,110,95,.12)"); g.addColorStop(1, "rgba(90,80,65,.35)");
+        x.fillStyle = g; x.fillRect(fx + fw - 40, fy + fh - 40, 40, 40);
+        // the clip's jaw presses the top: a band of shade just below it
+        g = x.createLinearGradient(0, fy, 0, fy + 26); g.addColorStop(0, "rgba(40,30,20,.0)"); g.addColorStop(.5, "rgba(40,30,20,.28)"); g.addColorStop(1, "rgba(40,30,20,0)"); x.fillStyle = g; x.fillRect(-60, fy, 120, 26);
         x.restore();
         // the photo, under the clip
-        x.save(); x.translate(fx + 62, fy + 20); x.rotate(-.04); lift(.5, .35, () => { x.fillStyle = "#f6f5f0"; x.fillRect(-51, -38, 102, 76); }); photo(102, 76); x.restore();
-        // the clip: a chrome plate riveted to the board, the wire lever over it
-        const cy0 = -BH / 2 - 2;
-        lift(6, .45, () => { x.fillStyle = "#9aa0a6"; x.beginPath(); x.roundRect(-55, cy0, 110, 26, [3, 3, 12, 12]); x.fill(); });
-        g = x.createLinearGradient(0, cy0, 0, cy0 + 26); g.addColorStop(0, "#f3f5f7"); g.addColorStop(.25, "#bcc2c8"); g.addColorStop(.55, "#e6e9ec"); g.addColorStop(.8, "#8d9399"); g.addColorStop(1, "#5d6268");
-        x.fillStyle = g; x.beginPath(); x.roundRect(-55, cy0, 110, 26, [3, 3, 12, 12]); x.fill();
-        for (const u of [-46, 46]) { x.fillStyle = "#6d7278"; x.beginPath(); x.arc(u, cy0 + 7, 2.4, 0, TAU); x.fill(); x.fillStyle = "#e9ecef"; x.beginPath(); x.arc(u - .5, cy0 + 6.5, 1.5, 0, TAU); x.fill(); }
-        x.lineWidth = 2.6; x.lineCap = "round"; x.strokeStyle = "#5a5f66"; x.beginPath(); x.moveTo(-20, cy0 + 4); x.lineTo(-20, cy0 + 20); x.quadraticCurveTo(-20, cy0 + 26, -14, cy0 + 26); x.lineTo(14, cy0 + 26); x.quadraticCurveTo(20, cy0 + 26, 20, cy0 + 20); x.lineTo(20, cy0 + 4); x.stroke();
-        x.lineWidth = 1; x.strokeStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.moveTo(-20.6, cy0 + 5); x.lineTo(-20.6, cy0 + 20); x.quadraticCurveTo(-20.6, cy0 + 25.3, -14, cy0 + 25.3); x.lineTo(14, cy0 + 25.3); x.stroke();
+        x.save(); x.translate(fx + 64, fy + 22); x.rotate(-.04); lift(.5, .35, () => { x.fillStyle = "#f6f5f0"; x.fillRect(-51, -38, 102, 76); }); photo(102, 76); x.restore();
+        // the clip. the base plate (riveted to the board above the paper), the rolled hinge across its front, the jaw's
+        // curled lip pressing the paper, the lever lying back over the plate with its hanging hole
+        const y0 = -BH / 2 + 3, PW = 112;
+        const plate = () => { x.moveTo(-PW / 2, y0 + 3); x.quadraticCurveTo(-PW / 2, y0, -PW / 2 + 3, y0); x.lineTo(PW / 2 - 3, y0); x.quadraticCurveTo(PW / 2, y0, PW / 2, y0 + 3); x.lineTo(PW / 2, y0 + 17); x.lineTo(-PW / 2, y0 + 17); x.closePath(); };
+        lift(1.5, .5, () => { x.fillStyle = "#8a9097"; x.beginPath(); plate(); x.fill(); });
+        x.fillStyle = metal(y0, y0 + 17, [[0, "#9aa1a8"], [.2, "#e8ebee"], [.45, "#bfc4ca"], [.8, "#9ca2a9"], [1, "#6f757c"]]); x.beginPath(); plate(); x.fill();
+        x.save(); x.beginPath(); plate(); x.clip(); brushed(-PW / 2, PW / 2, y0, y0 + 17, 70, 133); x.restore();
+        for (const u of [-46, 46]) { x.fillStyle = "#5f656c"; x.beginPath(); x.arc(u, y0 + 8, 2.6, 0, TAU); x.fill(); g = x.createRadialGradient(u - .8, y0 + 7.2, .2, u, y0 + 8, 2.2); g.addColorStop(0, "#ffffff"); g.addColorStop(.5, "#c7ccd1"); g.addColorStop(1, "#7d838a"); x.fillStyle = g; x.beginPath(); x.arc(u, y0 + 8, 2.1, 0, TAU); x.fill(); }
+        // the jaw: a wide curled lip in front of the hinge, pressing the paper (a hard shadow line where it meets it)
+        lift(2.2, .55, () => { x.fillStyle = "#8a9097"; x.beginPath(); x.roundRect(-PW / 2 + 2, y0 + 17, PW - 4, 9, [0, 0, 4, 4]); x.fill(); });
+        x.fillStyle = metal(y0 + 17, y0 + 26, [[0, "#50565d"], [.18, "#a9afb5"], [.42, "#ffffff"], [.55, "#d9dde1"], [.8, "#8d939a"], [1, "#454a50"]]); x.beginPath(); x.roundRect(-PW / 2 + 2, y0 + 17, PW - 4, 9, [0, 0, 4, 4]); x.fill();
+        x.save(); x.beginPath(); x.roundRect(-PW / 2 + 2, y0 + 17, PW - 4, 9, [0, 0, 4, 4]); x.clip(); brushed(-PW / 2, PW / 2, y0 + 17, y0 + 26, 40, 134, .7); x.restore();
+        // the hinge: a rolled tube across, between plate and jaw
+        x.fillStyle = metal(y0 + 14.5, y0 + 19.5, [[0, "#3d4248"], [.3, "#f4f6f8"], [.55, "#aab0b6"], [1, "#2f3338"]]); x.fillRect(-PW / 2 + 6, y0 + 14.5, PW - 12, 5);
+        x.fillStyle = "rgba(20,22,26,.5)"; for (const u of [-24, 24]) x.fillRect(u - .25, y0 + 14.5, .5, 5);
+        // the lever: a stamped steel tongue folded back over the plate, the hole near its end
+        const lv = () => { x.moveTo(-30, y0 + 18); x.lineTo(-24, y0 + 1); x.quadraticCurveTo(-22, y0 - 4, -16, y0 - 4.5); x.lineTo(16, y0 - 4.5); x.quadraticCurveTo(22, y0 - 4, 24, y0 + 1); x.lineTo(30, y0 + 18); x.closePath(); };
+        lift(3, .55, () => { x.fillStyle = "#7b8188"; x.beginPath(); lv(); x.fill(); });
+        x.fillStyle = metal(y0 - 4.5, y0 + 18, [[0, "#e6e9ec"], [.25, "#ffffff"], [.5, "#b9bec4"], [.85, "#8d939a"], [1, "#5a6067"]]); x.beginPath(); lv(); x.fill();
+        x.save(); x.beginPath(); lv(); x.clip(); brushed(-30, 30, y0 - 5, y0 + 18, 40, 135); x.restore();
+        x.save(); x.beginPath(); x.ellipse(0, y0 + 3, 7.5, 4.2, 0, 0, TAU); x.clip(); x.fillStyle = "#4b3420"; x.fillRect(-9, y0 - 2, 18, 10);
+        g = x.createLinearGradient(0, y0 - 1, 0, y0 + 7); g.addColorStop(0, "rgba(0,0,0,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(-9, y0 - 2, 18, 10); x.restore();
+        x.lineWidth = .45; x.strokeStyle = "rgba(255,255,255,.9)"; x.beginPath(); x.ellipse(0, y0 + 3, 7.5, 4.2, 0, .1, Math.PI - .1); x.stroke();
+        x.strokeStyle = "rgba(20,22,26,.6)"; x.beginPath(); x.ellipse(0, y0 + 3, 7.5, 4.2, 0, Math.PI + .1, TAU - .1); x.stroke();
+        x.lineWidth = .4; x.strokeStyle = "rgba(10,12,16,.55)"; x.beginPath(); lv(); x.stroke(); x.beginPath(); plate(); x.stroke();
       }); };
 
-    // 9 — a spiral-top reporter's pad, the case notes in pencil
-    const notebook = (px, py, a, s = 1) => {
+    // ---- 9: a spiral-top reporter's pad, the case notes in pencil
+    const notebook = (px, py, a) => {
       const NW = 100, NH = 150, P = () => x.rect(-NW / 2, -NH / 2, NW, NH), nr = rng(211);
-      drop(px, py, a, 6, () => { x.scale(s, s); P(); });
-      inMM(px, py, a, () => { x.scale(s, s);
+      drop(px, py, a, 6, P, 1, true);
+      inMM(px, py, a, () => {
         x.fillStyle = "#4a3a2c"; x.fillRect(-NW / 2 + .6, -NH / 2 + .6, NW, NH);   // the board back, just showing past the pages
         x.fillStyle = "#f2efe4"; x.fillRect(-NW / 2, -NH / 2, NW, NH);
         x.save(); x.beginPath(); P(); x.clip();
         for (let i = 0; i < 250; i++) { x.fillStyle = `rgba(120,110,80,${nr() * .05})`; x.fillRect(-NW / 2 + nr() * NW, -NH / 2 + nr() * NH, .8, .8); }
         x.fillStyle = "rgba(70,120,190,.32)"; for (let yy = -NH / 2 + 22; yy < NH / 2 - 4; yy += 6.6) x.fillRect(-NW / 2, yy, NW, .22);
         x.fillStyle = "rgba(210,60,70,.4)"; x.fillRect(-NW / 2, -NH / 2 + 15, NW, .3);
-        const notes = [["OBJ 2133-02", 0], ["paper - unknown fibre", 0], ["no lignin? not wood", 4], ["pecked ink: iron oxide?", 0], ["date: n/a", 0], ["0.31 µSv/h  (bkgd 0.12)", 0], ["folds: deliberate??", 0], ["who sends a letter", 0], ["from 2133", 4]];
+        const notes = [["OBJ 2133-02", 0], ["paper - unknown fibre", 0], ["no lignin? not wood", 4], ["pecked ink: iron oxide?", 0], ["date: n/a", 0], ["frag. 02-A cut, top edge", 0], ["folds: deliberate??", 0], ["who sends a letter", 0], ["from 2133", 4]];
         notes.forEach(([t, ind], i) => { const e = hand(t, -NW / 2 + 5 + ind, -NH / 2 + 21 + i * 6.6, 4.3, "rgba(58,60,68,.78)", 220 + i, 500);
           if (!i) { x.fillStyle = "rgba(58,60,68,.6)"; x.fillRect(-NW / 2 + 5, -NH / 2 + 22.2, e - (-NW / 2 + 5), .35); } });
-        x.strokeStyle = "rgba(58,60,68,.55)"; x.lineWidth = .35; x.beginPath(); x.ellipse(-NW / 2 + 22, -NH / 2 + 66.5, 16, 4.6, -.05, 0, TAU); x.stroke();   // the reading circled
-        // graphite smudge under the hand
         const g = x.createRadialGradient(10, 40, 2, 10, 40, 22); g.addColorStop(0, "rgba(80,82,90,.1)"); g.addColorStop(1, "rgba(80,82,90,0)"); x.fillStyle = g; x.fillRect(-20, 15, 60, 50);
         x.restore();
         x.lineWidth = .3; x.strokeStyle = "rgba(90,80,60,.5)"; x.strokeRect(-NW / 2, -NH / 2, NW, NH);
-        // the wire: double loops through round holes along the top, the torn-off fringe of earlier pages caught in it
         for (let u = -NW / 2 + 5; u < NW / 2 - 3; u += 6.35) {
           x.fillStyle = "#26221c"; x.beginPath(); x.arc(u + 1.6, -NH / 2 + 4.2, 1.25, 0, TAU); x.fill();
           if (nr() < .5) { x.fillStyle = "#f4f1e6"; x.beginPath(); x.moveTo(u - .4, -NH / 2); x.lineTo(u + 1, -NH / 2 - 1.2 - nr()); x.lineTo(u + 2.2, -NH / 2 - .4); x.lineTo(u + 3.6, -NH / 2 - 1.4 - nr()); x.lineTo(u + 4.4, -NH / 2); x.fill(); }
@@ -3170,177 +3174,111 @@ window.GCACHE = (() => {
             x.lineWidth = .3; x.strokeStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.moveTo(u + o - .15, -NH / 2 + 3.6); x.quadraticCurveTo(u + o + .45, -NH / 2 - 2.2, u + o + 1.2, -NH / 2 - 2.2); x.stroke(); } }
       }); };
 
-    // pens and the torch: cylinders in segments
-    const stick = (px, py, a, segs, h, extra) => { const ln = segs[segs.length - 1][1], rr = Math.max(...segs.map(s => Math.max(s[2], s[3])));
+    // ---- 10: a black fine-liner, cap posted at the back
+    const pen = (px, py, a) => { const segs = [[0, 8, 4.6, 4.8, [30, 30, 34]], [8, 112, 4.6, 4.6, [24, 25, 30]], [112, 124, 4.6, 3.2, [28, 28, 32]], [124, 131, 1.6, 1.1, [170, 174, 180], 1.4], [131, 134, .6, .3, [30, 30, 30]]];
       const P = () => { x.moveTo(segs[0][0], -segs[0][2]); for (const s of segs) { x.lineTo(s[0], -s[2]); x.lineTo(s[1], -s[3]); } for (let i = segs.length - 1; i >= 0; i--) { const s = segs[i]; x.lineTo(s[1], s[3]); x.lineTo(s[0], s[2]); } x.closePath(); };
-      drop(px, py, a, h ?? rr * 1.6, P);
-      inMM(px, py, a, () => { for (const s of segs) seg(...s); if (extra) extra(ln, rr); }); };
-    // 10 — a black fine-liner, cap posted at the back
-    const pen = (px, py, a) => stick(px, py, a, [[0, 8, 4.6, 4.8, [30, 30, 34]], [8, 112, 4.6, 4.6, [24, 25, 30]], [112, 124, 4.6, 3.2, [28, 28, 32]], [124, 131, 1.6, 1.1, [170, 174, 180], 1.4], [131, 134, .6, .3, [30, 30, 30]]], 6, (ln) => {
-      x.fillStyle = "rgba(210,212,216,.85)"; x.font = `600 2.6px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("FINE  0.3  ARCHIVAL", 40, .2);
-      x.fillStyle = cylG(1.5, [180, 184, 190], 1.5); x.fillRect(4, -5.6, 42, 1.6); });
-    // 11 — a black permanent marker, the cap on, its clip on top
-    const marker = (px, py, a) => stick(px, py, a, [[0, 5, 5.2, 6, [36, 36, 38]], [5, 50, 6, 6, [26, 26, 28]], [50, 54, 6.4, 6.4, [40, 40, 42]], [54, 128, 6, 5.6, [28, 28, 30]], [128, 134, 5.6, 4.6, [36, 36, 38]]], 8, () => {
-      x.fillStyle = cylG(6, [196, 198, 200], 1.25); x.fillRect(66, -6, 46, 12);
-      x.fillStyle = "#18181a"; x.font = `800 5px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("PERMANENT", 70, .3);
-      x.fillStyle = cylG(1.8, [36, 36, 38], 1.8); x.beginPath(); x.roundRect(6, -2, 40, 4, 2); x.fill(); });
-    // 22 — a UV torch (365 nm): knurled aluminium, a black head, the lens's violet glass at the end
-    const torch = (px, py, a) => stick(px, py, a, [[0, 6, 10, 10.5, [40, 41, 45]], [6, 26, 10.5, 10.5, [52, 54, 58]], [26, 92, 11, 11, [46, 48, 52]], [92, 100, 11, 13, [40, 41, 45]], [100, 126, 13, 13, [36, 37, 41]], [126, 129, 13, 12.4, [80, 70, 140], 1.8]], 12, () => {
-      x.fillStyle = "rgba(0,0,0,.35)"; for (let u = 30; u < 88; u += 1.4) x.fillRect(u, -10.5, .5, 21);   // the knurl
-      x.fillStyle = "rgba(255,255,255,.08)"; for (let u = 30.6; u < 88; u += 1.4) x.fillRect(u, -10.5, .35, 21);
-      x.fillStyle = "#16161a"; x.beginPath(); x.ellipse(3, 0, 2.2, 5, 0, 0, TAU); x.fill();   // the tail switch
-      x.fillStyle = "rgba(220,224,230,.65)"; x.font = `600 2.6px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("UV 365nm", 104, 7); });
-    // a cotton swab: a birch stick, a tight cotton tip (stained if asked)
-    const swab = (sa, sb, a, stain) => inMM(sa, sb, a, () => { seg(0, 140, 1.1, 1.1, [214, 190, 150], 1.25);
-      for (const [u, c] of [[143, stain ? [196, 150, 112] : [246, 245, 240]], [-3, null]]) { if (!c) continue; x.fillStyle = cylG(2.7, c, 1.08); x.beginPath(); x.ellipse(u, 0, 7, 2.7, 0, 0, TAU); x.fill();
-        if (stain) { x.fillStyle = "rgba(140,70,30,.55)"; x.beginPath(); x.ellipse(u + 3, .4, 3.5, 2, 0, 0, TAU); x.fill(); } } });
+      drop(px, py, a, 6, P, 1, true);
+      inMM(px, py, a, () => { for (const s of segs) seg(...s);
+        x.fillStyle = "rgba(210,212,216,.85)"; x.font = `600 2.6px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("FINE  0.3  ARCHIVAL", 40, .2);
+        x.fillStyle = cylG(1.5, [180, 184, 190], 1.5); x.fillRect(4, -5.6, 42, 1.6); }); };
 
-    // 12 — a hand-held dosimeter (lore: made in 2131), the reading on its screen
-    const geiger = (px, py, a) => {
-      const GW = 120, GH = 68, P = () => x.roundRect(-GW / 2, -GH / 2, GW, GH, 11), gr = rng(241);
-      drop(px, py, a, 9, P);
+    // ---- 14: the sticky note. round 3 (owner: "a little bit more realistic"; text "nanites??" / "Ezekiel 25:17"): the
+    // paper's fibre and its uneven dye, the adhesive strip's faint sheen along the top, the free end curling up off the
+    // steel (lit where it turns toward the light, its shadow wider there), ballpoint handwriting
+    const sticky = (px, py, a) => {
+      const S2 = 76, cu = 9, P = () => { x.moveTo(-S2 / 2, -S2 / 2); x.lineTo(S2 / 2, -S2 / 2); x.lineTo(S2 / 2 + .4, S2 / 2 - 3); x.quadraticCurveTo(1, S2 / 2 + 1.2, -S2 / 2 - .4, S2 / 2 - 3.5); x.closePath(); }, sr = rng(281);
+      { const [sx, sy] = sdir(px, py); shade(() => inMM(px + sx * 3.2 * mm, py + sy * 3.2 * mm, a, () => x.rect(-S2 / 2 + 2, S2 / 2 - 26, S2 - 4, 26)), 3.6 * mm, .32); }
+      drop(px, py, a, .3, P, .9);
       inMM(px, py, a, () => {
-        let g = x.createLinearGradient(-GW / 2, -GH / 2, GW / 2, GH / 2); g.addColorStop(0, "#e1bc2a"); g.addColorStop(.6, "#c39d16"); g.addColorStop(1, "#9c7c0c"); x.fillStyle = g; x.beginPath(); P(); x.fill();
         x.save(); x.beginPath(); P(); x.clip();
-        for (let i = 0; i < 260; i++) { x.fillStyle = gr() < .55 ? `rgba(70,50,10,${gr() * .12})` : `rgba(255,250,210,${gr() * .1})`; x.beginPath(); x.arc(-GW / 2 + gr() * GW, -GH / 2 + gr() * GH, .2 + gr() * .7, 0, TAU); x.fill(); }
-        // rubber bumpers on the corners
-        x.fillStyle = "#26262a"; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.beginPath(); x.arc(u * GW / 2, v * GH / 2, 15, 0, TAU); x.fill(); }
+        x.drawImage(field(S2 + 2, S2 + 2, Math.max(.3, .8 / (mm * K)), (u, v) => { const m = fbm(u / 18, v / 18, 51, 3) * .035 + vn(u / .5, v / 2.2, 53) * .022 + vn(u / 1.6, v / .45, 54) * .015;
+          return [253 * (1 + m), 233 * (1 + m), 112 * (1 + m * 1.6)]; }), -S2 / 2 - 1, -S2 / 2 - 1, S2 + 2, S2 + 2);
+        // the adhesive strip: a hair darker, a faint gloss, a little lint caught on it
+        let g = x.createLinearGradient(0, -S2 / 2, 0, -S2 / 2 + 15); g.addColorStop(0, "rgba(150,120,10,.1)"); g.addColorStop(.85, "rgba(150,120,10,.06)"); g.addColorStop(1, "rgba(150,120,10,0)"); x.fillStyle = g; x.fillRect(-S2 / 2, -S2 / 2, S2, 15);
+        g = x.createLinearGradient(-S2 / 2, 0, S2 / 2, 0); g.addColorStop(.1, "rgba(255,255,240,0)"); g.addColorStop(.3, "rgba(255,255,240,.18)"); g.addColorStop(.45, "rgba(255,255,240,0)"); x.fillStyle = g; x.fillRect(-S2 / 2, -S2 / 2 + 1, S2, 12);
+        for (let i = 0; i < 9; i++) { const u = (sr() - .5) * S2 * .9, v = -S2 / 2 + 1 + sr() * 12, an = sr() * TAU, l = .8 + sr() * 2.2; x.strokeStyle = `rgba(60,55,40,${.15 + sr() * .2})`; x.lineWidth = .12; x.beginPath(); x.moveTo(u, v); x.lineTo(u + Math.cos(an) * l, v + Math.sin(an) * l); x.stroke(); }
+        // the cut edges of a pad are a little darker (the dye pools there)
+        x.strokeStyle = "rgba(200,160,20,.35)"; x.lineWidth = .9; x.strokeRect(-S2 / 2, -S2 / 2, S2, S2);
+        // the curl: the end rises in a smooth bend, facing the light more as it turns up, its rolled tip in shade
+        g = x.createLinearGradient(0, S2 / 2 - 26, 0, S2 / 2 + 1); g.addColorStop(0, "rgba(255,255,235,0)"); g.addColorStop(.55, "rgba(255,255,235,.22)"); g.addColorStop(.8, "rgba(255,255,235,.32)"); g.addColorStop(.93, "rgba(140,105,0,.08)"); g.addColorStop(1, "rgba(120,90,0,.3)");
+        x.fillStyle = g; x.fillRect(-S2 / 2 - 1, S2 / 2 - 26, S2 + 2, 28);
+        g = x.createLinearGradient(-S2 / 2, 0, S2 / 2, 0); g.addColorStop(0, "rgba(120,90,0,.12)"); g.addColorStop(.2, "rgba(120,90,0,0)"); g.addColorStop(.8, "rgba(120,90,0,0)"); g.addColorStop(1, "rgba(120,90,0,.1)"); x.fillStyle = g; x.fillRect(-S2 / 2, S2 / 2 - cu * 2.6, S2, cu * 2.6);
+        // ballpoint: "nanites??" (underlined, twice), "Ezekiel 25:17"; the second line a bit smaller, a bit quicker
+        const ink = "rgb(24,36,118)";
+        const e1 = script("nanites??", -S2 / 2 + 8, -S2 / 2 + 31, 10.5, ink, 291, .5);
+        x.save(); x.strokeStyle = ink; x.lineCap = "round"; x.globalAlpha = .8; x.lineWidth = .45; x.beginPath(); x.moveTo(-S2 / 2 + 7, -S2 / 2 + 35.5); x.quadraticCurveTo((e1 - S2 / 2) / 2, -S2 / 2 + 34.6, e1 + 1, -S2 / 2 + 35.8); x.stroke();
+        x.beginPath(); x.moveTo(-S2 / 2 + 10, -S2 / 2 + 37.6); x.quadraticCurveTo((e1 - S2 / 2) / 2 + 4, -S2 / 2 + 37, e1 - 3, -S2 / 2 + 38.2); x.stroke(); x.restore();
+        script("Ezekiel 25:17", -S2 / 2 + 7, -S2 / 2 + 55, 8.6, ink, 297, .45);
         x.restore();
-        rim(P, [-GW / 2, -GH / 2, GW, GH], 3.5, 2, "rgba(30,20,0,.6)", "rgba(255,250,220,.55)");
-        // the counter tube's window at the left end: a perforated steel grille
-        x.fillStyle = "#3a3b3f"; x.beginPath(); x.roundRect(-GW / 2 + 9, -18, 20, 36, 3); x.fill();
-        x.fillStyle = "#0c0c0e"; for (let u = 0; u < 4; u++) for (let v = 0; v < 8; v++) { x.beginPath(); x.arc(-GW / 2 + 13.5 + u * 3.8, -13.4 + v * 3.8, 1.1, 0, TAU); x.fill(); }
-        x.fillStyle = "#e6e2d0"; x.font = `700 2.6px "Chakra Petch", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("β γ", -GW / 2 + 19, 22.5);
-        // the screen: a recessed LCD
-        x.fillStyle = "#1c1d20"; x.beginPath(); x.roundRect(-22, -24, 58, 32, 3); x.fill();
-        g = x.createLinearGradient(-19, -21, 33, 5); g.addColorStop(0, "#a9b49a"); g.addColorStop(1, "#8b977d"); x.fillStyle = g; x.fillRect(-19, -21, 52, 26);
-        x.fillStyle = "rgba(20,26,18,.88)"; x.font = `600 13px "Chakra Petch", monospace`; x.textAlign = "right"; x.textBaseline = "alphabetic"; x.fillText("0.31", 22, -4.5);
-        x.font = `600 3.6px "Chakra Petch", monospace`; x.textAlign = "left"; x.fillText("µSv/h", 23.5, -4.6); x.fillText("γ", -16.5, -15.6);
-        for (let i = 0; i < 18; i++) x.fillRect(-16 + i * 2.6, -.5 + (i > 4 ? 0 : 0), 1.6, i < 4 ? 2.6 : 1); x.fillText("2131  CAL", -16, 3.8);
-        g = x.createLinearGradient(-19, -21, 0, 5); g.addColorStop(0, "rgba(255,255,255,.25)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-19, -21, 52, 26);
-        // three buttons and the maker's plate
-        for (let i = 0; i < 3; i++) { const u = -14 + i * 15; x.fillStyle = "#1d1e21"; x.beginPath(); x.arc(u, 19, 4.4, 0, TAU); x.fill(); g = x.createRadialGradient(u - 1.2, 17.8, .3, u, 19, 4); g.addColorStop(0, "#6a6c72"); g.addColorStop(1, "#2a2b2f"); x.fillStyle = g; x.beginPath(); x.arc(u, 19, 3.6, 0, TAU); x.fill(); }
-        x.fillStyle = "#2a2418"; x.font = `700 3.2px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("DOSE-RATE  RD-9", -19, 29.4);
-        x.font = `600 2.4px "Chakra Petch", sans-serif`; x.textAlign = "right"; x.fillText("MFD 2131  ·  NO. 00417", 46, 29.4);
-        // the speaker holes on the right end, a lanyard eye
-        x.fillStyle = "rgba(20,16,4,.75)"; for (let v = 0; v < 6; v++) for (let u = 0; u < 2; u++) { x.beginPath(); x.arc(GW / 2 - 15 + u * 4, -12 + v * 4.4, .9, 0, TAU); x.fill(); }
-        // scuffs: it's been dropped
-        for (let i = 0; i < 14; i++) { const u = (gr() - .5) * GW * .9, v = (gr() - .5) * GH * .9; x.strokeStyle = `rgba(255,250,230,${.15 + gr() * .25})`; x.lineWidth = .3; x.beginPath(); x.moveTo(u, v); x.lineTo(u + (gr() - .5) * 8, v + (gr() - .5) * 3); x.stroke(); }
+        // the edge: the lit sides crisp and pale, the far sides a hair of shade
+        x.lineWidth = Math.max(.2, hp); x.strokeStyle = "rgba(255,255,230,.7)"; x.beginPath(); x.moveTo(-S2 / 2, S2 / 2 - 3.5); x.lineTo(-S2 / 2, -S2 / 2); x.lineTo(S2 / 2, -S2 / 2); x.stroke();
       }); };
 
-    // 13 — a takeaway coffee, lid on, and the ring an earlier cup left on the steel
-    const ring = (cx, cy, r) => { x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); const cr = rng(263);
-      for (let i = 0; i < 70; i++) { const t0 = i / 70 * TAU, t1 = t0 + TAU / 70 + .02, ww = (.4 + cr() * 1.2) * mm, al = .08 + cr() * .14; if (i > 52 && i < 61) continue;
-        x.strokeStyle = `rgba(92,52,22,${al})`; x.lineWidth = ww; x.beginPath(); x.arc(cx, cy, r + (cr() - .5) * .6 * mm, t0, t1); x.stroke(); }
-      const g = x.createRadialGradient(cx, cy, r * .2, cx, cy, r); g.addColorStop(0, "rgba(110,70,30,0)"); g.addColorStop(.85, "rgba(110,70,30,.03)"); g.addColorStop(1, "rgba(110,70,30,.08)"); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); x.restore(); };
-    const cup = (px, py, a) => {
-      const R = 45, P = () => x.arc(0, 0, R, 0, TAU);
-      { const [sx, sy] = sdir(px, py); shade(() => inMM(px + sx * 30 * mm, py + sy * 30 * mm, a, () => x.ellipse(0, 0, R * .96, R * .92, 0, 0, TAU)), 14 * mm, .32); }
-      drop(px, py, a, 1, P, .8);
-      inMM(px, py, a, () => {
-        let g = x.createRadialGradient(-12, -14, 4, 0, 0, R); g.addColorStop(0, "#fbfbf8"); g.addColorStop(.75, "#e8e7e2"); g.addColorStop(1, "#c9c8c2"); x.fillStyle = g; x.beginPath(); P(); x.fill();
-        // the lid's rings: a raised rim, a recessed channel, the domed middle
-        const band = (r0, r1, a0, a1) => { const g2 = x.createLinearGradient(-R, -R, R, R); g2.addColorStop(0, `rgba(255,255,255,${a0})`); g2.addColorStop(1, `rgba(60,58,52,${a1})`); x.strokeStyle = g2; x.lineWidth = r1 - r0; x.beginPath(); x.arc(0, 0, (r0 + r1) / 2, 0, TAU); x.stroke(); };
-        band(42, 45, .9, .45); band(39.5, 42, 0, .0); { const g2 = x.createLinearGradient(-R, -R, R, R); g2.addColorStop(0, "rgba(60,58,52,.35)"); g2.addColorStop(1, "rgba(255,255,255,.7)"); x.strokeStyle = g2; x.lineWidth = 1.6; x.beginPath(); x.arc(0, 0, 40, 0, TAU); x.stroke(); }
-        band(30, 32, .7, .35);
-        // the sip hole and its raised spout, a drip run back from it
-        x.save(); x.rotate(-2.3); x.fillStyle = "#efeee9"; x.beginPath(); x.roundRect(23, -9, 15, 18, 6); x.fill(); x.strokeStyle = "rgba(80,78,70,.35)"; x.lineWidth = .5; x.stroke();
-        x.fillStyle = "#1d1410"; x.beginPath(); x.ellipse(32, 0, 2.2, 6, 0, 0, TAU); x.fill(); x.fillStyle = "rgba(110,60,25,.45)"; x.beginPath(); x.ellipse(28.5, 1, 3.5, 1.8, .2, 0, TAU); x.fill(); x.restore();
-        x.fillStyle = "rgba(80,78,70,.4)"; x.font = `700 3.4px "Inter Tight", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("CAUTION  HOT", 0, 12);
-      }); };
-
-    // 14 — a sticky note, ballpoint, its free end curling up off the steel
-    const sticky = (px, py, a, lines) => {
-      const S2 = 76, P = () => { x.moveTo(-S2 / 2, -S2 / 2); x.lineTo(S2 / 2, -S2 / 2); x.lineTo(S2 / 2 + .6, S2 / 2 - 2); x.quadraticCurveTo(0, S2 / 2 + 2.5, -S2 / 2 - .6, S2 / 2 - 2); x.closePath(); };
-      { const [sx, sy] = sdir(px, py); shade(() => inMM(px + sx * 2.5 * mm, py + sy * 2.5 * mm, a, () => x.rect(-S2 / 2, 0, S2, S2 / 2)), 3 * mm, .3); }
-      drop(px, py, a, .5, P, .8);
-      inMM(px, py, a, () => {
-        const g = x.createLinearGradient(0, -S2 / 2, 0, S2 / 2); g.addColorStop(0, "#f3df55"); g.addColorStop(.18, "#f8e664"); g.addColorStop(.75, "#fbec78"); g.addColorStop(.95, "#fff3a0"); g.addColorStop(1, "#d9c43f");
-        x.fillStyle = g; x.beginPath(); P(); x.fill();
-        x.fillStyle = "rgba(160,130,20,.1)"; x.fillRect(-S2 / 2, -S2 / 2, S2, 14);   // the glue strip reads a touch darker
-        lines.forEach((t, i) => hand(t, -S2 / 2 + 5, -S2 / 2 + 22 + i * 9.5, 6, "rgba(22,40,130,.85)", 280 + i));
-      }); };
-
-    // 15 — a scalpel: a No. 3 handle and a No. 10 blade, lying flat
+    // ---- 15: the scalpel. round 3 (owner: "as realistic as possible", the X-Acto's metal): a No. 3 handle, flat stainless
+    // with chamfered edges, brushed along its length, a ribbed finger grip, the bayonet fitting at the front; a No. 10
+    // carbon-steel blade on it, its curved edge ground to a bright bevel, the fitting showing through its slot
     const scalpel = (px, py, a) => {
-      const hdl = () => { x.moveTo(0, -3.6); x.lineTo(84, -4.4); x.lineTo(118, -3.4); x.lineTo(124, -2.4); x.lineTo(124, 2.4); x.lineTo(118, 3.4); x.lineTo(84, 4.4); x.lineTo(0, 3.6); x.arc(0, 0, 3.6, Math.PI / 2, Math.PI * 1.5); };
-      const bld = () => { x.moveTo(119, -2.6); x.lineTo(150, -3.6); x.quadraticCurveTo(160, -3.8, 168, -2.2); x.quadraticCurveTo(160, 7.6, 142, 5.6); x.lineTo(124, 3.4); x.lineTo(119, 2.6); x.closePath(); };
-      drop(px, py, a, 1.6, () => { hdl(); bld(); });
+      const hdl = () => { x.moveTo(3, -4.3); x.lineTo(70, -4.6); x.lineTo(96, -3.9); x.lineTo(104, -2.6); x.lineTo(104, 2.6); x.lineTo(96, 3.9); x.lineTo(70, 4.6); x.lineTo(3, 4.3); x.quadraticCurveTo(0, 4.3, 0, 1.3); x.lineTo(0, -1.3); x.quadraticCurveTo(0, -4.3, 3, -4.3); x.closePath(); };
+      const tng = () => { x.moveTo(103, -2.3); x.lineTo(125, -2); x.quadraticCurveTo(127, -2, 127, -.8); x.lineTo(127, .8); x.quadraticCurveTo(127, 2, 125, 2); x.lineTo(103, 2.3); x.closePath(); };
+      const bld = () => { x.moveTo(108, -3.1); x.lineTo(130, -3.6); x.lineTo(151, -3.7); x.quadraticCurveTo(160, -3.6, 165, -2.4); x.quadraticCurveTo(158, 6.4, 141, 5.4); x.lineTo(126, 3.4); x.lineTo(108, 3.1); x.closePath(); };
+      const edge = () => { x.moveTo(165, -2.4); x.quadraticCurveTo(158, 6.4, 141, 5.4); x.lineTo(127, 3.5); };
+      drop(px, py, a, 1.4, () => { hdl(); tng(); bld(); });
       inMM(px, py, a, () => {
-        x.fillStyle = cylG(4.4, [170, 175, 182], 1.4); x.beginPath(); hdl(); x.fill();
-        x.fillStyle = "rgba(30,34,40,.35)"; for (let u = 14; u < 64; u += 2.2) x.fillRect(u, -3.4, .8, 6.8);   // the ribbed grip
-        x.fillStyle = "rgba(255,255,255,.3)"; for (let u = 14.9; u < 64; u += 2.2) x.fillRect(u, -3.4, .4, 6.8);
-        x.fillStyle = "rgba(30,34,40,.6)"; x.font = `600 2.6px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("3", 74, .2);
-        x.fillStyle = "#b8bcc0"; x.beginPath(); bld(); x.fill();
-        x.save(); x.beginPath(); bld(); x.clip();
-        const g = x.createLinearGradient(0, -4, 0, 7); g.addColorStop(0, "#d6d9dc"); g.addColorStop(.5, "#a3a8ae"); g.addColorStop(1, "#7b8087"); x.fillStyle = g; x.fillRect(118, -5, 52, 13);
-        x.strokeStyle = "rgba(255,255,255,.75)"; x.lineWidth = 1.4; x.beginPath(); x.moveTo(168, -2.2); x.quadraticCurveTo(160, 6.3, 142, 4.3); x.lineTo(126, 2.4); x.stroke();   // the ground edge
-        x.fillStyle = "rgba(40,44,50,.5)"; x.beginPath(); x.roundRect(125, -1.2, 14, 2.4, 1.2); x.fill();   // the slot
-        x.fillStyle = "rgba(40,44,50,.6)"; x.font = `700 2.2px "Chakra Petch", sans-serif`; x.fillText("10", 145, -.6);
+        // the handle: a flat bar, its edges chamfered (hard white on the lit side, dark on the far side)
+        x.save(); x.beginPath(); hdl(); x.clip();
+        x.fillStyle = metal(-4.6, 4.6, [[0, "#1f2226"], [.07, "#9298a0"], [.13, "#ffffff"], [.2, "#c3c8ce"], [.5, "#aab0b7"], [.8, "#959ba2"], [.87, "#5d6269"], [.94, "#2b2e33"], [1, "#131417"]]); x.fillRect(-1, -5, 106, 10);
+        brushed(0, 104, -4.2, 4.2, 140, 761);
+        // the ribs: a run of crisp transverse grooves for the fingers, each with its lit and its shaded wall
+        for (let u = 58; u < 90; u += 1.25) { x.fillStyle = "rgba(15,16,20,.55)"; x.fillRect(u, -5, .42, 10); x.fillStyle = "rgba(255,255,255,.55)"; x.fillRect(u + .45, -5, .25, 10); }
+        x.fillStyle = "rgba(0,0,0,.22)"; x.fillRect(57.6, -5, .5, 10); x.fillRect(90, -5, .5, 10);
+        // stamped: the size and the steel
+        x.fillStyle = "rgba(30,34,40,.55)"; x.font = `700 3.2px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("3", 46, .3);
+        x.font = `600 1.7px "Chakra Petch", sans-serif`; x.fillText("STAINLESS", 18, .2);
         x.restore();
+        // the bayonet fitting: a narrower polished tongue with its two locating grooves
+        x.fillStyle = metal(-2.3, 2.3, [[0, "#30343a"], [.2, "#f2f4f6"], [.45, "#b2b8be"], [.8, "#6b7178"], [1, "#24272b"]]); x.beginPath(); tng(); x.fill();
+        x.fillStyle = "rgba(20,22,26,.6)"; x.fillRect(106, -1.15, 19, .35); x.fillRect(106, .8, 19, .35);
+        // the blade: carbon steel, duller and a touch warmer than the handle
+        x.save(); x.beginPath(); bld(); x.clip();
+        x.fillStyle = metal(-4, 6.5, [[0, "#3a3d41"], [.1, "#c5c8cb"], [.3, "#9fa3a7"], [.7, "#878b90"], [1, "#55595e"]]); x.fillRect(106, -5, 62, 13);
+        brushed(108, 166, -4, 6, 60, 763, .8);
+        // the ground bevel along the curved edge: bright, polished, with a crisp line where it meets the flat
+        x.save(); x.beginPath(); x.moveTo(166, -3); x.quadraticCurveTo(158, 6.4, 141, 5.4); x.lineTo(127, 3.5); x.lineTo(127, .9); x.lineTo(141, 2.4); x.quadraticCurveTo(154, 3, 161, -3.2); x.closePath(); x.clip();
+        x.fillStyle = metal(-3, 6, [[0, "#ffffff"], [.5, "#e3e6e9"], [1, "#c4c8cc"]]); x.fillRect(120, -4, 48, 11);
+        for (let u = 126; u < 166; u += .7) { x.fillStyle = "rgba(90,95,102,.18)"; x.fillRect(u, -4, .2, 11); }   // the grinding lines across the bevel
+        x.restore();
+        x.lineWidth = .3; x.strokeStyle = "rgba(60,64,70,.65)"; x.beginPath(); x.moveTo(127, .9); x.lineTo(141, 2.4); x.quadraticCurveTo(154, 3, 161, -3.2); x.stroke();
+        // the slot: the tongue showing through it
+        x.fillStyle = "rgba(25,27,31,.8)"; x.beginPath(); x.roundRect(112, -1.5, 15, 3, 1.5); x.fill();
+        x.fillStyle = metal(-1.1, 1.1, [[0, "#6b7178"], [.4, "#e8ebee"], [1, "#7b8188"]]); x.beginPath(); x.roundRect(112.6, -.95, 13.8, 1.9, .95); x.fill();
+        x.fillStyle = "rgba(40,44,50,.55)"; x.font = `700 1.8px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("10", 133, -1.4);
+        x.restore();
+        // crisp: the outlines, and the edge itself as a hairline of light
+        x.lineWidth = Math.max(.22, hp * .9); x.strokeStyle = "rgba(0,0,0,.5)"; x.beginPath(); hdl(); x.stroke(); x.beginPath(); bld(); x.stroke();
+        x.strokeStyle = "rgba(255,255,255,.95)"; x.lineWidth = Math.max(.2, hp * .8); x.beginPath(); edge(); x.stroke();
       }); };
 
-    // 16 — a 300 mm stainless rule
-    const rule = (px, py, a) => {
-      const RL = 300, RW = 25, P = () => x.roundRect(0, -RW / 2, RL, RW, 1.5);
-      drop(px, py, a, .8, P);
+    // ---- 16: a 300 mm stainless rule
+    const rule = (px, py, a, RL = 300, flat = false) => {
+      const RW = 25, P = () => x.roundRect(0, -RW / 2, RL, RW, 1.5);
+      if (!flat) drop(px, py, a, .8, P, 1, true);
       inMM(px, py, a, () => {
-        let g = x.createLinearGradient(0, -RW / 2, 0, RW / 2); g.addColorStop(0, "#d9dde1"); g.addColorStop(.5, "#b7bcc1"); g.addColorStop(1, "#9ba0a6"); x.fillStyle = g; x.beginPath(); P(); x.fill();
-        const rr = rng(271); x.save(); x.beginPath(); P(); x.clip();
-        for (let i = 0; i < 160; i++) { x.fillStyle = rr() < .5 ? `rgba(255,255,255,${.1 + rr() * .2})` : `rgba(40,44,50,${.05 + rr() * .1})`; x.fillRect(rr() * RL, -RW / 2 + rr() * RW, 10 + rr() * 60, .12 + rr() * .1); }
-        x.restore();
+        x.fillStyle = metal(-RW / 2, RW / 2, [[0, "#e6e9ec"], [.04, "#ffffff"], [.1, "#d3d7db"], [.5, "#b7bcc1"], [.94, "#9ba0a6"], [1, "#5d6268"]]); x.beginPath(); P(); x.fill();
+        x.save(); x.beginPath(); P(); x.clip(); brushed(0, RL, -RW / 2, RW / 2, 220, 271); x.restore();
         x.fillStyle = "rgba(20,22,26,.85)";
         for (let i = 1; i < RL; i++) { const l = i % 10 === 0 ? 6 : i % 5 === 0 ? 4.2 : 2.6; x.fillRect(i - .13, -RW / 2, .26, l); if (i % 2 === 0 || i % 10 === 0) x.fillRect(i - .13, RW / 2 - l * .7, .26, l * .7); }
         x.font = `600 3.2px "Inter Tight", sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-        for (let i = 1; i < 30; i++) x.fillText(String(i), i * 10, -RW / 2 + 8.4);
+        for (let i = 1; i < RL / 10; i++) x.fillText(String(i), i * 10, -RW / 2 + 8.4);
         x.font = `600 2.4px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.fillText("STAINLESS  ·  HARDENED", 8, 4.2);
         x.fillStyle = "#3a3e44"; x.beginPath(); x.arc(RL - 7, 4, 2.4, 0, TAU); x.fill();
-        x.lineWidth = .4; x.strokeStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.moveTo(0, -RW / 2 + .2); x.lineTo(RL, -RW / 2 + .2); x.stroke();
+        x.lineWidth = .4; x.strokeStyle = "rgba(255,255,255,.9)"; x.beginPath(); x.moveTo(0, -RW / 2 + .2); x.lineTo(RL, -RW / 2 + .2); x.stroke();
         x.strokeStyle = "rgba(30,34,40,.6)"; x.beginPath(); x.moveTo(0, RW / 2 - .2); x.lineTo(RL, RW / 2 - .2); x.stroke();
       }); };
 
-    // 17 — a roll of red evidence tape, a length pulled off and stuck down
-    const tape = (px, py, a) => {
-      const RO = 40, RI = 19, TW2 = 38, P = () => { x.arc(0, 0, RO, 0, TAU); x.moveTo(RI - 2.5, 0); x.arc(0, 0, RI - 2.5, 0, TAU, true); };
-      // the tail first: it leaves the roll's bottom tangentially, lies flat on the steel
-      const tail = () => x.rect(-4, RO - 1, 90, TW2 * .0 + 1.2);
-      const tl = () => { x.moveTo(-6, RO - .6); x.lineTo(58, RO + 1.4); for (let k = 1; k < 10; k++) x.lineTo(58 + (k % 2 ? 2.6 : 0) + k * .33, RO + 1.4 + k * TW2 / 10); x.lineTo(61, RO + 1.4 + TW2); x.lineTo(-2, RO + TW2 - 1); x.closePath(); };
-      drop(px, py, a, .3, tl, .8);
-      inMM(px, py, a, () => { x.fillStyle = "#c8191f"; x.beginPath(); tl(); x.fill();
-        x.save(); x.beginPath(); tl(); x.clip(); x.translate(0, RO + 1 + TW2 / 2); x.rotate(.03);
-        x.fillStyle = "#fff"; x.font = `800 8px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("EVIDENCE", 2, -6); x.font = `600 3.4px "Inter Tight", sans-serif`; x.fillText("DO NOT TAMPER · SEALED BY ______", 2, 4.5);
-        x.fillStyle = "rgba(255,255,255,.95)"; x.fillRect(-10, -TW2 / 2 + 2, 100, .6); x.fillRect(-10, TW2 / 2 - 2.8, 100, .6);
-        x.restore();
-        const gt = x.createLinearGradient(0, RO, 30, RO + TW2); gt.addColorStop(0, "rgba(255,255,255,.22)"); gt.addColorStop(.4, "rgba(255,255,255,.04)"); gt.addColorStop(1, "rgba(60,0,0,.12)"); x.fillStyle = gt; x.beginPath(); tl(); x.fill(); });
-      drop(px, py, a, TW2, P, .9);
-      inMM(px, py, a, () => {
-        let g = x.createRadialGradient(-10, -12, 4, 0, 0, RO); g.addColorStop(0, "#d83a3c"); g.addColorStop(1, "#9d1015"); x.fillStyle = g; x.beginPath(); P(); x.fill("evenodd");
-        x.lineWidth = .18; for (let r = RI + 1; r < RO; r += .55 + Math.random() * 0) { x.strokeStyle = `rgba(${(r * 7) % 3 < 1 ? "255,200,200,.12" : "60,0,0,.18"})`; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); }
-        // the card core
-        g = x.createLinearGradient(-RI, -RI, RI, RI); g.addColorStop(0, "#c9a678"); g.addColorStop(1, "#8a6a40"); x.strokeStyle = g; x.lineWidth = 2.5; x.beginPath(); x.arc(0, 0, RI - 1.25, 0, TAU); x.stroke();
-        g = x.createLinearGradient(-RI, -RI, RI, RI); g.addColorStop(0, "rgba(0,0,0,.45)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.beginPath(); x.arc(0, 0, RI - 2.5, 0, TAU); x.fill();
-        x.strokeStyle = "rgba(255,230,230,.5)"; x.lineWidth = .6; x.beginPath(); x.arc(0, 0, RO - .3, Math.PI * .95, Math.PI * 1.7); x.stroke();
-        x.strokeStyle = "rgba(40,0,0,.6)"; x.beginPath(); x.arc(0, 0, RO - .3, -.2, Math.PI * .7); x.stroke();
-      }); };
-
-    // 18 — sample vials in a small rack (caps from above), one lying out of it
-    const vials = (px, py, a) => {
-      const RW2 = 112, RH = 22, P = () => x.roundRect(-RW2 / 2, -RH / 2, RW2, RH, 2), caps = [[200, 40, 40], [40, 90, 190], null, [40, 150, 80], [230, 180, 40], null];
-      drop(px, py, a, 22, P);
-      inMM(px, py, a, () => {
-        let g = x.createLinearGradient(0, -RH / 2, 0, RH / 2); g.addColorStop(0, "#f3f3f0"); g.addColorStop(1, "#cfcfca"); x.fillStyle = g; x.beginPath(); P(); x.fill();
-        rim(P, [-RW2 / 2, -RH / 2, RW2, RH], 1.6, .8, "rgba(40,40,40,.45)", "rgba(255,255,255,.8)");
-        caps.forEach((c, i) => { const u = -RW2 / 2 + 10 + i * 18.4;
-          if (!c) { g = x.createRadialGradient(u - 2, -2, 1, u, 0, 7); g.addColorStop(0, "#151617"); g.addColorStop(1, "#5a5b5d"); x.fillStyle = g; x.beginPath(); x.arc(u, 0, 7, 0, TAU); x.fill(); return; }
-          lift(4, .45, () => { x.fillStyle = rgb(c, 1); x.beginPath(); x.arc(u, 0, 7.2, 0, TAU); x.fill(); });
-          g = x.createRadialGradient(u - 2.6, -2.8, .5, u, 0, 7.2); g.addColorStop(0, rgb(c, 1.5)); g.addColorStop(.6, rgb(c, 1)); g.addColorStop(1, rgb(c, .6)); x.fillStyle = g; x.beginPath(); x.arc(u, 0, 7.2, 0, TAU); x.fill();
-          x.strokeStyle = rgb(c, .55); x.lineWidth = .35; for (let k = 0; k < 28; k++) { const t = k / 28 * TAU; x.beginPath(); x.moveTo(u + Math.cos(t) * 6.2, Math.sin(t) * 6.2); x.lineTo(u + Math.cos(t) * 7.1, Math.sin(t) * 7.1); x.stroke(); }
-          x.strokeStyle = rgb(c, 1.25); x.lineWidth = .5; x.beginPath(); x.arc(u, 0, 4.6, 0, TAU); x.stroke(); });
-        x.fillStyle = "rgba(60,60,60,.7)"; x.font = `600 2.4px "Chakra Petch", sans-serif`; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("02-A  02-B  ·  02-D  02-E", -RW2 / 2 + 3, RH / 2 - 1.6);
-      }); };
-    const vial = (px, py, a, c) => {   // glass, on its side: clear walls, a label, the cap
+    // ---- 18b: a sample vial on its side: clear walls, a label, the cap
+    const vial = (px, py, a, c) => {
       const P = () => { x.roundRect(0, -6, 46, 12, [3, 0, 0, 3]); x.rect(46, -6.6, 11, 13.2); };
-      drop(px, py, a, 6, P, .6);
+      drop(px, py, a, 6, P, .6, true);
       inMM(px, py, a, () => {
         x.fillStyle = "rgba(220,235,240,.18)"; x.beginPath(); x.roundRect(0, -6, 46, 12, [3, 0, 0, 3]); x.fill();
         x.fillStyle = "rgba(255,255,255,.75)"; x.fillRect(2, -4.6, 42, .8); x.fillStyle = "rgba(255,255,255,.35)"; x.fillRect(2, 3.6, 42, .5);
@@ -3349,134 +3287,99 @@ window.GCACHE = (() => {
         x.fillStyle = cylG(6.6, c, 1.5); x.fillRect(46, -6.6, 11, 13.2); x.fillStyle = "rgba(0,0,0,.25)"; for (let u = 47; u < 57; u += 1) x.fillRect(u, -6.6, .35, 13.2);
       }); };
 
-    // 19 — a glass petri dish, lid slightly off, a torn fragment in it, the lid labelled in marker
+    // ---- 19: a glass petri dish, lid slightly off, holding the fragment cut out of the letter (PAC3D's own pixels, so
+    // it's the shape missing from the sheet's top edge, with the pecks it took with it), an evidence label on the lid
     const petri = (px, py, a) => {
-      const R = 45, pr = rng(331);
+      const R = 45, FR = window.PAC_FRAG;
       { const [sx, sy] = sdir(px, py); shade(() => inMM(px + sx * 4 * mm, py + sy * 4 * mm, a, () => { x.arc(0, 0, R + 1.5, 0, TAU); x.moveTo(R - 3, 0); x.arc(0, 0, R - 3, 0, TAU, true); }), 2 * mm, .28); }
       inMM(px, py, a, () => {
-        // the fragment, lying in the bottom dish
-        const fr = [[-16, -14], [2, -19], [14, -11], [19, 4], [9, 15], [-6, 17], [-11, 9], [-20, 3]].map(([u, v]) => [u + (pr() - .5) * 5, v + (pr() - .5) * 5]);
-        lift(.6, .4, () => { x.fillStyle = "#d9c29c"; x.beginPath(); fr.forEach((q, i) => x[i ? "lineTo" : "moveTo"](q[0], q[1])); x.closePath(); x.fill(); });
-        x.save(); x.beginPath(); fr.forEach((q, i) => x[i ? "lineTo" : "moveTo"](q[0], q[1])); x.closePath(); x.clip();
-        crease(-18, -4, 16, 6, 2, "rgba(110,80,40,.35)", "rgba(255,250,235,.5)", .5);
-        for (let i = 0; i < 9; i++) { x.fillStyle = "rgba(60,34,18,.8)"; x.beginPath(); x.arc(-8 + i * 2.2 + (pr() - .5), -8 + i * 1.6 + (pr() - .5), .9 + pr() * .5, 0, TAU); x.fill(); }
-        x.restore();
+        // the dish's floor: the steel seen through glass, a touch cooler and lighter
+        x.fillStyle = "rgba(220,235,242,.07)"; x.beginPath(); x.arc(0, 0, R - 1.5, 0, TAU); x.fill();
+        if (FR) { const fw = FR.img.width / FR.ppm, fh = FR.img.height / FR.ppm;
+          // the texture is the paper's own colour before the room's warm light: tinted as the letter looks on the bench
+          if (!FR.lit) { const t = document.createElement("canvas"), tg = t.getContext("2d"); t.width = FR.img.width; t.height = FR.img.height;
+            tg.drawImage(FR.img, 0, 0); tg.globalCompositeOperation = "multiply"; const lg = tg.createLinearGradient(0, 0, t.width, t.height); lg.addColorStop(0, "rgb(246,226,196)"); lg.addColorStop(1, "rgb(214,190,156)");
+            tg.fillStyle = lg; tg.fillRect(0, 0, t.width, t.height); tg.globalCompositeOperation = "destination-in"; tg.drawImage(FR.img, 0, 0); FR.lit = t; }
+          x.save(); x.translate(-6, 2); x.rotate(.75);
+          // it lies a hair off the glass (paper isn't flat): a soft shadow, then the piece
+          lift(.7, .45, () => x.drawImage(FR.lit, -fw / 2, -fh / 2, fw, fh));
+          x.drawImage(FR.lit, -fw / 2, -fh / 2, fw, fh);
+          x.restore(); }
         // the glass: the bottom dish's wall, then the lid, offset; each wall bright toward the light, a dark line opposite
         const wall = (cx, cy, r, w) => { let g = x.createLinearGradient(cx - r, cy - r, cx + r, cy + r); g.addColorStop(0, "rgba(255,255,255,.7)"); g.addColorStop(.45, "rgba(220,235,240,.15)"); g.addColorStop(1, "rgba(30,40,50,.45)");
           x.strokeStyle = g; x.lineWidth = w; x.beginPath(); x.arc(cx, cy, r - w / 2, 0, TAU); x.stroke();
           x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = .3; x.beginPath(); x.arc(cx, cy, r - w - .3, Math.PI * .1, Math.PI * .7); x.stroke();
           x.strokeStyle = "rgba(20,30,40,.35)"; x.beginPath(); x.arc(cx, cy, r - .2, Math.PI * 1.1, Math.PI * 1.6); x.stroke(); };
         wall(0, 0, R - 1.5, 1.6);
-        x.fillStyle = "rgba(225,238,242,.1)"; x.beginPath(); x.arc(3, -2.5, R, 0, TAU); x.fill();
+        x.fillStyle = "rgba(225,238,242,.08)"; x.beginPath(); x.arc(3, -2.5, R, 0, TAU); x.fill();
         wall(3, -2.5, R, 2);
-        const g = x.createLinearGradient(-R, -R, R, R); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.3, "rgba(255,255,255,.14)"); g.addColorStop(.36, "rgba(255,255,255,0)"); x.fillStyle = g; x.beginPath(); x.arc(3, -2.5, R - 2, 0, TAU); x.fill();
-        hand("2133-02", 6, -24, 6.4, "rgba(16,16,22,.85)", 340, 600); hand("frag. A", 12, -16, 5.4, "rgba(16,16,22,.85)", 341, 600);
+        const g = x.createLinearGradient(-R, -R, R, R); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.3, "rgba(255,255,255,.13)"); g.addColorStop(.36, "rgba(255,255,255,0)"); x.fillStyle = g; x.beginPath(); x.arc(3, -2.5, R - 2, 0, TAU); x.fill();
+        // the evidence label on the lid: a white printed sticker, red band, the item number written in
+        x.save(); x.translate(16, 22); x.rotate(-.42);
+        lift(.15, .25, () => { x.fillStyle = "#f6f5f0"; x.beginPath(); x.roundRect(-13, -6, 26, 12, 1); x.fill(); });
+        x.fillStyle = "#c41a20"; x.beginPath(); x.roundRect(-13, -6, 26, 3.6, [1, 1, 0, 0]); x.fill();
+        x.fillStyle = "#fff"; x.font = `800 2.5px "Inter Tight", Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("EVIDENCE", 0, -4.1);
+        x.fillStyle = "#c41a20"; x.font = `600 1.5px "Inter Tight", Arial, sans-serif`; x.textAlign = "left"; x.fillText("ITEM", -11.5, -.2); x.fillText("CASE", -11.5, 3.9);
+        x.fillRect(-7.6, .7, 19, .15); x.fillRect(-7.6, 4.6, 19, .15);
+        script("02-A", -6.4, .5, 3.6, "rgb(18,18,24)", 401, .32); hand("2133-02", -6.6, 4.4, 2.6, "rgba(18,18,24,.85)", 402);
+        x.restore();
       }); };
 
-    // 20 — a stainless kidney dish with swabs in it, one tip stained rust
-    const kidney = (px, py, a) => {
-      const KW = 85, KH = 41, kp = (s) => { for (let i = 0; i <= 64; i++) { const t = i / 64 * TAU, c = Math.cos(t), sn = Math.sin(t); let v = KH * sn; if (sn < 0) v *= 1 - .55 * Math.exp(-c * c / .1);
-        x[i ? "lineTo" : "moveTo"](KW * c * s, v * s + (1 - s) * 4); } x.closePath(); };
-      drop(px, py, a, 6, () => kp(1));
-      inMM(px, py, a, () => {
-        let g = x.createLinearGradient(-KW, -KH, KW, KH); g.addColorStop(0, "#e9ecef"); g.addColorStop(.5, "#aab0b6"); g.addColorStop(1, "#7b8188"); x.fillStyle = g; x.beginPath(); kp(1); x.fill();
-        // the bowl: the inside wall falls away (dark toward the light, lit on the far side), a flat, brushed bottom
-        g = x.createLinearGradient(-KW, -KH, KW, KH); g.addColorStop(0, "#5f656c"); g.addColorStop(.5, "#9aa1a8"); g.addColorStop(1, "#dfe3e6"); x.fillStyle = g; x.beginPath(); kp(.86); x.fill();
-        g = x.createLinearGradient(-KW, -KH, KW, KH); g.addColorStop(0, "#9ea4ab"); g.addColorStop(1, "#c4c9ce"); x.fillStyle = g; x.beginPath(); kp(.66); x.fill();
-        x.save(); x.beginPath(); kp(.66); x.clip(); const kr = rng(353); for (let i = 0; i < 80; i++) { x.fillStyle = kr() < .5 ? "rgba(255,255,255,.12)" : "rgba(40,44,50,.08)"; x.fillRect(-KW + kr() * 2 * KW, -KH + kr() * 2 * KH, 8 + kr() * 30, .15); }
-        g = x.createRadialGradient(-20, -6, 2, -20, -6, 30); g.addColorStop(0, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-KW, -KH, 2 * KW, 2 * KH); x.restore();
-        x.lineWidth = .5; x.strokeStyle = "rgba(255,255,255,.8)"; x.beginPath(); kp(.995); x.stroke(); x.strokeStyle = "rgba(30,34,40,.4)"; x.beginPath(); kp(.86); x.stroke();
-      });
-      // the swabs lying in it, sticks over the rim
-      const [ca, sa] = [Math.cos(a), Math.sin(a)], W2 = (u, v) => [px + (u * ca - v * sa) * mm, py + (u * sa + v * ca) * mm];
-      for (const [u, v, b, st] of [[-60, 10, -.1, false], [-56, 18, .06, true], [-62, 2, .14, false]]) { const [qx, qy] = W2(u, v);
-        shade(() => inMM(qx + LSX * 2 * mm, qy + LSY * 2 * mm, a + b, () => x.rect(0, -1.5, 146, 3)), 1 * mm, .3); swab(qx, qy, a + b, st); } };
-
-    // 21 — a tape-lift card: half white, half black, a strip of clear tape over both, a fibre caught under it
-    const liftcard = (px, py, a) => {
-      const CW = 76, CH = 51, P = () => x.rect(-CW / 2, -CH / 2, CW, CH);
-      drop(px, py, a, .5, P);
-      inMM(px, py, a, () => {
-        x.fillStyle = "#f5f4ef"; x.fillRect(-CW / 2, -CH / 2, CW, CH); x.fillStyle = "#151517"; x.fillRect(0, -CH / 2 + 12, CW / 2, CH - 12);
-        x.fillStyle = "#c41a20"; x.font = `700 3px "Inter Tight", sans-serif`; x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillText("TAPE LIFT", -CW / 2 + 3, -CH / 2 + 5.4);
-        x.font = `600 2.2px "Inter Tight", sans-serif`; x.fillText("CASE                       ITEM", -CW / 2 + 3, -CH / 2 + 10); x.fillRect(-CW / 2 + 9, -CH / 2 + 10.4, 22, .2); x.fillRect(-CW / 2 + 41, -CH / 2 + 10.4, 30, .2);
-        hand("2133-02", -CW / 2 + 10, -CH / 2 + 10, 3.8, "rgba(14,14,20,.85)", 361); hand("02-C  fibre", -CW / 2 + 42, -CH / 2 + 10, 3.8, "rgba(14,14,20,.85)", 362);
-        // the fibres: a blue one on the white, a pale one on the black
-        x.lineCap = "round"; x.lineWidth = .2; x.strokeStyle = "rgba(40,70,170,.85)"; x.beginPath(); x.moveTo(-26, 4); x.bezierCurveTo(-18, -4, -12, 12, -4, 2); x.stroke();
-        x.strokeStyle = "rgba(235,230,215,.9)"; x.beginPath(); x.moveTo(8, 10); x.bezierCurveTo(14, 2, 22, 16, 30, 6); x.stroke();
-        // the tape: a faint gloss, its edges, a trapped bubble
-        x.fillStyle = "rgba(255,255,255,.1)"; x.fillRect(-CW / 2 + 4, -6, CW - 8, 24); x.fillStyle = "rgba(255,255,255,.4)"; x.fillRect(-CW / 2 + 4, -6, CW - 8, .35); x.fillRect(-CW / 2 + 4, 17.7, CW - 8, .35);
-        x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = .3; x.beginPath(); x.ellipse(18, -1, 3, 1.6, .3, 0, TAU); x.stroke();
-      }); };
-
-
-    // 4 — fine-tip stainless tweezers, fallen on their side: both arms, parting toward the tips
-    const tweezers = (px, py, a) => {
+    // ---- 4: fine-tip stainless tweezers, lying on their side: both arms, parting toward the tips. round 3 (more
+    // realistic): the X-Acto's metal, hard chamfer lights, the grip's knurl, serrated tips, a crisp outline
+    const tweezers = (px, py, a, flat = false) => {
       const TL = 118, N = 40, arm = s => { const o = [], n = []; for (let i = 0; i <= N; i++) { const t = TL * i / N, gap = t < 24 ? 0 : Math.pow((t - 24) / (TL - 24), 1.25) * 8, w = t < 62 ? 3.9 : 3.9 - (t - 62) / (TL - 62) * 3.45;
         n.push([t, s * gap / 2]); o.push([t, s * (gap / 2 + w)]); } return { o, n }; };
       const A = arm(-1), B = arm(1), path = ar => { x.moveTo(...ar.o[0]); ar.o.forEach(q => x.lineTo(...q)); for (let i = N; i >= 0; i--) x.lineTo(...ar.n[i]); x.closePath(); };
       const back = () => { x.moveTo(0, -3.9); x.arc(0, 0, 3.9, -Math.PI / 2, Math.PI / 2, true); x.closePath(); };
-      drop(px, py, a, 3.5, () => { path(A); path(B); back(); });
+      if (!flat) drop(px, py, a, 3.5, () => { path(A); path(B); back(); });
       inMM(px, py, a, () => {
         for (const [ar, s] of [[B, 1], [A, -1]]) { x.save(); x.beginPath(); path(ar); back(); x.clip();
-          const g = x.createLinearGradient(0, 0, 0, s * 4.4);
-          if (s < 0) { g.addColorStop(0, "#686d74"); g.addColorStop(.35, "#9ba1a8"); g.addColorStop(.75, "#c9ced3"); g.addColorStop(.92, "#f4f6f8"); g.addColorStop(1, "#b5bac0"); }
-          else { g.addColorStop(0, "#a3a8ae"); g.addColorStop(.5, "#80858c"); g.addColorStop(1, "#43474d"); }
-          x.fillStyle = g; x.fillRect(-5, -14, TL + 8, 28);
-          const tr = rng(s < 0 ? 401 : 402); for (let i = 0; i < 70; i++) { x.fillStyle = tr() < .5 ? `rgba(255,255,255,${.06 + tr() * .14})` : `rgba(30,34,40,${.05 + tr() * .1})`; x.fillRect(tr() * TL, s * tr() * 7, 5 + tr() * 30, .1 + tr() * .08); }
-          for (let t = 50; t < 78; t += .75) { x.fillStyle = "rgba(25,28,32,.42)"; x.fillRect(t, -12, .28, 24); x.fillStyle = "rgba(255,255,255,.3)"; x.fillRect(t + .3, -12, .18, 24); }
+          x.fillStyle = s < 0 ? metal(-4.6, 0, [[0, "#1e2125"], [.1, "#8d939a"], [.2, "#ffffff"], [.32, "#c9ced3"], [.7, "#9ca2a9"], [.9, "#6e747b"], [1, "#3a3e43"]])
+            : metal(0, 4.6, [[0, "#c4c9ce"], [.15, "#9aa0a7"], [.6, "#7a8087"], [.85, "#4d5258"], [1, "#1c1e22"]]);
+          x.fillRect(-5, -14, TL + 8, 28);
+          brushed(0, TL, s < 0 ? -9 : 0, s < 0 ? 0 : 9, 90, s < 0 ? 401 : 402);
+          for (let t = 50; t < 78; t += .75) { x.fillStyle = "rgba(20,22,26,.5)"; x.fillRect(t, -12, .28, 24); x.fillStyle = "rgba(255,255,255,.4)"; x.fillRect(t + .3, -12, .16, 24); }
+          for (let t = TL - 9; t < TL; t += .45) { x.fillStyle = "rgba(20,22,26,.45)"; x.fillRect(t, -12, .16, 24); }   // the tips' serration
           x.restore(); }
-        x.lineWidth = Math.max(.18, hp); x.strokeStyle = "rgba(18,20,24,.6)"; x.beginPath(); path(A); x.stroke(); x.beginPath(); path(B); x.stroke();
+        x.lineWidth = Math.max(.2, hp); x.strokeStyle = "rgba(10,12,14,.65)"; x.beginPath(); path(A); x.stroke(); x.beginPath(); path(B); x.stroke();
+        x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = Math.max(.16, hp * .7); x.beginPath(); A.o.forEach((q, i) => i ? x.lineTo(q[0], q[1] + .35) : x.moveTo(q[0] + 1, q[1] + .35)); x.stroke();
         x.fillStyle = "rgba(40,44,50,.4)"; x.beginPath(); x.ellipse(5.5, 0, 2.4, 1.2, 0, 0, TAU); x.fill();   // the weld at the back
       }); };
 
     // ---------- the bench, laid out (z order: what's drawn first lies under what follows) ----------
-    const T = L.T;
-    const tb = T.y + T.h;   // the text's bottom
-    if (!one) {   // two columns: the top strip, the right strip, the gap, the deep strip along the front
-      clipboard(60, S.t + 72, -.06, .72);
-      torch(30, S.t + 40, 1.45);
-      bag(330, S.t - 70, 1.6, 100, 150);
-      ring(W - 70, S.t + 290, 37 * mm);
-      rule(W - 546, H - 15, -.01);
-      glove(T.x + 300, H - 160, -Math.PI / 2 + .07, .85);
-      kidney(W - 136, H - 95, -.05);
-      vials(W - 140, tb + 40, .05);
-      notebook(W - 46, S.t - 58, .05, .72);
-      pen(W - 34, 4, 1.75);
-      sticky(545, S.t - 83, .08, ["no lignin.", "not wood??", "-> ask K."]);
-      geiger(T.x + 125, S.t - 86, -.05);
-      glove2(T.x + 345, S.t - 92, .3);
-      vial(W - 186, S.t - 40, .4, [40, 90, 190]);
-      cup(W - 61, S.t + 200, 0);
-      marker(T.x + 70, H - 28, -.02);
-      drawScale();
-      tape(55, H - 175, -.2);
-      liftcard(250, H - 88, .1);
-      petri(420, H - 120, 0);
-      tweezers(280, H - 22, -.06);
-      scalpel(556, S.t + 22, 1.57);
-      tent(S.l - 18, S.t - 34, -.09);
-      tent(400, S.t - 160, .2, "03", .62); tent(430, S.b + 38, -.1, "04", .62); tent(T.x + 470, S.t - 150, .3, "05", .62);
-    } else {   // phones: a strip above the letter, the gap under it, a deep strip under the text
-      bag(130, S.t - 30, 1.6, 100, 150);
-      geiger(272, 50, .08);
-      vials(W - 26, S.t + 90, 1.57);
-      notebook(80, tb + 97, -.06, .72);
-      petri(190, tb + 62, 0);
-      cup(W - 51, tb + 92, 0);
-      kidney(185, H - 62, -.05);
-      glove2(W - 42, H - 52, .4);
-      drawScale();
-      tape(40, H - 62, -1.87);
-      liftcard(270, S.b + 38, .06);
+    const T = L.T, tb = T.y + T.h;   // the text's bottom
+    if (!one) {   // two columns
+      // under the letter, bottom to top of the pile
+      bag(S.r - 20, S.b + 22, 2.62, 120, 175);
+      clipboard(S.l + 10, H / 2 + 22, -.06);
+      const RU = [S.l - 200, S.b + 58, -.07]; rule(...RU);
+      notebook(S.r - 50, S.t + 46, -.17);
+      pen(S.r - 128, S.t - 62, -.1);
+      vial(S.l + 60, S.t + 215, Math.PI - .25, [40, 90, 190]);
+      // out on the steel
+      tent(S.r + 150, S.t - 96, .1, "03", .62, 503);
+      sticky(W - 130, S.t - 42, .07);
+      scalpel(S.r + 62, S.t + 50, 1.5);
+      tent(S.r - 92, S.b + 50, -.12);
+      petri(T.x + 175, tb + 104, 0);
+      tweezers(T.x + 330, tb + 120, -.32);
+      loupe(S.l - 92, S.b + 50, () => rule(...RU, 300, true));
+    } else {   // phones: the pile under the letter, the rest under the text
+      bag(S.l + 40, S.t + 10, -.32, 110, 160);
+      clipboard(W * .47, M.y + M.h * .5, -Math.PI / 2 + .05);
+      rule(-30, S.b + 40, -.28);
+      notebook(S.r + 20, S.t + 40, .22);
+      pen(S.r - 20, S.t - 40, .55);
+      vial(S.l - 6, S.t + 140, 2.5, [40, 90, 190]);
+      tent(W - 36, S.t - 30, .2, "03", .62, 503);
+      tent(S.l + 10, S.t - 22, .05);
+      sticky(W * .22, tb + 62, -.06);
+      petri(W * .62, tb + 70, 0);
+      const TZ = [22, tb + 168, -.05]; tweezers(...TZ);
       scalpel(W - 16, T.y + 28, 1.57);
-      marker(18, tb + 34, 0);
-      tweezers(122, tb + 33, -.03);
-      tent(40, S.t + 20, .05);
-      tent(186, 80, .15, "03", .62);
+      { const d = 108 * mm; loupe(TZ[0] + Math.cos(TZ[2]) * d, TZ[1] + Math.sin(TZ[2]) * d - 2 * mm, () => tweezers(...TZ, true)); }   // over the tips' serration
     }
-    { const ca = Math.cos(la), sa = Math.sin(la), u = 64, v = -1.5; loupe(ox + (u * ca - v * sa) * mm, oy + (u * sa + v * ca) * mm + 4 * mm); }
   };
 
   const lay = () => {
@@ -3540,6 +3443,8 @@ window.GCACHE = (() => {
     const steel = () => { const m = /url\(["']?(.*?)["']?\)$/.exec(card.style.backgroundImage || ""); if (!m || m[1] === seen) return; seen = m[1];
       fetch(m[1]).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => { if (seen !== m[1]) return; LABBG = bm; lastW = 0; build(); }).catch(() => {}); };
     new MutationObserver(steel).observe(card, { attributes: true, attributeFilter: ["style"] }); steel(); }
+  // desk 6: the petri dish holds the piece PAC3D cut out of the letter; redraw once it's handed over
+  if (DESK === 6) addEventListener("pacfrag", () => { lastW = 0; build(); });
 })();
 </script>
 <script>
@@ -4822,6 +4727,34 @@ if (mark) {
   const M = MODELS[8];
   const V2 = M && { fill: M.fill, open: M.open, rigid: M.rigid, from: M.from || 0, fin: M.fin ? Object.assign({ ref: creaseDesign(19) }, M.fin) : null };
   const lines = M ? M.design() : creaseDesign(19), tex2d = paperTexture(lines, null, M && M.bigP);   // (skip, to leave lines out of the texture, is unused: the ball shows them too)
+  // desk 6 only (the lab bench, owner, Dec 7: the petri dish holds "just the tiniest fragment out of the letter, and
+  // actually cut it out from the letter"): a sliver torn from the top edge down into the ring, so a few pecks went with
+  // it. it's taken out of the texture's alpha (the material's alphaTest drops it, and so does the shadow) and handed to
+  // the LAB props as a canvas of the same pixels, so the piece in the dish is the very shape missing from the sheet.
+  // every other desk and ground: this doesn't run, the texture is untouched
+  if (globalThis.DESK_N === 6) {   // (globalThis: dev/bake-pac.js runs this source in node)
+    const TW = tex2d.width, nr = rng(2133), g = tex2d.getContext("2d");
+    const cx = TW * .47, dep = 128, wt = 27, wb = 10, Lf = [], Rt = [];   // px (1024 = 175 mm): the top edge's half width, the tip's
+    let jl = 0, jr = 0, bend = 0;
+    for (let y = -8; y <= dep; y += 2.2) { const t = Math.max(0, y) / dep; jl = jl * .65 + (nr() - .5) * 3.4; jr = jr * .65 + (nr() - .5) * 3.4;
+      const hw = wt + (wb - wt) * Math.pow(t, 1.25); bend = Math.sin(t * 2.4) * 8; Lf.push([cx - hw + bend + jl, y]); Rt.push([cx + hw + bend + jr, y]); }
+    const tip = []; for (let i = 1; i < 6; i++) { const a = Math.PI * i / 6; tip.push([cx + bend - Math.cos(a) * wb * 1.5 + (nr() - .5) * 2, dep + Math.sin(a) * 6 + (nr() - .5) * 1.5]); }
+    const poly = Lf.concat(tip, Rt.reverse()), P2 = (dx, dy) => { const p = new Path2D(); poly.forEach((q, i) => i ? p.lineTo(q[0] - dx, q[1] - dy) : p.moveTo(q[0] - dx, q[1] - dy)); p.closePath(); return p; };
+    const xs = poly.map(q => q[0]), ox = Math.floor(Math.min(...xs)) - 8, oy = 0, fw = Math.ceil(Math.max(...xs)) + 8 - ox, fh = dep + 16;
+    const f = document.createElement("canvas"); f.width = fw; f.height = fh; const fg = f.getContext("2d");
+    fg.drawImage(tex2d, -ox, -oy); fg.globalCompositeOperation = "destination-in"; fg.fill(P2(ox, oy)); fg.globalCompositeOperation = "source-atop";
+    // a torn edge is fibrous and paler (the fibres pulled out of the surface): a light band along both torn sides
+    const tear = (c, dx, dy, w, a) => { c.save(); c.strokeStyle = `rgba(250,245,234,${a})`; c.lineWidth = w; c.lineJoin = "round"; c.beginPath();
+      Lf.concat(tip, Rt.slice()).forEach((q, i) => i ? c.lineTo(q[0] - dx, q[1] - dy) : c.moveTo(q[0] - dx, q[1] - dy)); c.stroke(); c.restore(); };
+    tear(fg, ox, oy, 4.5, .5); tear(fg, ox, oy, 1.6, .55);
+    g.save(); g.globalCompositeOperation = "source-atop"; tear(g, 0, 0, 5, .45); tear(g, 0, 0, 1.8, .5); g.restore();
+    g.save(); g.globalCompositeOperation = "destination-out"; g.fill(P2(0, 0)); g.restore();
+    // loose fibres poking out of both torn sides (opaque, so they survive the alphaTest)
+    for (let i = 0; i < 34; i++) { const s = i % 2 ? Lf : Rt, q = s[2 + (nr() * (s.length - 3) | 0)], dir = s === Lf ? 1 : -1, l = 2 + nr() * 5, an = (nr() - .5) * 1.2;
+      g.strokeStyle = "rgba(242,234,220,1)"; g.lineWidth = .9; g.beginPath(); g.moveTo(q[0] - dir, q[1]); g.lineTo(q[0] + dir * Math.cos(an) * l, q[1] + Math.sin(an) * l); g.stroke();
+      fg.globalCompositeOperation = "source-over"; fg.strokeStyle = "rgba(242,234,220,.9)"; fg.lineWidth = .9; fg.beginPath(); fg.moveTo(q[0] - ox + dir, q[1] - oy); fg.lineTo(q[0] - ox - dir * Math.cos(an) * l, q[1] - oy + Math.sin(an) * l * .8); fg.stroke(); }
+    window.PAC_FRAG = { img: f, ppm: TW / 175 }; dispatchEvent(new Event("pacfrag"));
+  }
   let cv = document.createElement("canvas"); cv.className = "pac3d"; cv.setAttribute("aria-hidden", "true"); mark.prepend(cv);
   const flatFallback = () => { cv.replaceWith(tex2d); tex2d.className = "pac3d flat"; mark.classList.add("ready"); };
   // the fold is baked (Dec 6, for speed): pac/fold.bin is foldSheet's output for exactly these inputs, made by
