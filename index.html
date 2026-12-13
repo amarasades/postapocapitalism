@@ -50,6 +50,42 @@
 </script>
 <meta name="theme-color" content="#7a2e14">
 <script>
+// SPEED (owner, Dec 13: "send the fast one first", then judge whether the heavy one would load immediately): night and orbit
+// need a place lookup, big downloads and a long paint; dust, deep and bloom are instant (baked or CSS). The plain URL only
+// rotates into the heavy ones on a device that has proved fast here. Every visit (heavy or not) measures this device as it is
+// NOW (a 150k-step arithmetic loop when the page is idle, so a tired, unrestarted laptop counts as slow) and how long the page
+// itself took to arrive; the most recent visit decides the next one. A first visit with nothing measured gets a fast sky,
+// unless Chrome reports a fast connection and a strong device. ?speed=fast|slow forces the call; ?speeddebug logs it.
+window.SPEED = (q => {
+  const K = "pac-speed", CPU_MS = 9, NET_MS = 2500, AGE = 14 * 864e5;
+  const c = navigator.connection || {}, slowNet = !!c.saveData || /(^|-)2g|3g/.test(c.effectiveType || "");
+  let rec = null; try { rec = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+  const nav = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || null;
+  let ok, why;
+  if (q.get("speed") === "fast") { ok = true; why = "forced"; }
+  else if (q.get("speed") === "slow") { ok = false; why = "forced"; }
+  else if (slowNet) { ok = false; why = "connection " + (c.saveData ? "data saver" : c.effectiveType); }
+  else if (rec && Date.now() - rec.t < AGE) { ok = !rec.slow; why = `last visit: cpu ${rec.cpu} ms, page ${rec.net} ms`; }
+  else if (c.effectiveType === "4g" && (navigator.deviceMemory || 0) >= 8 && (navigator.hardwareConcurrency || 0) >= 8) { ok = true; why = "first visit, fast connection + strong device"; }
+  else { ok = false; why = "first visit, nothing measured yet"; }
+  // measure, once the page has loaded and gone quiet; never while hidden (timers are throttled there)
+  const bench = () => { const t = performance.now(); let x = 1, y = 0; const a = new Float64Array(4096);
+    for (let i = 0; i < 150000; i++) { x = Math.sqrt(x * 1.000001 + i) % 97.3; a[i & 4095] = x; y += a[(i * 7) & 4095]; }
+    return [performance.now() - t, y]; };
+  const measure = () => {
+    if (document.hidden) return setTimeout(measure, 3000);
+    const r = []; for (let k = 0; k < 4; k++) r.push(bench()[0]); r.shift(); r.sort((a, b) => a - b);   // first run warms the JIT
+    const cpu = Math.round(r[1] * 10) / 10, net = nav ? Math.round(nav.responseEnd - nav.startTime) : 0;
+    const slow = cpu > CPU_MS || net > NET_MS || slowNet;
+    try { localStorage.setItem(K, JSON.stringify({ t: Date.now(), cpu, net, slow })); } catch (e) {}
+    if (q.has("speeddebug")) console.log(`[speed] now: cpu ${cpu} ms, page ${net} ms -> next visit ${slow ? "fast skies only" : "any sky"}`);
+  };
+  addEventListener("load", () => setTimeout(() => (window.requestIdleCallback || setTimeout)(measure, { timeout: 4000 }), 2500));
+  if (q.has("speeddebug")) console.log(`[speed] heavy skies ${ok ? "allowed" : "skipped"} (${why})`);
+  return { ok, why };
+})(new URLSearchParams(location.search));
+</script>
+<script>
 // SKY (owner, Dec 6: "I want the whole website to change every time you refresh"): which sky this visit gets.
 // dust = the approved orange sky, untouched (CSS layers on Chromium, the GL copy on iPhone). sunset and night are drawn by
 // one WebGL sky on EVERY browser (stars, moon, sun colours live in the shader), so Chrome runs Safari's path.
@@ -83,7 +119,8 @@
   };
   let name = q.get("sky"), last = "";
   if (name === "random" || (!name && SKY_ROTATE)) { try { last = localStorage.getItem("pac-sky") || ""; } catch (e) {}
-    const set = (name === "random" ? LIVE : ROT).filter(n => n !== last); name = set[Math.floor(Math.random() * set.length)]; try { localStorage.setItem("pac-sky", name); } catch (e) {} }
+    const HEAVY = ["night", "orbit"], light = name !== "random" && !window.SPEED.ok;   // SPEED: heavy skies only on a device proved fast
+    const set = (name === "random" ? LIVE : ROT).filter(n => n !== last && !(light && HEAVY.includes(n))); name = set[Math.floor(Math.random() * set.length)]; try { localStorage.setItem("pac-sky", name); } catch (e) {} }
   if (!P[name]) name = "dust";
   // BAKED (Dec 6, owner: the background must be immediate): deep and bloom painted ahead of time by sky/sky.js's own code
   // (node dev/bake-skies.js writes this line; don't edit it by hand). per scene: hash = the scene code that was baked, v =
