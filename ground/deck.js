@@ -63,9 +63,9 @@
             rust = Math.max(rust, .95 * ss(7.5, 3.8, dd) + .25 * fbm(xm / 1.2, ym / 1.2, 2, 8));
           } else if (dd < (kind === 1 ? 8.2 : 6.8)) {
             rv = 1;
-            if (kind === 1) { rvh = 3 * Math.pow(1 - (dd / 8.2) ** 2, .8); rust = Math.max(rust, .15 * fbm(xm / 2, ym / 2, 2, 8)); }   // clogged: a soft paint lump
-            else if (kind === 2) { rvh = Math.min(1.3, 2.6 * Math.sqrt(1 - (dd / 6.8) ** 2)); shear = ss(5.4, 4.6, dd); rust = Math.max(rust, shear ? .4 + .5 * ss(4.5, 2, Math.hypot(xm - r[0] - 1.2, ym - r[1] - .8)) + .3 * fbm(xm / .9, ym / .9, 2, 8) : .8); }   // sheared: a flat cut face
-            else { rvh = 2.6 * Math.sqrt(1 - (dd / 6.8) ** 2); rust = Math.max(rust, (r[2] ? .95 : .4 + .3 * ss(3, 0, d)) + .25 * fbm(xm / 1.5, ym / 1.5, 2, 8)); }
+            if (kind === 1) { rvh = 2.4 * Math.pow(1 - (dd / 8.2) ** 2, .8); rust = Math.max(rust, .15 * fbm(xm / 2, ym / 2, 2, 8)); }   // clogged: a soft paint lump
+            else if (kind === 2) { rvh = Math.min(1.1, 2.2 * Math.sqrt(1 - (dd / 6.8) ** 2)); shear = ss(5.4, 4.6, dd); rust = Math.max(rust, shear ? .4 + .5 * ss(4.5, 2, Math.hypot(xm - r[0] - 1.2, ym - r[1] - .8)) + .3 * fbm(xm / .9, ym / .9, 2, 8) : .8); }   // sheared: a flat cut face
+            else { rvh = 2.4 * Math.sqrt(1 - (dd / 6.8) ** 2); rust = Math.max(rust, (r[2] ? .95 : .4 + .3 * ss(3, 0, d)) + .25 * fbm(xm / 1.5, ym / 1.5, 2, 8)); }
           } else rust = Math.max(rust, (kind === 1 ? .25 : r[2] ? .8 : .55) * ss(11, 7, dd) + .2 * fbm(xm / 2, ym / 2, 2, 8)); } }
         // pinpoint rust all over: the paint's pores
         rust = Math.max(rust, ss(.4, .62, fbm(xm / 2.2 + 3, ym / 2.2, 3, 27) + .35 * fbm(xm / 14, ym / 14, 2, 26)) * ss(-.2, .4, fbm(xm / 50, ym / 50, 2, 28)) * .95);
@@ -84,7 +84,7 @@
         const lip = top * ss(.3, .44, rust + rag) * (.6 + .4 * (vn(xm / 4, ym / 4, 53) * .5 + .5));
         const sc = fbm(xm / 2.2, ym / 2.2, 6, 21) + .35 * ss(.15, .3, Math.abs(vn(xm / 3.5, ym / 3.5, 22))) - .2;   // rust scale: lumpy, flaking in plates with lifted edges
         h += .35 * top + .75 * lip + .2 * pri + (1 - pri) * (.25 * sc - .15 + .3 * ss(.75, 1.4, rust) * (fbm(xm / 5, ym / 5, 3, 23)));
-        if (rv) h = Math.max(h, 8 + rvh + .3 * pri);
+        if (rv) h = Math.max(h, 3 + rvh + .3 * pri);   // on the upper plate (3 mm)
         h += .12 * rep;
         // non-slip grit in the deck paint, and old paint crazed into fine cracks where it's thickest
         const craze = 0 * top * ss(.06, .015, Math.abs(vn(xm / 2.8 + .3 * vn(xm / 9, ym / 9, 46), ym / 2.8, 45))) * ss(-.1, .5, fbm(xm / 70, ym / 70, 2, 47));
@@ -138,7 +138,7 @@
         }
         // the lap edge, made to read (owner): a lit lip along the upper plate's rounded edge, a dark contact shadow under it
         { const e = ym - lapE;
-          if (e < -.2 && e > -1.8) { const k = ss(-1.8, -1.2, e) * ss(-.2, -.7, e) * (.3 + .15 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
+          if (e < -.1 && e > -2.4) { const k = ss(-2.4, -1, e) * ss(-.1, -.8, e) * (.17 + .08 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
           if (e >= 0 && e < 3.5) { const k = (.75 * ss(3.5, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
         if (dirt > 0) { const k = cl(dirt) * .5; r += (34 - r) * k; g += (30 - g) * k; b += (24 - b) * k; }
         HT[o] = h; AL[o * 3] = r; AL[o * 3 + 1] = g; AL[o * 3 + 2] = b;
