@@ -64,8 +64,10 @@
         // paint layers: top coat (0.35 mm) lost where rust > .45, primer (0.2 mm) lost where > .7; flake edges ragged
         const rag = .08 * fbm(xm / 1.6, ym / 1.6, 5, 19) + .025 * vn(xm / .35, ym / .35, 20);
         const top = ss(.47, .43, rust + rag), pri = ss(.72, .68, rust + rag * 1.3);
+        // the flake's edge lifts and curls off the rust: a raised lip that catches the light and shadows the rust beside it
+        const lip = top * ss(.3, .44, rust + rag) * (.6 + .4 * (vn(xm / 4, ym / 4, 53) * .5 + .5));
         const sc = fbm(xm / 2.2, ym / 2.2, 6, 21) + .35 * ss(.15, .3, Math.abs(vn(xm / 3.5, ym / 3.5, 22))) - .2;   // rust scale: lumpy, flaking in plates with lifted edges
-        h += .35 * top + .2 * pri + (1 - pri) * (.25 * sc - .15 + .3 * ss(.75, 1.4, rust) * (fbm(xm / 5, ym / 5, 3, 23)));
+        h += .35 * top + .75 * lip + .2 * pri + (1 - pri) * (.25 * sc - .15 + .3 * ss(.75, 1.4, rust) * (fbm(xm / 5, ym / 5, 3, 23)));
         if (rv) h = Math.max(h, 8 + rvh + .3 * pri);
         h += .12 * rep;
         // non-slip grit in the deck paint, and old paint crazed into fine cracks where it's thickest
@@ -89,6 +91,7 @@
           if (rep) { pr0 += (58 - pr0) * rep; pg0 += (74 - pg0) * rep; pb0 += (62 - pb0) * rep; const br = .94 + .08 * vn(xm / .5, ym / 30, 38); pr0 *= rep ? br : 1; pg0 *= rep ? br : 1; pb0 *= rep ? br : 1; }
           const ch2 = chalk * (1 + 2 * fade) * (1 - rep);
           r = pr0 * wf * grime + 120 * ch2; g = pg0 * wf * grime + 115 * ch2; b = pb0 * wf * grime + 100 * ch2;
+          if (lip > .25) { const k = ss(.25, .8, lip) * .35; r += (150 - r) * k; g += (150 - g) * k; b += (132 - b) * k; }
           if (stain > 0) { const k = stain * .55; r += (88 - r) * k; g += (60 - g) * k; b += (40 - b) * k; }
           if (tide > 0) { r += (150 - r) * tide * .35; g += (152 - g) * tide * .35; b += (140 - b) * tide * .35; }
           if (craze > 0) { const k = craze * .45; r *= 1 - k; g *= 1 - k; b *= 1 - k * .9; }
@@ -101,6 +104,10 @@
           // rust: orange where it's fresh and dry, brown-black where it's thick and wet, pitted
           const age = ss(.7, 1.5, rust + .3 * sc), hu = vn(xm / 7, ym / 7, 39) * .5 + .5;
           let rr = 150 - 70 * age + 20 * hu, gr = 72 - 40 * age + 12 * hu, br = 36 - 22 * age;
+          // crust: dark red-brown scale with orange grains standing out of it
+          const grn = vn(xm / .3, ym / .3, 54) * .6 + vn(xm / .8, ym / .8, 55) * .4;
+          if (grn > .35) { const k = ss(.35, .7, grn); rr += (182 - rr) * k * .6; gr += (96 - gr) * k * .6; br += (42 - br) * k * .6; }
+          else if (grn < -.3) { const k = ss(-.3, -.7, grn); rr *= 1 - .45 * k; gr *= 1 - .5 * k; br *= 1 - .5 * k; }
           if ((hs(i >> 1, j >> 1, 41) > .97 || vn(xm / .45, ym / .45, 48) > .72) && age > .3) { rr *= .45; gr *= .45; br *= .45; }   // pits
           r += rr * (1 - pri); g += gr * (1 - pri); b += br * (1 - pri);
         }
@@ -154,10 +161,16 @@
     x.putImageData(img, 0, 0);
     x.save(); x.scale(s * mmC, s * mmC);
     // rust runs: rain off each rivet and each bloom, down the card toward the scupper, thin and wavering
-    const run = (sx, sy, len, w, a) => { let px = sx, py = sy; x.lineCap = "round";
-      for (let k = 0; k < len; k += 1.5) { const nx = px + .6 * (R() - .5), ny = py + 1.5; const f = 1 - k / len;
-        x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.lineWidth = w * (.6 + .4 * f); x.strokeStyle = `rgba(${120 + 30 * R() | 0},${48 + 10 * R() | 0},20,${a * f})`; x.stroke(); px = nx; py = ny; } };
-    for (const r of rivets) if (R() < .6) { const n = 1 + (R() * 2 | 0); for (let k = 0; k < n; k++) run(r[0] + (R() - .5) * 6, r[1] + 5, 15 + 60 * R(), 1.2 + 2 * R(), .16 + .14 * R()); }
+    // rust stains: on a flat deck water doesn't drip, it spreads and runs off slowly toward the scupper, so the rust it
+    // carries leaves broad, soft, fan-shaped stains that fade out, with a darker tide edge where each puddle dried
+    const run = (sx, sy, len, w, a) => { const dir = Math.PI / 2 + (R() - .5) * .5, wd = w * 3.2, N = Math.ceil(len / 1.2);
+      for (let k = 0; k < N; k++) { const t = k / N, px = sx + Math.cos(dir) * len * t + 3 * vn(t * 3, sx, 81), py = sy + Math.sin(dir) * len * t;
+        const ww = wd * (.5 + 1.2 * Math.sin(Math.PI * Math.min(1, t * 1.3))) * (.8 + .3 * R()), al = a * .1 * (1 - t) ** 1.6 * (.4 + .6 * (vn(sx + t * 6, sy, 82) * .5 + .5));
+        x.beginPath(); x.ellipse(px, py, ww, ww * .7, dir, 0, TAU); x.fillStyle = `rgba(${88 + 25 * R() | 0},${52 + 10 * R() | 0},30,${al})`; x.fill(); }
+      // the dried edge
+      const ex = sx + Math.cos(dir) * len * .8, ey = sy + Math.sin(dir) * len * .8; x.beginPath(); x.ellipse(ex, ey, wd * 1.4, wd, dir, -1.2, 1.2);
+      x.lineWidth = .5; x.strokeStyle = `rgba(90,40,18,${a * .5})`; x.stroke(); };
+    for (const r of rivets) if (R() < .35) { const n = 1 + (R() * 2 | 0); for (let k = 0; k < n; k++) run(r[0] + (R() - .5) * 6, r[1] + 5, 15 + 60 * R(), 1.2 + 2 * R(), .16 + .14 * R()); }
     for (const b of blooms) for (let k = 0; k < 3; k++) { const sx = b[0] + (R() - .5) * b[2], sy = b[1] + b[2] * .5; if (quiet(sx, sy + 20) > .2) continue; run(sx, sy, 20 + 70 * R(), 1.5 + 3 * R(), .12 + .1 * R()); }
     x.restore();
     card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .93)})`; card.style.backgroundSize = `${W}px ${H}px`;
