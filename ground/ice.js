@@ -1,13 +1,12 @@
-/* ---------- GROUND 10: lake ice (Dec 13, preview) ----------
-   ?ground=10. The letter lies on black lake ice, seen from straight above at the letter's scale (sheet = 175 mm):
-   - the ice: clear and black (deep water under it), a faint cloudiness at different depths, the odd pale band where
-     it froze in layers;
-   - trapped bubbles: methane frozen on its way up, stacks of flat white discs (each layer a winter night), the deeper
-     ones fainter and bluer, plus trains of tiny round air bubbles;
-   - cracks: long straight-ish pressure cracks seen as white planes going down into the dark (a bright line where the
-     plane meets the surface, a feathered sheet beside it), finer branches off them;
-   - the surface: skate and wind scratches, snow dust blown into drifts at the edges, rime sparkle.
-   Canvas only (no svg, no canvas filter: CLAUDE.md §2b). */
+/* ---------- GROUND 10: lake ice (Dec 13, round 2, after the owner's Baikal photo) ----------
+   ?ground=10. The letter lies on clear Baikal-style ice, seen from straight above at the letter's scale (sheet = 175 mm):
+   - the ice: clear and deep, the water under it navy to teal, milky veils frozen in at different depths, the odd
+     pinhead bubble;
+   - cracks: a network of long, mostly straight cracks (kinked, crossing, ending on each other), each a fracture plane
+     going down at a slant, seen from above as a milky turquoise-white sheet beside a bright hairline, striated with
+     hackles; the ice beside a crack is lit paler; fine hairline cracks between them;
+   - the surface: a few crisp flecks of snow, a cold sheen.
+   Behind the text the planes are faint so the white ink reads. Canvas only (no svg, no canvas filter: CLAUDE.md §2b). */
 (() => {
   if (window.GROUND_N !== 10) return;
   const card = document.querySelector(".paper");
@@ -21,33 +20,28 @@
   const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = cl((v - a) / (b - a)); return v * v * (3 - 2 * v); };
   const TAU = Math.PI * 2;
 
+
   const pass = (P) => {
-    const { cw, ch, mm, D, quiet, Wm, Hm, snowAt } = P;
+    const { cw, ch, mm, D, quiet, Wm, Hm } = P;
     for (let j = 0; j < ch; j++) {
       const ym = j / mm;
       for (let i = 0; i < cw; i++) {
-        const xm = i / mm, o = (j * cw + i) * 4;
-        // black ice: deep water under it, clouded here and there at different depths
-        const deep = fbm(xm / 140, ym / 140, 4, 3), cloud = ss(.05, .55, fbm(xm / 60 + 7, ym / 45, 4, 9)) * .55, band = ss(.82, .97, Math.abs(vn(xm / 260 + ym / 900, ym / 70, 17))) * .25;
-        let r = 9 + 6 * deep, g = 22 + 9 * deep, b = 30 + 12 * deep;
-        const c = cloud + band;
-        r += (52 - r) * c * .35; g += (78 - g) * c * .35; b += (92 - b) * c * .35;
-        // the light from above falls off the far (lower right) side a little
-        const lv = .92 + .14 * ss(1.4, 0, xm / Wm + ym / Hm);
-        r *= lv; g *= lv; b *= lv;
-        // surface: fine wind scratches along one direction, a few crossing
-        const sa = vn(xm / 70, ym / 70, 23) * 2.2, ca = Math.cos(sa), sa2 = Math.sin(sa), sc = Math.abs(vn((xm * ca + ym * sa2) / .45, (ym * ca - xm * sa2) / 25, 21));
-        if (sc < .025) { const k = ss(.025, 0, sc) * .13 * ss(.55, .85, vn(xm / 30, ym / 30, 22) * .5 + .5); r += (170 - r) * k; g += (190 - g) * k; b += (200 - b) * k; }
-        // fogged layers: clouds of pinhead bubbles frozen at one depth
-        const fog = ss(.35, .75, fbm(xm / 25 + 3, ym / 25, 3, 27)) * (hs(i >> 1, j >> 1, 28) > .985 ? 1 : 0) * (1 - quiet(xm, ym));
-        if (fog) { r += 40 * fog; g += 55 * fog; b += 62 * fog; }
-        // snow dust blown into drifts at the edges, rime sparkle on it
-        const sn = snowAt(xm, ym);
-        if (sn > 0) {
-          const gr = hs(i, j, 31), t = ss(0, 1.6, sn) * (.35 + .65 * ss(.2, .8, fbm(xm / 2.2, ym / 2.2, 3, 33) * .5 + .5 + .25 * ss(0, 1.6, sn))), L = 205 + 30 * fbm(xm / 3, ym / 3, 2, 34) + 30 * (gr - .5);
-          r += (L * .92 - r) * t * .6; g += (L * .96 - g) * t * .6; b += (L - b) * t * .6;
-          if (gr > .994 && t > .25) { r = g = b = 255; }
-        } else if (hs(i, j, 35) > .9993 && quiet(xm, ym) < .5) { r += 120; g += 130; b += 140; }   // loose rime crystals
+        const xm = i / mm, o = (j * cw + i) * 4, q = quiet(xm, ym);
+        // the water under the ice: navy where it's deep and the ice clearest, teal where light comes back up
+        const deep = fbm(xm / 220 + 3, ym / 160, 4, 3), t = ss(-.45, .55, deep);
+        let r = 7 + 26 * t, g = 26 + 72 * t, b = 40 + 78 * t;
+        // milky veils frozen in at different depths, stretched along the way the sheet grew
+        const veil = ss(.08, .6, fbm(xm / 70 + ym / 300, ym / 45, 5, 9)) * .3 + ss(.3, .7, fbm(xm / 25, ym / 18, 3, 12)) * .1;
+        r += (150 - r) * veil * .55; g += (205 - g) * veil * .55; b += (215 - b) * veil * .55;
+        // fine depth noise
+        const n = 1 + .05 * fbm(xm / 4, ym / 4, 3, 15);
+        r *= n; g *= n; b *= n;
+        // pinhead bubbles: tiny bright points at random depths
+        const hb = hs(i, j, 17);
+        if (hb > .9992) { const k = .4 + .6 * hs(i, j, 18); r += 120 * k; g += 140 * k; b += 140 * k; }
+        // snow flecks: crisp small patches blown along the surface, sparse, none behind the text
+        const sn = fbm(xm / 9, ym / 6, 4, 21) + .45 * ss(.2, .8, fbm(xm / 140, ym / 140, 2, 23)) - .62 - .5 * q;
+        if (sn > 0) { const k = ss(0, .06, sn), L = 225 + 25 * (hs(i, j, 25) - .5); r += (L * .94 - r) * k; g += (L * .98 - g) * k; b += (L - b) * k; }
         D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = 255;
       }
     }
@@ -63,114 +57,83 @@
       for (const q of rg.getClientRects()) if (q.width > 2) { t0 = Math.min(t0, q.left - cr.left); t1 = Math.max(t1, q.right - cr.left); u0 = Math.min(u0, q.top - cr.top); u1 = Math.max(u1, q.bottom - cr.top); } }
     const T0 = t0 / mmC, T1 = t1 / mmC, U0 = u0 / mmC, U1 = u1 / mmC;
     const quiet = (xm, ym) => { const dx = Math.max(T0 - 8 - xm, 0, xm - T1 - 8), dy = Math.max(U0 - 8 - ym, 0, ym - U1 - 8); return Math.max(0, 1 - Math.hypot(dx, dy) / 30); };
-    const M0 = (mk.left - cr.left) / mmC, M1 = (mk.right - cr.left) / mmC, N0 = (mk.top - cr.top) / mmC, N1 = (mk.bottom - cr.top) / mmC;
-    const inMark = (x, y, p) => x > M0 - p && x < M1 + p && y > N0 - p && y < N1 + p;
-    const R = rng(10101);
-    // snow drifts: along the left and bottom edges, in tongues the wind combed out
-    const snowAt = (xm, ym) => {
-      // powder blown into a corner (bottom left), combed into streaks by the wind
-      const e = Math.hypot(xm * .8, (Hm - ym) * 1.1), n = fbm(xm / 30, ym / 30, 4, 41) * 28 + fbm(xm / 7, ym / 7, 2, 43) * 6;
-      const streak = ss(.2, .8, vn((xm * .9 - ym * .45) / 60, (ym * .9 + xm * .45) / 4, 45) * .5 + .5) * 30;
-      return ((W > H ? 22 : 30) + n + streak - e) / 16 * (1 - quiet(xm, ym));
-    };
+    const R = rng(10102);
     const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const x = cv.getContext("2d");
     const img = x.createImageData(cw, ch), D = new Float32Array(cw * ch * 4);
-    pass({ cw, ch, mm, D, quiet, Wm, Hm, snowAt });
+    pass({ cw, ch, mm, D, quiet, Wm, Hm });
     for (let k = 0; k < D.length; k++) img.data[k] = D[k];
     x.putImageData(img, 0, 0);
-    x.save(); x.scale(s * mmC, s * mmC);   // from here on, 1 unit = 1 mm
-    x.lineJoin = "miter"; x.lineCap = "round";
+    x.save(); x.scale(s * mmC, s * mmC); x.lineCap = "round"; x.lineJoin = "round";
 
-    // ---- bubbles first (they sit inside the ice, under the cracks' surface lines) ----
-    const stack = (bx, by, depth, n, r0) => {
-      // methane: a stack of flat discs, one per night, drifting a little as they rose; the deepest at the bottom of the stack
-      let px = bx, py = by, rr = r0;
-      for (let k = 0; k < n; k++) {
-        const d = depth * (1 - k / n) * .8 + .2 * (1 - k / n), a = .2 + .75 * (1 - d), ex = rr * (.9 + .2 * R()), ey = rr * (.82 + .2 * R()), rot = R() * Math.PI;
-        x.save(); x.translate(px, py); x.rotate(rot);
-        // the disc: milky white, brighter rim where it's thickest, a darker hollow toward its middle
-        const gd = x.createRadialGradient(-ex * .2, -ey * .25, ex * .1, 0, 0, ex);
-        gd.addColorStop(0, `rgba(${215 - 50 * d | 0},${230 - 25 * d | 0},${240},${a * .3})`);
-        gd.addColorStop(.8, `rgba(${228 - 50 * d | 0},${238 - 25 * d | 0},${246},${a * .4})`);
-        gd.addColorStop(1, `rgba(${240 - 40 * d | 0},${247 - 20 * d | 0},${252},${a * .65})`);
-        x.beginPath();
-        // a disc isn't a perfect ellipse: its rim wobbles
-        for (let q = 0; q <= 24; q++) { const t = q / 24 * TAU, w = 1 + .08 * Math.sin(t * 3 + k) + .05 * Math.sin(t * 5 + rot * 3); x.lineTo(Math.cos(t) * ex * w, Math.sin(t) * ey * w); }
-        x.closePath(); x.fillStyle = gd; x.fill();
-        x.lineWidth = .12 + .14 * (1 - d); x.strokeStyle = `rgba(248,252,255,${a * .95})`; x.stroke();
-        // the light catches the upper-left lip
-        x.beginPath(); x.ellipse(0, 0, ex * .94, ey * .94, 0, Math.PI * 1.05 - rot, Math.PI * 1.55 - rot); x.lineWidth = .22; x.strokeStyle = `rgba(255,255,255,${a * .8})`; x.stroke();
-        x.restore();
-        const da = R() * TAU, dd = rr * (.12 + .3 * R()); px += Math.cos(da) * dd; py += Math.sin(da) * dd; rr *= .8 + .35 * R();
-      }
-    };
-    const bubbles = [];
-    for (let n = 0; n < 900 && bubbles.length < (W > H ? 16 : 11); n++) {
-      const bx = Wm * R(), by = Hm * R();
-      if (quiet(bx, by) > .05 || inMark(bx, by, -10) || snowAt(bx, by) > .3 || bubbles.some(b => Math.hypot(b[0] - bx, b[1] - by) < 34)) continue;
-      bubbles.push([bx, by]);
-    }
-    // deeper ones first, so the shallow ones lie over them
-    const bl = bubbles.map(b => [b[0], b[1], R()]).sort((p, q) => q[2] - p[2]);
-    for (const [bx, by, d] of bl) { const m = 1 + (R() * 4 | 0);   // a seep sends up several columns side by side
-      for (let q = 0; q < m; q++) { const qa = R() * TAU, qd = q ? 5 + 9 * R() : 0, qx = bx + Math.cos(qa) * qd, qy = by + Math.sin(qa) * qd;
-        if (quiet(qx, qy) > .05) continue; stack(qx, qy, Math.min(1, d + (q ? .2 * R() : 0)), 3 + (R() * 8 | 0), (q ? 1.5 + 4 * R() : 3 + 7 * R()) * (1 - d * .4)); } }
-    // trains of tiny round air bubbles rising in strings
-    for (let n = 0; n < 40; n++) {
-      let bx = Wm * R(), by = Hm * R(); if (quiet(bx, by) > .05 || snowAt(bx, by) > 0) continue;
-      const d = R(), a = R() * TAU, len = 6 + 30 * R();
-      for (let k = 0; k < len; k++) {
-        bx += Math.cos(a) * (.8 + .9 * R()); by += Math.sin(a) * (.8 + .9 * R());
-        const r = .15 + .45 * R() * (1 - d * .5), al = .25 + .5 * (1 - d);
-        x.beginPath(); x.arc(bx, by, r, 0, TAU); x.fillStyle = `rgba(190,215,230,${al * .35})`; x.fill();
-        x.lineWidth = .12; x.strokeStyle = `rgba(240,250,255,${al})`; x.stroke();
-      }
-    }
-
-    // ---- cracks: white planes going down into the black ----
-    const crack = (pts, w, bright) => {
-      // the plane: a feathered sheet on one side of the line, fading as it goes down (we see it slanting)
-      for (let k = 1; k < pts.length; k++) {
-        const [ax, ay] = pts[k - 1], [bx, by] = pts[k], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L * w * pts[k][2], ny = dx / L * w * pts[k][2];
-        const gp = x.createLinearGradient((ax + bx) / 2, (ay + by) / 2, (ax + bx) / 2 + nx, (ay + by) / 2 + ny);
-        gp.addColorStop(0, `rgba(230,242,250,${.6 * bright})`); gp.addColorStop(.3, `rgba(180,212,228,${.24 * bright})`); gp.addColorStop(1, "rgba(120,170,200,0)");
-        x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineTo(bx + nx * pts[k][3], by + ny * pts[k][3]); x.lineTo(ax + nx * pts[k - 1][3], ay + ny * pts[k - 1][3]); x.closePath();
-        x.fillStyle = gp; x.fill();
-        // feather lines inside the plane: the fracture's hackles
-        if (w > 3) for (let q = 0; q < L / .9; q++) { const t = q / (L / .9), sx = ax + dx * t, sy = ay + dy * t, f = .3 + .7 * R();
-          x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + nx * f + dx / L * f * 1.4, sy + ny * f + dy / L * f * 1.4); x.lineWidth = .14; x.strokeStyle = `rgba(235,245,252,${.35 * bright * R()})`; x.stroke(); }
-      }
-      // the surface line: crisp, a dark twin on the shadow side
-      x.beginPath(); pts.forEach(([px, py], k) => k ? x.lineTo(px, py) : x.moveTo(px, py));
-      x.lineWidth = .55; x.strokeStyle = `rgba(0,8,14,${.5 * bright})`; x.save(); x.translate(.35, .35); x.stroke(); x.restore();
-      x.lineWidth = .32; x.strokeStyle = `rgba(242,250,255,${.9 * bright})`; x.stroke();
-    };
-    const path = (sx, sy, a, len, step, wig) => { const pts = []; let px = sx, py = sy;
-      for (let d = 0; d <= len; d += step) { pts.push([px, py, (R() < .5 ? 1 : 1) * (.5 + .5 * R()), .7 + .6 * R()]); a += (R() - .5) * wig; px += Math.cos(a) * step; py += Math.sin(a) * step; }
+    // ---- the crack network ----
+    const cracks = [];   // each: points [x, y], plane width at each point, plane side (+1/-1), strength
+    const walk = (sx, sy, a, len, kink, bend) => { const pts = [[sx, sy]]; let px = sx, py = sy, d = 0;
+      while (d < len) { const st = kink * (.5 + R()); a += (R() - .5) * bend; px += Math.cos(a) * st; py += Math.sin(a) * st; d += st; pts.push([px, py]);
+        if (px < -60 || py < -60 || px > Wm + 60 || py > Hm + 60) break; }
       return pts; };
-    // long pressure cracks across the sheet, avoiding the text's middle (they may pass under the letter)
-    const big = W > H ? 3 : 2;
-    for (let c = 0, tries = 0; c < big && tries < 200; tries++) {
-      const edge = R(), a0 = R() * TAU;
-      const sx = edge < .5 ? Wm * R() : (R() < .5 ? 0 : Wm), sy = edge < .5 ? (R() < .5 ? 0 : Hm) : Hm * R();
-      const a = Math.atan2(Hm / 2 - sy, Wm / 2 - sx) + (R() - .5) * 1.2 + 0 * a0, pts = path(sx, sy, a, Math.hypot(Wm, Hm) * (.5 + .5 * R()), 10 + 14 * R(), .22);
-      if (pts.some(p => quiet(p[0], p[1]) > .4)) continue;
-      crack(pts, 8 + 10 * R(), 1);
-      // branches
-      for (let b = 0; b < 4; b++) { const p = pts[1 + (R() * (pts.length - 2) | 0)], ba = Math.atan2(pts[pts.length - 1][1] - pts[0][1], pts[pts.length - 1][0] - pts[0][0]) + (R() < .5 ? 1 : -1) * (.6 + .6 * R());
-        const bp = path(p[0], p[1], ba, 15 + 45 * R(), 3 + 3 * R(), .5).filter(q => quiet(q[0], q[1]) < .4); if (bp.length > 1) crack(bp, 1.5 + 3 * R(), .7); }
-      c++;
+    // where a new crack meets an old one it stops (cracks end on each other)
+    const segHit = (ax, ay, bx, by) => { let best = null, bt = 1;
+      for (const c of cracks) for (let k = 1; k < c.pts.length; k++) { const [cx, cy] = c.pts[k - 1], [dx, dy] = c.pts[k];
+        const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(den) < 1e-9) continue;
+        const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+        if (t > .02 && t < bt && u >= 0 && u <= 1) { bt = t; best = [ax + (bx - ax) * t, ay + (by - ay) * t]; } }
+      return best; };
+    const clip = pts => { const out = [pts[0]]; for (let k = 1; k < pts.length; k++) { const h = segHit(out[k - 1][0], out[k - 1][1], pts[k][0], pts[k][1]); if (h) { out.push(h); break; } out.push(pts[k]); } return out; };
+    // long main cracks right across, two families of directions so they cross in big polygons
+    const D0 = R() * Math.PI, diag = Math.hypot(Wm, Hm), main = Math.round(diag / 150) + 2;
+    for (let k = 0; k < main; k++) {
+      const a = D0 + (k % 2 ? Math.PI / 2 : 0) + (R() - .5) * .7, cx = Wm * R(), cy = Hm * R();
+      const p1 = walk(cx, cy, a, diag, 35, .22), p2 = walk(cx, cy, a + Math.PI, diag, 35, .22);
+      const pts = p2.reverse().concat(p1.slice(1));
+      cracks.push({ pts, w: 6 + 22 * R(), side: R() < .5 ? 1 : -1, str: .8 + .2 * R() });
     }
-    // short star cracks round a few points (a stone thrown on it once)
-    for (let n = 0, made = 0; n < 200 && made < 1; n++) {
-      const sx = Wm * R(), sy = Hm * R(); if (quiet(sx, sy) > 0 || inMark(sx, sy, 15) || snowAt(sx, sy) > 0) continue;
-      for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + (R() - .5) * .6; crack(path(sx, sy, a, 8 + 22 * R(), 2 + 2 * R(), .3), 1.5 + 2 * R(), .85); }
-      x.beginPath(); x.arc(sx, sy, 1.6, 0, TAU); x.fillStyle = "rgba(235,245,250,.75)"; x.fill(); made++;
+    // secondary cracks: off a crack at an angle, ending on the next one they meet
+    for (let k = 0; k < main * 5; k++) {
+      const c = cracks[(R() * cracks.length) | 0], i = 1 + ((R() * (c.pts.length - 2)) | 0); if (!c.pts[i]) continue;
+      const [px, py] = c.pts[i], [qx, qy] = c.pts[i - 1], base = Math.atan2(py - qy, px - qx), a = base + (R() < .5 ? 1 : -1) * (.5 + 1.1 * R());
+      const pts = clip(walk(px + Math.cos(a) * .5, py + Math.sin(a) * .5, a, 40 + 260 * R(), 22, .3));
+      if (pts.length > 1) cracks.push({ pts, w: 3 + 12 * R(), side: R() < .5 ? 1 : -1, str: .55 + .35 * R() });
+    }
+    // fine hairlines: short, faint, everywhere
+    for (let k = 0; k < diag / 7; k++) { const a = R() * Math.PI * 2, pts = clip(walk(Wm * R(), Hm * R(), a, 15 + 90 * R(), 8, .35)); if (pts.length > 1) cracks.push({ pts, w: 0, side: 1, str: .25 + .3 * R() }); }
+
+    const qa = (px, py) => 1 - .78 * quiet(px, py);
+    // 1) the ice beside each crack is lit paler (light scattered off the plane below)
+    for (const c of cracks) if (c.w > 0) { x.beginPath(); c.pts.forEach((p, k) => k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
+      x.lineWidth = c.w * 3.2; x.strokeStyle = `rgba(80,175,190,${.06 * c.str})`; x.stroke(); x.lineWidth = c.w * 1.6; x.strokeStyle = `rgba(110,195,205,${.06 * c.str})`; x.stroke(); }
+    // 2) the planes: a milky sheet on one side, brightest at the surface line, fading as it goes down; its width breathes
+    for (const c of cracks) if (c.w > 0) {
+      const ph = R() * 50;
+      for (let k = 1; k < c.pts.length; k++) {
+        const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy * c.side, ny = ux * c.side;
+        const steps = Math.ceil(L / .7);
+        for (let q = 0; q < steps; q++) {
+          const t = q / steps, px = ax + dx * t, py = ay + dy * t, al = qa(px, py) * c.str;
+          const w = c.w * (.45 + .55 * (vn(ph + (k + t) * .35, 1, 51) * .5 + .5)) * (.94 + .12 * R());
+          const g = x.createLinearGradient(px, py, px + nx * w, py + ny * w);
+          g.addColorStop(0, `rgba(225,245,248,${.34 * al})`); g.addColorStop(.18, `rgba(185,228,236,${.18 * al})`); g.addColorStop(.6, `rgba(140,205,218,${.065 * al})`); g.addColorStop(1, "rgba(120,190,205,0)");
+          x.beginPath(); x.moveTo(px, py); x.lineTo(px + ux * .9, py + uy * .9); x.lineTo(px + ux * .9 + nx * w, py + uy * .9 + ny * w); x.lineTo(px + nx * w, py + ny * w); x.closePath(); x.fillStyle = g; x.fill();
+          // hackles: fine striations running down the plane, slanted
+          if (R() < .3) { const f = w * (.3 + .7 * R()), sk = (R() - .3) * .6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (nx + ux * sk) * f, py + (ny + uy * sk) * f);
+            x.lineWidth = .12 + .2 * R(); x.strokeStyle = `rgba(235,250,252,${(.06 + .16 * R()) * al})`; x.stroke(); }
+        }
+        // sometimes the plane shows a little on the other side too
+        if (R() < .3) { const w = c.w * .25, g = x.createLinearGradient(ax, ay, ax - nx * w, ay - ny * w); g.addColorStop(0, `rgba(215,240,245,${.25 * c.str * qa(ax, ay)})`); g.addColorStop(1, "rgba(160,215,225,0)");
+          x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineTo(bx - nx * w, by - ny * w); x.lineTo(ax - nx * w, ay - ny * w); x.closePath(); x.fillStyle = g; x.fill(); }
+      }
+    }
+    // 3) the surface lines: a dark hair on the shadow side, then the bright line, sometimes doubled
+    for (const c of cracks) {
+      const lw = c.w > 0 ? .35 + c.w * .012 : .2;
+      for (let k = 1; k < c.pts.length; k++) { const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], al = qa((ax + bx) / 2, (ay + by) / 2) * c.str;
+        x.beginPath(); x.moveTo(ax + .3, ay + .3); x.lineTo(bx + .3, by + .3); x.lineWidth = lw * 1.2; x.strokeStyle = `rgba(0,20,30,${.35 * al})`; x.stroke();
+        x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineWidth = lw; x.strokeStyle = `rgba(240,252,255,${(c.w > 0 ? .85 : .45) * al})`; x.stroke();
+        if (c.w > 12 && R() < .35) { const o = .8 + R(); x.beginPath(); x.moveTo(ax + o, ay - o * .3); x.lineTo(bx + o, by - o * .3); x.lineWidth = lw * .5; x.strokeStyle = `rgba(230,248,252,${.4 * al})`; x.stroke(); } }
     }
     x.restore();
-    // the low sun: one broad cold sheen across the ice from the upper left
+    // the sky's cold sheen across the surface, strongest from the upper right
     x.save(); x.scale(s, s);
-    const gR = x.createLinearGradient(0, 0, W * .6, H); gR.addColorStop(0, "rgba(190,220,240,.10)"); gR.addColorStop(.4, "rgba(190,220,240,.03)"); gR.addColorStop(1, "rgba(0,0,0,0)");
+    const gR = x.createLinearGradient(W, 0, W * .3, H); gR.addColorStop(0, "rgba(200,235,245,.12)"); gR.addColorStop(.5, "rgba(200,235,245,.03)"); gR.addColorStop(1, "rgba(0,0,0,0)");
     x.fillStyle = gR; x.fillRect(0, 0, W, H); x.restore();
     card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };

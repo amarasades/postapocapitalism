@@ -31,33 +31,28 @@
       for (let i = 0; i < cw; i++) {
         const xm = i / mm, o = j * cw + i, q = quiet(xm, ym);
         // the plate: the upper plate (above the lap line) lies 8 mm higher; its edge is a little wavy, mill-scale rough
-        const ac = P.vert ? xm : ym, al = P.vert ? ym : xm;   // across the lap, along it
-        const lapE = LAPY + 1.2 * vn(al / 90, 1, 3), up = ac < lapE;
-        let h = up ? 12 : 0;
-        if (up) h -= 2.4 * ss(lapE - 3, lapE, ac);   // the edge's rounded corner
+        const lapE = LAPY + 1.2 * vn(xm / 90, 1, 3), up = ym < lapE;
+        let h = up ? 8 : 0;
+        if (up) h -= 1.6 * ss(lapE - 2.5, lapE, ym);   // the edge's rounded corner
         // the butt weld: a bead 9 mm wide across the plate, rippled (chevrons pointing along the weld)
-        const sx = SEAMX + 2 * vn(ac / 80, 2, 5), dw = Math.abs(al - sx);
+        const sx = SEAMX + 2 * vn(ym / 80, 2, 5), dw = Math.abs(xm - sx);
         let weld = 0;
-        if (dw < 9) { const rip = .5 + .5 * Math.sin((ac - dw * .9) / 2.8 * TAU), ground = ss(.35, .7, vn(ac / 70, 3, 7) * .5 + .5);
-          weld = (1 - (dw / 9) ** 2) * (2.6 - 1.5 * ground) + .5 * rip * (1 - dw / 9) * (1 - ground); h += weld; }
+        if (dw < 6) { const rip = .5 + .5 * Math.sin((ym - Math.abs(xm - sx) * .9) / 1.25 * TAU), ground = ss(.35, .7, vn(ym / 70, 3, 7) * .5 + .5);
+          weld = (1 - (dw / 6) ** 2) * (2.4 - 1.4 * ground) + .5 * rip * (1 - dw / 6) * (1 - ground); h += weld; }
         // rust: blooms where water stood, plus a background of pinholes; the text keeps its paint
         let rust = 0;
         for (const b of blooms) { const d = Math.hypot(xm - b[0], (ym - b[1]) * 1.15); if (d < b[2] * 1.8) rust = Math.max(rust, 1 - d / b[2] + .55 * fbm(xm / 9 + b[3], ym / 9, 4, 11)); }
         rust = Math.max(rust, ss(.55, .9, fbm(xm / 40, ym / 40, 5, 13)) * 1.1);
-        rust += .75 * ss(0, 2, weld) * (vn(ac / 14, 4, 15) * .5 + .6);       // the weld rusts first
-        if (Math.abs(ac - lapE) < 6) rust += .45 * (1 - Math.abs(ac - lapE) / 6) * (vn(al / 20, 5, 17) * .5 + .5);   // and the lap's crevice
+        rust += .75 * ss(0, 2, weld) * (vn(ym / 14, 4, 15) * .5 + .6);       // the weld rusts first
+        if (Math.abs(ym - lapE) < 6) rust += .45 * (1 - Math.abs(ym - lapE) / 6) * (vn(xm / 20, 5, 17) * .5 + .5);   // and the lap's crevice
         rust *= 1 - .75 * q;
-        // rivet heads (real scale: a 22 mm rivet in 12 mm plate has a ~36 mm snap head; two staggered rows ~85 mm
-        // apart along the lap): rounded over by decades of paint, a paint fillet round the skirt, worn through on the crown
+        // rivet heads: low worn domes; the paint goes first on their crowns and round their skirts
         let rv = 0, rvh = 0;
-        for (const r of rivets) { const d = Math.hypot(xm - r[0], ym - r[1]); if (d < 30) { const dd = d * (1 + .05 * vn(Math.atan2(ym - r[1], xm - r[0]) * 2, r[0], 9));
-          if (dd < 21) { const hd = dd < 17 ? 6.5 * Math.pow(1 - (dd / 17) ** 2, .6) : 0, fil = .9 * ss(21, 16, dd); if (hd + fil > rvh) rvh = hd + fil; rv = 1;
-            rust = Math.max(rust, r[2] ? .95 + .2 * fbm(xm / 1.5, ym / 1.5, 2, 8) : (.25 + .5 * ss(6, 0, dd) * r[3]) + .3 * fbm(xm / 1.8, ym / 1.8, 3, 8)); }
-          if (dd > 15) rust = Math.max(rust, (r[2] ? .85 : .55) * ss(27, 18, dd) * ss(14, 19, dd) + .25 * fbm(xm / 2, ym / 2, 2, 8)); } }
-        // pinpoint rust: round pits where the coat let water in, each with a halo, clustered in wetter places
-        { const pc = 7, gi = Math.floor(xm / pc), gj = Math.floor(ym / pc);
-          if (hs(gi, gj, 27) < .09 * ss(-.3, .5, fbm(xm / 60, ym / 60, 2, 28) + .2)) { const px = (gi + .25 + .5 * hs(gi, gj, 26)) * pc, py = (gj + .25 + .5 * hs(gi, gj, 24)) * pc, pr = .4 + 1.1 * hs(gi, gj, 22) ** 2, d = Math.hypot(xm - px, ym - py) * (1 + .3 * vn(xm / .8, ym / .8, 21));
-            if (d < pr * 2.4) rust = Math.max(rust, (d < pr ? .95 : .55 * ss(pr * 2.4, pr, d)) * (1 - .6 * q)); } }
+        for (const r of rivets) { const d = Math.hypot(xm - r[0], ym - r[1]); if (d < 13) { const dd = d * (1 + .06 * vn(Math.atan2(ym - r[1], xm - r[0]) * 2, r[0], 9));
+          if (dd < 6.8) { rvh = 2.6 * Math.sqrt(1 - (dd / 6.8) ** 2); rv = 1; rust = Math.max(rust, (r[2] ? .95 : .4 + .3 * ss(3, 0, d)) + .25 * fbm(xm / 1.5, ym / 1.5, 2, 8)); }
+          else rust = Math.max(rust, (r[2] ? .8 : .55) * ss(11, 7, dd) + .2 * fbm(xm / 2, ym / 2, 2, 8)); } }
+        // pinpoint rust all over: the paint's pores
+        rust = Math.max(rust, ss(.62, .8, vn(xm / 2.4, ym / 2.4, 27)) * ss(-.2, .4, fbm(xm / 50, ym / 50, 2, 28)) * .9 * (1 - .6 * q));
         // scuffs: a walkway of fine scratches through the top coat
         const sa = .3 + .4 * vn(xm / 200, ym / 200, 29), ca = Math.cos(sa), sn = Math.sin(sa), scf = Math.abs(vn((xm * ca + ym * sn) / .35, (ym * ca - xm * sn) / 18, 30));
         const scuff = scf < .03 ? ss(.03, 0, scf) * ss(.1, .6, fbm(xm / 90, ym / 90, 2, 31)) : 0;
@@ -67,14 +62,17 @@
           const e = Math.min(pt[2] - Math.abs(u), pt[3] - Math.abs(v2)) + 6 * fbm(xm / 9, ym / 9, 3, 32 + pt[5]) + 1.5 * vn(xm / 1.2, ym / 1.2, 40); if (e > 0) rep = Math.max(rep, ss(0, .8, e) * .8); }
         if (rep) rust *= 1 - .7 * rep;
         // paint layers: top coat (0.35 mm) lost where rust > .45, primer (0.2 mm) lost where > .7; flake edges ragged
-        const rag = .08 * fbm(xm / 1.6, ym / 1.6, 3, 19);
+        const rag = .08 * fbm(xm / 1.6, ym / 1.6, 5, 19) + .025 * vn(xm / .35, ym / .35, 20);
         const top = ss(.47, .43, rust + rag), pri = ss(.72, .68, rust + rag * 1.3);
-        const sc = fbm(xm / 2.2, ym / 2.2, 4, 21);   // rust scale: lumpy, flaky
+        const sc = fbm(xm / 2.2, ym / 2.2, 6, 21) + .35 * ss(.15, .3, Math.abs(vn(xm / 3.5, ym / 3.5, 22))) - .2;   // rust scale: lumpy, flaking in plates with lifted edges
         h += .35 * top + .2 * pri + (1 - pri) * (.25 * sc - .15 + .3 * ss(.75, 1.4, rust) * (fbm(xm / 5, ym / 5, 3, 23)));
-        if (rv) h = Math.max(h, (up ? 12 : 0) + rvh + .3 * pri);
-        h += .12 * rep + top * .11 * (vn(xm / .55, ym / .55, 42) + .6 * vn(xm / .3, ym / .3, 43));
+        if (rv) h = Math.max(h, 8 + rvh + .3 * pri);
+        h += .12 * rep;
+        // non-slip grit in the deck paint, and old paint crazed into fine cracks where it's thickest
+        const craze = top * ss(.06, .015, Math.abs(vn(xm / 2.8 + .3 * vn(xm / 9, ym / 9, 46), ym / 2.8, 45))) * ss(-.1, .5, fbm(xm / 70, ym / 70, 2, 47));
+        h += top * (.09 * vn(xm / .5, ym / .5, 42) + .05 * vn(xm / .25, ym / .25, 43)) - .12 * craze;
         // blisters in the paint near the rust
-        if (top > .5) { const bl = vn(xm / 3.5, ym / 3.5, 25); if (bl > .45 && rust > .2) h += .5 * ss(.45, .8, bl) * ss(.2, .4, rust); }
+        if (top > .5) { const bl = vn(xm / 2.5, ym / 2.5, 25); if (bl > .55 && rust > .25) h += .3 * ss(.55, .8, bl); }
         // albedo
         let r, g, b;
         const grime = .85 + .15 * fbm(xm / 25, ym / 25, 3, 31), chalk = .08 * ss(.2, .7, fbm(xm / 60, ym / 60, 2, 33));
@@ -85,6 +83,7 @@
           if (rep) { pr0 += (58 - pr0) * rep; pg0 += (74 - pg0) * rep; pb0 += (62 - pb0) * rep; const br = .94 + .08 * vn(xm / .5, ym / 30, 38); pr0 *= rep ? br : 1; pg0 *= rep ? br : 1; pb0 *= rep ? br : 1; }
           const ch2 = chalk * (1 + 2 * fade) * (1 - rep);
           r = pr0 * wf * grime + 120 * ch2; g = pg0 * wf * grime + 115 * ch2; b = pb0 * wf * grime + 100 * ch2;
+          if (craze > 0) { const k = craze * .45; r *= 1 - k; g *= 1 - k; b *= 1 - k * .9; }
           if (scuff) { r += (110 - r) * scuff * .5; g += (70 - g) * scuff * .5; b += (55 - b) * scuff * .5; }
           // primer under it
           if (top < 1) { const pr = [128, 54, 34]; r = r * top + pr[0] * (1 - top); g = g * top + pr[1] * (1 - top); b = b * top + pr[2] * (1 - top); }
@@ -92,9 +91,9 @@
         else { r = g = b = 0; }
         if (pri < 1) {
           // rust: orange where it's fresh and dry, brown-black where it's thick and wet, pitted
-          const age = ss(.7, 1.5, rust + .3 * sc + (rv ? .5 + .3 * fbm(xm / 3, ym / 3, 2, 44) : 0)), hu = vn(xm / 7, ym / 7, 39) * .5 + .5;
+          const age = ss(.7, 1.5, rust + .3 * sc), hu = vn(xm / 7, ym / 7, 39) * .5 + .5;
           let rr = 150 - 70 * age + 20 * hu, gr = 72 - 40 * age + 12 * hu, br = 36 - 22 * age;
-          if (hs(i >> 1, j >> 1, 41) > .97 && age > .3) { rr *= .45; gr *= .45; br *= .45; }   // pits
+          if ((hs(i >> 1, j >> 1, 41) > .97 || vn(xm / .45, ym / .45, 48) > .72) && age > .3) { rr *= .45; gr *= .45; br *= .45; }   // pits
           r += rr * (1 - pri); g += gr * (1 - pri); b += br * (1 - pri);
         }
         if (rv && pri > .5) { r *= .9; g *= .9; b *= .9; }
@@ -122,7 +121,7 @@
 
   const draw = () => {
     const W = card.clientWidth, H = card.clientHeight; if (W < 50 || H < 50) return;
-    const s = Math.min(devicePixelRatio || 1, 2), cw = Math.round(W * s), ch = Math.round(H * s), long = W >= H;
+    const s = Math.min(devicePixelRatio || 1, 3), cw = Math.round(W * s), ch = Math.round(H * s), long = W >= H;
     const cr = card.getBoundingClientRect(), mk = card.querySelector(".mark").getBoundingClientRect();
     const mmC = Math.max(.7, mk.width * (4 / 5.2) / 175), mm = mmC * s, Wm = W / mmC, Hm = H / mmC;
     let t0 = 1e9, t1 = -1e9, u0 = 1e9, u1 = -1e9; const rg = document.createRange(), tw = document.createTreeWalker(card.querySelector(".mark + div"), NodeFilter.SHOW_TEXT);
@@ -133,17 +132,13 @@
     const M0 = (mk.left - cr.left) / mmC, M1 = (mk.right - cr.left) / mmC, N0 = (mk.top - cr.top) / mmC, N1 = (mk.bottom - cr.top) / mmC;
     const R = rng(11011);
     // the lap joint across, above the text on desktop (between letter and text on phones); the weld seam the other way
-    // the lap joint: down between the letter and the text on wide screens (rivets beside the letter, the text on the
-    // plain plate), across between them on phones; the weld seam the other way, clear of the text
-    const vert = long, LAPY = long ? Math.max(M1 - 20, T0 - 26) : (N1 + U0) / 2, SEAMX = long ? U1 + (Hm - U1) * .55 : Wm * .86;
-    const rivets = [], P0 = 10 + 30 * R(), LEN = long ? Hm : Wm;
-    for (const [row, off] of [[33, 0], [88, 42.5]]) for (let a = P0 + off - 85; a < LEN + 30; a += 85 + 3 * (R() - .5)) { const c = LAPY - row + 1.5 * (R() - .5);
-      rivets.push([vert ? c : a, vert ? a : c, R() < .14 ? 1 : 0, R()]); }
+    const LAPY = long ? Math.max(30, U0 - 22) : (N1 + U0) / 2, SEAMX = long ? (M1 + T0) / 2 + 8 : Wm * .86;
+    const rivets = []; for (let x = 10 + 12 * R(); x < Wm; x += 30 + 4 * (R() - .5)) rivets.push([x, LAPY - 14 + 1.2 * (R() - .5), R() < .3 ? 1 : 0]);
     const blooms = [];
     for (let n = 0; n < 400 && blooms.length < (long ? 9 : 7); n++) { const x = Wm * R(), y = Hm * R(); if (quiet(x, y) > 0) continue; blooms.push([x, y, 10 + 34 * R() ** 1.5, R() * 50]); }
-    const patches = []; for (let k = 0; k < 0; k++) patches.push([Wm * R(), Hm * R(), 25 + 50 * R(), 18 + 35 * R(), (R() - .5) * .3, k * 3]);
+    const patches = []; for (let k = 0; k < (long ? 3 : 2); k++) patches.push([Wm * R(), Hm * R(), 25 + 50 * R(), 18 + 35 * R(), (R() - .5) * .3, k * 3]);
     const HT = new Float32Array(cw * ch), AL = new Float32Array(cw * ch * 3), D = new Float32Array(cw * ch * 4);
-    field({ cw, ch, mm, HT, AL, quiet, LAPY, SEAMX, rivets, blooms, patches, vert });
+    field({ cw, ch, mm, HT, AL, quiet, LAPY, SEAMX, rivets, blooms, patches });
     shade({ cw, ch, mm, HT, AL, D });
     const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const x = cv.getContext("2d");
     const img = x.createImageData(cw, ch); for (let k = 0; k < D.length; k++) img.data[k] = D[k];
@@ -153,10 +148,10 @@
     const run = (sx, sy, len, w, a) => { let px = sx, py = sy; x.lineCap = "round";
       for (let k = 0; k < len; k += 1.5) { const nx = px + .6 * (R() - .5), ny = py + 1.5; const f = 1 - k / len;
         x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.lineWidth = w * (.6 + .4 * f); x.strokeStyle = `rgba(${120 + 30 * R() | 0},${48 + 10 * R() | 0},20,${a * f})`; x.stroke(); px = nx; py = ny; } };
-    for (const r of rivets) if (R() < .6) { const n = 1 + (R() * 2 | 0); for (let k = 0; k < n; k++) run(r[0] + (R() - .5) * 18, r[1] + 16, 20 + 70 * R(), 1.5 + 2.5 * R(), .16 + .14 * R()); }
+    for (const r of rivets) if (R() < .6) { const n = 1 + (R() * 2 | 0); for (let k = 0; k < n; k++) run(r[0] + (R() - .5) * 6, r[1] + 5, 15 + 60 * R(), 1.2 + 2 * R(), .16 + .14 * R()); }
     for (const b of blooms) for (let k = 0; k < 3; k++) { const sx = b[0] + (R() - .5) * b[2], sy = b[1] + b[2] * .5; if (quiet(sx, sy + 20) > .2) continue; run(sx, sy, 20 + 70 * R(), 1.5 + 3 * R(), .12 + .1 * R()); }
     x.restore();
-    card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
+    card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .93)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };
   let lastW = 0, lastH = 0, T = 0;
   const paint = window.GCACHE ? GCACHE.lazy(card, "g11", document.currentScript, draw) : draw;
