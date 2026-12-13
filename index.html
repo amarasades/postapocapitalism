@@ -54,8 +54,8 @@
 // need a place lookup, big downloads and a long paint; dust, deep and bloom are instant (baked or CSS). The plain URL only
 // rotates into the heavy ones on a device that has proved fast here. Every visit (heavy or not) measures this device as it is
 // NOW (a 150k-step arithmetic loop when the page is idle, so a tired, unrestarted laptop counts as slow) and how long the page
-// itself took to arrive; the most recent visit decides the next one. A first visit with nothing measured gets a fast sky,
-// unless Chrome reports a fast connection and a strong device. ?speed=fast|slow forces the call; ?speeddebug logs it.
+// itself took to arrive; the most recent visit decides the next one. A first visit on iOS gets a fast sky; anywhere else a
+// 6 ms test in this script decides (plus Chrome's connection type and memory where it reports them). ?speed=fast|slow forces the call; ?speeddebug logs it.
 window.SPEED = (q => {
   const K = "pac-speed", CPU_MS = 9, NET_MS = 2500, AGE = 14 * 864e5;
   const c = navigator.connection || {}, slowNet = !!c.saveData || /(^|-)2g|3g/.test(c.effectiveType || "");
@@ -66,8 +66,17 @@ window.SPEED = (q => {
   else if (q.get("speed") === "slow") { ok = false; why = "forced"; }
   else if (slowNet) { ok = false; why = "connection " + (c.saveData ? "data saver" : c.effectiveType); }
   else if (rec && Date.now() - rec.t < AGE) { ok = !rec.slow; why = `last visit: cpu ${rec.cpu} ms, page ${rec.net} ms`; }
-  else if (c.effectiveType === "4g" && (navigator.deviceMemory || 0) >= 8 && (navigator.hardwareConcurrency || 0) >= 8) { ok = true; why = "first visit, fast connection + strong device"; }
-  else { ok = false; why = "first visit, nothing measured yet"; }
+  else if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) { ok = false; why = "first visit on iOS: fast sky first"; }
+  else if ((navigator.deviceMemory || 8) < 4 || (c.effectiveType && c.effectiveType !== "4g")) { ok = false; why = `first visit, ${navigator.deviceMemory} GB / ${c.effectiveType}`; }
+  else {
+    // first visit, not iOS (owner, Dec 13: Android and laptops should be judged in milliseconds and get the better version):
+    // a 6 ms test right here, before anything loads. the first 1.5 ms warm the JIT and aren't counted; this container does
+    // ~11-16k steps/ms, so under 4k (about 3x slower) counts as slow
+    const t0 = performance.now(), a = new Float64Array(1024); let x = 1, y = 0, n = 0, ts = 0;
+    for (;;) { for (let i = 0; i < 2000; i++) { x = Math.sqrt(x * 1.000001 + i) % 97.3; a[i & 1023] = x; y += a[(i * 7) & 1023]; }
+      const t = performance.now() - t0; if (!ts && t > 1.5) { ts = t; n = 0; } else n += 2000; if (t > 6 || y < 0) break; }
+    const rate = Math.round(n / (performance.now() - t0 - ts)); ok = rate >= 4000; why = `first visit, quick test ${rate} steps/ms`;
+  }
   // measure, once the page has loaded and gone quiet; never while hidden (timers are throttled there)
   const bench = () => { const t = performance.now(); let x = 1, y = 0; const a = new Float64Array(4096);
     for (let i = 0; i < 150000; i++) { x = Math.sqrt(x * 1.000001 + i) % 97.3; a[i & 4095] = x; y += a[(i * 7) & 4095]; }
