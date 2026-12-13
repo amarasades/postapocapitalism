@@ -30,11 +30,11 @@
       const ym = j / mm;
       for (let i = 0; i < cw; i++) {
         const xm = i / mm, o = j * cw + i, q = quiet(xm, ym);
-        // the plate: the upper plate (above the lap line) lies 8 mm higher; its edge is a little wavy, mill-scale rough
+        // the plate: the upper plate (above the lap line) lies 3 mm higher (owner: a thin plate, a skinny shadow); its edge is a little wavy, mill-scale rough
         const lapE = LAPY + 1.2 * vn(xm / 90, 1, 3), up = ym < lapE;
-        let h = up ? 8 : 0;
-        if (up) h -= 1.6 * ss(lapE - 2.5, lapE, ym);   // the edge's rounded corner
-        else h -= 1.2 * ss(4, 0, ym - lapE) * (.7 + .3 * vn(xm / 6, 2, 4));   // the lower plate wasted into a groove where water sits at the lap
+        let h = up ? 3 : 0;
+        if (up) h -= .7 * ss(lapE - 1.1, lapE, ym);   // the edge's rounded corner
+        else h -= .4 * ss(1.8, 0, ym - lapE) * (.7 + .3 * vn(xm / 6, 2, 4));   // the lower plate wasted into a groove where water sits at the lap
         // the butt weld: a 10 mm bead across the plate, convex, rippled in tight chevrons (each a puddle of the arc as
         // it moved on), undercut toes at its edges, ground flat in stretches (grinder marks across it), spatter beside it
         const sx = SEAMX + 1.5 * vn(ym / 80, 2, 5) + .4 * vn(ym / 9, 2, 6), dw = Math.abs(xm - sx);
@@ -53,7 +53,7 @@
         for (const b of blooms) { const d = Math.hypot(xm - b[0], (ym - b[1]) * 1.15); if (d < b[2] * 1.8) rust = Math.max(rust, 1 - d / b[2] + .45 * fbm(xm / 9 + b[3], ym / 9, 4, 11) + .2 * fbm(xm / 2.5, ym / 2.5, 3, 12)); }
         rust = Math.max(rust, ss(.55, .9, fbm(xm / 40, ym / 40, 5, 13)) * 1.1);
         rust += (.55 * ss(0, 1.6, weld) + .4 * toe) * (vn(ym / 14, 4, 15) * .5 + .6) * (1 - .5 * wgr);       // the weld and its toes rust first
-        if (Math.abs(ym - lapE) < 6) rust += .45 * (1 - Math.abs(ym - lapE) / 6) * (vn(xm / 20, 5, 17) * .5 + .5);   // and the lap's crevice
+        if (Math.abs(ym - lapE) < 3) rust += .45 * (1 - Math.abs(ym - lapE) / 3) * (vn(xm / 20, 5, 17) * .5 + .5);   // and the lap's crevice
                 // rivet heads: low worn domes; the paint goes first on their crowns and round their skirts. Not all alike:
         // some clogged under years of paint, some sheared off flat, a few gone, leaving the hole
         let rv = 0, rvh = 0, hole = 0, shear = 0;
@@ -92,7 +92,7 @@
         // blisters in the paint near the rust
         if (top > .5) { const bl = vn(xm / 2.5, ym / 2.5, 25); if (bl > .55 && rust > .25) h += .3 * ss(.55, .8, bl); }
         // dirt: packed into the step below the lap, round the rivet skirts, in the low spots
-        const dirt = (!up ? .45 * ss(9, 0, ym - lapE) * (.6 + .4 * fbm(xm / 6, ym / 3, 3, 49)) : 0) + .08 * ss(.15, .6, fbm(xm / 30, ym / 30, 3, 50)) * (1 - top * .3);
+        const dirt = (!up ? .45 * ss(4, 0, ym - lapE) * (.6 + .4 * fbm(xm / 6, ym / 3, 3, 49)) : 0) + .08 * ss(.15, .6, fbm(xm / 30, ym / 30, 3, 50)) * (1 - top * .3);
         // iron stain: the paint round failing spots goes tea-brown before it lifts
         const stain = 0;
         // dried puddle rings: pale salt tide marks
@@ -138,8 +138,8 @@
         }
         // the lap edge, made to read (owner): a lit lip along the upper plate's rounded edge, a dark contact shadow under it
         { const e = ym - lapE;
-          if (e < -.6 && e > -4.2) { const k = ss(-4.2, -3, e) * ss(-.6, -1.6, e) * (.3 + .15 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
-          if (e >= 0 && e < 9) { const k = (.75 * ss(9, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
+          if (e < -.2 && e > -1.8) { const k = ss(-1.8, -1.2, e) * ss(-.2, -.7, e) * (.3 + .15 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
+          if (e >= 0 && e < 3.5) { const k = (.75 * ss(3.5, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
         if (dirt > 0) { const k = cl(dirt) * .5; r += (34 - r) * k; g += (30 - g) * k; b += (24 - b) * k; }
         HT[o] = h; AL[o * 3] = r; AL[o * 3 + 1] = g; AL[o * 3 + 2] = b;
       }
