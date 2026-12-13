@@ -49,17 +49,17 @@
         if (t > .02 && t < bt && u >= 0 && u <= 1) { bt = t; best = [ax + (bx - ax) * t, ay + (by - ay) * t]; } }
       return best; };
     const clip = pts => { const out = [pts[0]]; for (let k = 1; k < pts.length; k++) { const h = segHit(out[k - 1][0], out[k - 1][1], pts[k][0], pts[k][1]); if (h) { out.push(h); break; } out.push(pts[k]); } return out; };
-    const diag = Math.hypot(Wm, Hm), D0 = R() * Math.PI, main = Math.round(diag / 130) + 2;
+    const diag = Math.hypot(Wm, Hm), D0 = R() * Math.PI, main = Math.round(diag / 170) + 2;
     for (let k = 0; k < main; k++) { const a = D0 + (k % 2 ? Math.PI / 2 : 0) + (R() - .5) * .8, cx = Wm * R(), cy = Hm * R();
-      const p1 = walk(cx, cy, a, diag, 6, .14), p2 = walk(cx, cy, a + Math.PI, diag, 6, .14);
-      cracks.push({ pts: p2.reverse().concat(p1.slice(1)), w: 9 + 26 * R(), str: .85 + .15 * R(), lw: .3 + .25 * R(), line: 1 }); }
-    for (let k = 0; k < main * 4; k++) { const c = cracks[(R() * cracks.length) | 0], i = 1 + ((R() * (c.pts.length - 2)) | 0); if (!c.pts[i]) continue;
+      const p1 = walk(cx, cy, a, diag, 6, .07), p2 = walk(cx, cy, a + Math.PI, diag, 6, .07);
+      cracks.push({ pts: p2.reverse().concat(p1.slice(1)), w: 14 + 30 * R(), str: .9 + .1 * R(), lw: .35 + .25 * R(), line: 1 }); }
+    for (let k = 0; k < main * 3; k++) { const c = cracks[(R() * cracks.length) | 0], i = 1 + ((R() * (c.pts.length - 2)) | 0); if (!c.pts[i]) continue;
       const [px, py] = c.pts[i], [qx, qy] = c.pts[i - 1], a = Math.atan2(py - qy, px - qx) + (R() < .5 ? 1 : -1) * (.6 + .9 * R());
-      const pts = clip(walk(px + Math.cos(a) * .4, py + Math.sin(a) * .4, a, 40 + 240 * R(), 5, .16));
-      if (pts.length > 2) cracks.push({ pts, w: 4 + 14 * R(), str: .6 + .3 * R(), lw: .2 + .18 * R(), line: 1 }); }
-    for (let k = 0; k < diag / 12; k++) { const pts = clip(walk(Wm * R(), Hm * R(), R() * TAU, 12 + 70 * R(), 3, .2)); if (pts.length > 2) cracks.push({ pts, w: 1 + 3 * R(), str: .3 + .3 * R(), lw: .12 + .08 * R(), line: 1 }); }
+      const pts = clip(walk(px + Math.cos(a) * .4, py + Math.sin(a) * .4, a, 40 + 240 * R(), 5, .09));
+      if (pts.length > 2) cracks.push({ pts, w: 3 + 9 * R(), str: .4 + .3 * R(), lw: .15 + .12 * R(), line: 1 }); }
+    for (let k = 0; k < diag / 16; k++) { const pts = clip(walk(Wm * R(), Hm * R(), R() * TAU, 12 + 70 * R(), 3, .12)); if (pts.length > 2) cracks.push({ pts, w: 1 + 2 * R(), str: .15 + .2 * R(), lw: .1 + .05 * R(), line: 1 }); }
     // planes deep down with no surface trace: they only show as a soft pale sheet
-    for (let k = 0; k < diag / 60; k++) cracks.push({ pts: walk(Wm * R(), Hm * R(), R() * TAU, 50 + 160 * R(), 6, .12), w: 10 + 14 * R(), str: .2 + .15 * R(), lw: 0, line: 0 });
+    for (let k = 0; k < diag / 90; k++) cracks.push({ pts: walk(Wm * R(), Hm * R(), R() * TAU, 50 + 160 * R(), 6, .12), w: 10 + 14 * R(), str: .2 + .15 * R(), lw: 0, line: 0 });
 
     // ---- seeds: every crack sampled every half pixel, each sample carries the plane's state there ----
     let SX = [], SY = [], NX = [], NY = [], OF = [], ST = [], LW = [];
@@ -109,13 +109,15 @@
       for (let i = 0; i < cw; i++) { const xm = i / mm, o = j * cw + i, q = quiet(xm, ym), qa = 1 - .7 * q;
         // the water under clear ice: near black, a little green-blue, lighter where the bottom comes up
         const deep = fbm(xm / 260 + 3, ym / 200, 4, 3), t = ss(-.5, .6, deep);
-        let r = 3 + 12 * t, g = 12 + 42 * t, b = 22 + 52 * t;
+        let r = 6 + 26 * t, g = 30 + 62 * t, b = 48 + 66 * t;
         // light scattered back from deep in the ice: very soft, broad
-        const glow = ss(.1, .8, fbm(xm / 120, ym / 150 + 4, 3, 14)); r += 4 * glow; g += 30 * glow; b += 32 * glow;
+        const glow = ss(.1, .8, fbm(xm / 120, ym / 150 + 4, 3, 14)); r += 6 * glow; g += 26 * glow; b += 24 * glow;
+        // a frosty haze on the surface in broad patches, like the photo's paler stretches
+        { const hz = ss(.15, .85, fbm(xm / 110 + 9, ym / 55, 4, 15)) * .2 * qa; r += (150 - r) * hz; g += (196 - g) * hz; b += (206 - b) * hz; }
         // the fracture planes under the surface: bright where they meet the surface, fading as they go down; their deep
         // edge isn't a line, it dissolves unevenly (hackles), and the sheet itself is mottled
         { const v = PL[o]; if (v > .01) { const f = .6 + .9 * (fbm(xm / 1.8, ym / 1.8, 3, 91) * .5 + .5), pl = v * ss(.05 * f, .14 * f, v) * (.6 + .4 * fbm(xm / 3.5, ym / 3.5, 3, 92)) * qa, a = cl(pl * .85);
-          r += (170 - r) * a; g += (226 - g) * a; b += (234 - b) * a; } }
+          r += (178 - r) * a; g += (218 - g) * a; b += (224 - b) * a; } }
         // the cracks
         const k = NI[o];
         if (k >= 0) {
@@ -131,7 +133,7 @@
           r += (238 - r) * a2; g += (250 - g) * a2; b += (252 - b) * a2;
         }
         // wind-packed snow on the surface: irregular crisp patches, sparse, none behind the text
-        const sn = fbm(xm / 11, ym / 7, 5, 21) + .5 * ss(.2, .8, fbm(xm / 140, ym / 140, 2, 23)) - .72 - .6 * q;
+        const sn = fbm(xm / 11, ym / 7, 5, 21) + .5 * ss(.2, .8, fbm(xm / 140, ym / 140, 2, 23)) - .67 - .6 * q;
         if (sn > 0) { const kk = ss(0, .09, sn) * (.75 + .25 * fbm(xm / .8, ym / .8, 2, 26)); r += (226 - r) * kk; g += (234 - g) * kk; b += (238 - b) * kk; }
         // the sky's sheen on the surface, a little uneven (the surface isn't optically flat)
         const sh = (.02 + .06 * (1 - (xm / Wm * .6 + ym / Hm * .4))) * (.8 + .4 * fbm(xm / 60, ym / 60, 2, 31));
