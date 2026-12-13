@@ -156,17 +156,19 @@ Added Nov 28 because the products didn't show on Google at all, even for exact-n
 
 | Service | Used for | Notes |
 |---|---|---|
-| `get.geojs.io/v1/ip/geo.json` | IP → lat/lon, city, country | Free. Sends the visitor's IP to a third party (disclosed in the footer). |
+| `get.geojs.io/v1/ip/geo.json` | IP → lat/lon, city, country | Free. Sends the visitor's IP to a third party, so **only after consent** (see below). |
 | `api.open-meteo.com` forecast | current temp, feels-like, weather code, is_day | |
 | `air-quality-api.open-meteo.com` | current US AQI | |
 | `climate-api.open-meteo.com` | daily max temp 2025 to 2050 (~9.5k values) | Gives the warming rate and the 97th-percentile peak. It's heavy, so caching it (e.g. a Cloudflare Worker) is a todo. |
+
+**Consent (Dec 13, owner: "design a consent banner", "if they decline, just pick a random location for everything"):** the `PLACE` head script (before SPEED and SKY) is the one source of the visitor's place for the forecast, night and orbit. GeoJS is called only after **Allow** on the `.consent` banner (bottom, plain CSS smoked glass, outside `#vscroll`, shown 600 ms after `load` on the first visit; `pac-geo` = yes|no); the answer is kept on the device for a day (`pac-place`), so a returning visitor's place is instant (no GeoJS wait for night/orbit). Undecided or **Random city**: a random city from `PLACE`'s list, new every visit, resolved at once. Choosing later re-runs the forecast (`PLACE.on`) and moves the sky (`SKYPIC.place(lat, lon, true)` replaces the place; orbit refetches its tiles). The footer's "location settings" reopens the banner. `?noconsent` hides it (screenshots). The dev harnesses that mock GeoJS now get a random city unless they pass `&skyplace=` or set `pac-geo`.
 
 Failure mode: everything stays redacted ("Signal lost", ████, ··).
 
 ## 6. Open problems / todo (tell the owner, don't silently fix the big ones)
 
 1. **Open-Meteo's free tier is non-commercial.** This is a company site: get a paid key or ask them. A real licensing issue.
-2. **GDPR:** sending EU visitors' IP addresses to GeoJS with no consent is a grey area.
+2. **GDPR:** GeoJS now runs only after consent (Dec 13). Open-Meteo still receives every visitor's IP (any request does), and the consent copy hasn't been checked by a lawyer.
 3. **The live APIs have never been verified from the real site.** The cloud sandbox couldn't reach outside sites. Ask the owner what the live site shows (city or "Signal lost").
 4. **Safari / iOS glass is WebGL + VSCROLL** (see §4). Our own scroller replaces Apple's there: tune the feel from the owner's feedback (momentum .998/ms). Text behind the glass doesn't bend (only sky, sun, solar system). Verify on a real iPhone.
 5. **Performance:** ~8 refracting glass panels, including the sticky nav. Unmeasured on real phones.

@@ -50,6 +50,40 @@
 </script>
 <meta name="theme-color" content="#7a2e14">
 <script>
+// PLACE (owner, Dec 13: a consent banner, because the visitor's IP goes to GeoJS; "if they decline, just pick a random
+// location for everything"): the one source of the visitor's place for the forecast, night and orbit. GeoJS is asked only
+// after "Allow" (pac-geo = yes); its answer is kept on this device for a day (pac-place), so a returning visitor's place is
+// instant. Undecided or declined: a random city from the list, new every visit, resolved at once (no network wait). PLACE.p
+// resolves to GeoJS's own shape; PLACE.on(f) hears a later change (allowed or declined from the banner)
+window.PLACE = (() => {
+  const K = "pac-geo", KP = "pac-place", get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const C = [["Lagos", "NG", 6.45, 3.39], ["Cairo", "EG", 30.04, 31.24], ["Nairobi", "KE", -1.29, 36.82], ["Kinshasa", "CD", -4.32, 15.31],
+    ["Johannesburg", "ZA", -26.2, 28.05], ["Casablanca", "MA", 33.57, -7.59], ["Madrid", "ES", 40.42, -3.7], ["Rome", "IT", 41.9, 12.5],
+    ["Athens", "GR", 37.98, 23.73], ["Paris", "FR", 48.86, 2.35], ["London", "GB", 51.51, -.13], ["Berlin", "DE", 52.52, 13.4],
+    ["Warsaw", "PL", 52.23, 21.01], ["Kyiv", "UA", 50.45, 30.52], ["Istanbul", "TR", 41.01, 28.98], ["Tehran", "IR", 35.69, 51.39],
+    ["Dubai", "AE", 25.2, 55.27], ["Riyadh", "SA", 24.71, 46.68], ["Karachi", "PK", 24.86, 67.01], ["Delhi", "IN", 28.61, 77.21],
+    ["Mumbai", "IN", 19.08, 72.88], ["Dhaka", "BD", 23.81, 90.41], ["Bangkok", "TH", 13.76, 100.5], ["Jakarta", "ID", -6.21, 106.85],
+    ["Manila", "PH", 14.6, 120.98], ["Shanghai", "CN", 31.23, 121.47], ["Beijing", "CN", 39.9, 116.4], ["Seoul", "KR", 37.57, 126.98],
+    ["Tokyo", "JP", 35.68, 139.69], ["Sydney", "AU", -33.87, 151.21], ["Perth", "AU", -31.95, 115.86], ["Auckland", "NZ", -36.85, 174.76],
+    ["Los Angeles", "US", 34.05, -118.24], ["Phoenix", "US", 33.45, -112.07], ["Houston", "US", 29.76, -95.37], ["Chicago", "US", 41.88, -87.63],
+    ["New York", "US", 40.71, -74.01], ["Miami", "US", 25.76, -80.19], ["Mexico City", "MX", 19.43, -99.13], ["Toronto", "CA", 43.65, -79.38],
+    ["Bogotá", "CO", 4.71, -74.07], ["Lima", "PE", -12.05, -77.04], ["São Paulo", "BR", -23.55, -46.63], ["Buenos Aires", "AR", -34.6, -58.38],
+    ["Reykjavík", "IS", 64.15, -21.94], ["Moscow", "RU", 55.76, 37.62]];
+  const rnd = () => { const c = C[Math.floor(Math.random() * C.length)]; return { latitude: c[2], longitude: c[3], city: c[0], country_code: c[1], random: true }; };
+  const geo = () => fetch("https://get.geojs.io/v1/ip/geo.json").then(r => r.ok ? r.json() : Promise.reject()).then(g => {
+    const k = { latitude: g.latitude, longitude: g.longitude, city: g.city, region: g.region, country: g.country, country_code: g.country_code };
+    set(KP, JSON.stringify({ g: k, t: Date.now() })); return k; });
+  let cached = null; try { const v = JSON.parse(get(KP) || "null"); if (v && Date.now() - v.t < 864e5) cached = v.g; } catch (e) {}
+  const subs = [], P = { consent: get(K), on: f => subs.push(f), tell: g => subs.forEach(f => { try { f(g); } catch (e) {} }) };
+  P.p = P.consent === "yes" ? (cached ? Promise.resolve(cached) : (window.fetch ? geo() : Promise.reject())) : Promise.resolve(rnd());
+  P.p.catch(() => {});
+  P.allow = () => { const was = P.consent; P.consent = "yes"; set(K, "yes"); if (was !== "yes") geo().then(P.tell, () => {}); };
+  P.decline = () => { const was = P.consent; P.consent = "no"; set(K, "no"); set(KP, null); if (was === "yes") P.tell(rnd()); };
+  return P;
+})();
+</script>
+<script>
 // SPEED (owner, Dec 13: "send the fast one first", then judge whether the heavy one would load immediately): night and orbit
 // need a place lookup, big downloads and a long paint; dust, deep and bloom are instant (baked or CSS). The plain URL only
 // rotates into the heavy ones on a device that has proved fast here. Every visit (heavy or not) measures this device as it is
@@ -165,7 +199,7 @@ window.SPEED = (q => {
   // a second request to the same service the forecast asks, which only starts once the page has loaded)
   const PRE = { night: ["stars.json", "milkyway.jpg", "moon.jpg", "moon-relief.jpg"], orbit: ["earth-night.jpg", "earth-day.jpg", "stars.json", "moon.jpg", "moon-relief.jpg"] }[name];
   if (PRE && window.fetch) { S.pre = {}; PRE.forEach(f => { S.pre[f] = fetch("sky/" + f).then(r => r.ok ? r.blob() : Promise.reject()); S.pre[f].catch(() => {}); });
-    if (!q.get("skyplace")) { S.geo = fetch("https://get.geojs.io/v1/ip/geo.json").then(r => r.ok ? r.json() : Promise.reject()); S.geo.catch(() => {}); } }
+    if (!q.get("skyplace")) S.geo = window.PLACE.p; }   // PLACE: GeoJS only after consent (cached for a day), else a random city at once
   const hex = c => "#" + c.slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""), rgba = c => `rgba(${c.join(",")})`;
   ["--sky-1", "--sky-2", "--sky-3", "--sky-4", "--haze"].forEach((k, i) => st.setProperty(k, hex(S.stops[i][1])));
   const u = S.sun || P.dust_sun; if (u) { st.setProperty("--sun", hex(u.disc)); st.setProperty("--sun-rim", rgba(u.rim)); st.setProperty("--sun-glow", rgba(u.glow));
@@ -922,7 +956,7 @@ window.SPEED = (q => {
   <div class="wrap">
     <div class="glass bar hud" style="border-bottom:1px solid var(--edge)"><span class="id">ID</span><span>Status</span><span class="sp"></span><span style="color:var(--ink-soft)">Operations active</span></div>
     <div class="meta hud"><span>© <span id="yr">2026</span> postapocapitalism. Est. later.</span><span>We create futures.</span></div>
-    <p class="credit hud">Location approximated from your IP via <a href="https://www.geojs.io/">GeoJS</a>. Weather, air quality and climate projections by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Milky Way by <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a> (CC BY 4.0); Earth and Moon imagery by NASA. Future figures are extrapolated, and we'd prefer them to stay that way. Nothing is stored.</p>
+    <p class="credit hud">Location approximated from your IP via <a href="https://www.geojs.io/">GeoJS</a>, only if you allow it (<button type="button" class="geo-change" data-geo-open>location settings</button>). Weather, air quality and climate projections by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Milky Way by <a href="https://www.eso.org/public/images/eso0932a/">ESO/S. Brunier</a> (CC BY 4.0); Earth and Moon imagery by NASA. Future figures are extrapolated, and we'd prefer them to stay that way. Your choice and your place are kept on your device only; nothing is sent to us.</p>
   </div>
 </footer>
 
@@ -1446,14 +1480,18 @@ window.SPEED = (q => {
   }
   tele.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); schedule(); } });
 
-  async function resolve() {
+  // PLACE (consent): the visitor's place if they allowed GeoJS, else a random city; a later Allow / Decline re-runs this
+  let run = 0;
+  if (window.PLACE) PLACE.on(g => { const r = ++run; Object.assign(S, { curTemp: null, feels: null, code: null, day: 1, curAqi: null, rate: null, peak: null }); resolve(Promise.resolve(g), r, true); });
+  async function resolve(src, me = run, again = false) {
     try {
-      const g = await getJSON("https://get.geojs.io/v1/ip/geo.json");
+      const g = await (src || (window.PLACE ? PLACE.p : getJSON("https://get.geojs.io/v1/ip/geo.json")));
+      if (me !== run) return;
       const lat = parseFloat(g.latitude), lon = parseFloat(g.longitude);
       if (!isFinite(lat) || !isFinite(lon)) throw new Error("no coords");
       const city = g.city || g.region || g.country || "Unknown";
       S.loc = { lat, lon, city, cc: g.country_code || g.country || "", label: `${city}|${g.country_code || ""}` };
-      if (window.SKYPIC) SKYPIC.place(lat, lon);   // the night sky is the visitor's own
+      if (window.SKYPIC) SKYPIC.place(lat, lon, again);   // the night sky is the visitor's own (again: replace the earlier place)
     } catch (e) {
       build(); tele.classList.remove("resolving"); render(); startCycle(); return; // signal lost
     }
@@ -1463,6 +1501,7 @@ window.SPEED = (q => {
       getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=us_aqi`),
       getJSON(`https://climate-api.open-meteo.com/v1/climate?${q}&start_date=2025-01-01&end_date=2050-12-31&models=EC_Earth3P_HR&daily=temperature_2m_max`, 12000)
     ]);
+    if (me !== run) return;   // a newer place (consent changed) took over
     if (wx.status === "fulfilled") { const c = wx.value?.current || {}; S.curTemp = c.temperature_2m ?? null; S.feels = c.apparent_temperature ?? null; S.code = c.weather_code ?? null; S.day = c.is_day ?? 1; }
     if (air.status === "fulfilled") S.curAqi = air.value?.current?.us_aqi ?? null;
     if (clim.status === "fulfilled") {
@@ -5063,6 +5102,52 @@ if (mark) {
 // the ground previews' scripts, only the one this visit shows (was: all three, 124 KB, on every visit)
 (() => { const f = { 5: "moss", 6: "rubble", 7: "vitrine2" }[window.GROUND_N]; if (!f) return;
   const sc = document.createElement("script"); sc.src = "/ground/" + f + ".js"; document.body.append(sc); })();
+</script>
+<!-- CONSENT (owner, Dec 13): GeoJS sees the visitor's IP, so it's asked only after "Allow" (see PLACE in the head).
+     Shown until the visitor chooses; "location settings" in the footer brings it back. Outside #vscroll, plain CSS
+     (no .glass: no lens context for a banner) -->
+<style>
+  .consent { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 60; width: min(560px, calc(100vw - 24px));
+    transform: translate(-50%, 0); padding: 16px 16px 14px 18px; border-radius: 18px; color: #f1e9df;
+    background: rgba(24, 14, 9, .62); -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 236, 214, .16), inset 0 1px 0 rgba(255, 240, 222, .14), 0 18px 50px -18px rgba(20, 8, 2, .7);
+    display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; align-items: center;
+    transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+  .consent[hidden] { display: none; }
+  .consent.out { transform: translate(-50%, 24px); opacity: 0; pointer-events: none; }
+  .consent .hud { grid-column: 1 / -1; color: rgba(241, 233, 223, .6); font-size: 10px; display: flex; align-items: center; gap: 8px; }
+  .consent .hud i { width: 6px; height: 6px; border-radius: 50%; background: #ff8a5a; box-shadow: 0 0 8px #ff8a5a; }
+  .consent p { margin: 0; font-size: 14px; line-height: 1.45; color: rgba(241, 233, 223, .86); }
+  .consent p b { color: #fff6ec; font-weight: 600; }
+  .consent .acts { display: flex; gap: 8px; }
+  .consent button { font: 600 13px/1 var(--sans, "Inter Tight", system-ui, sans-serif); letter-spacing: -.005em; padding: 11px 15px; border-radius: 11px; border: 0;
+    cursor: pointer; white-space: nowrap; transition: background .2s, color .2s; -webkit-tap-highlight-color: transparent; }
+  .consent .yes { background: #fff1e2; color: #2a160b; }
+  .consent .yes:hover { background: #fff; }
+  .consent .no { background: rgba(255, 236, 214, .1); color: #f1e9df; box-shadow: inset 0 0 0 1px rgba(255, 236, 214, .2); }
+  .consent .no:hover { background: rgba(255, 236, 214, .18); }
+  .geo-change { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0;
+    text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  @media (max-width: 560px) { .consent { grid-template-columns: 1fr; gap: 6px; padding: 12px 12px 12px 14px; } .consent p { font-size: 13px; line-height: 1.4; }
+    .consent .acts { margin-top: 4px; } .consent .acts > * { flex: 1; padding: 10px 12px; } }
+  @media (prefers-reduced-motion: reduce) { .consent { transition: none; } }
+</style>
+<div class="consent" role="dialog" aria-label="Location" hidden>
+  <div class="hud"><i></i>Signal request · location</div>
+  <p><b>Forecast your own city?</b> GeoJS finds it from your IP address. Say no and we pick a random city.</p>
+  <div class="acts"><button type="button" class="no">Random city</button><button type="button" class="yes">Allow</button></div>
+</div>
+<script>
+(() => {
+  const P = window.PLACE, el = document.querySelector(".consent"); if (!P || !el) return;
+  const show = () => { el.hidden = false; el.classList.add("out"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("out"))); };
+  const hide = () => { el.classList.add("out"); setTimeout(() => { el.hidden = true; }, 450); };
+  el.querySelector(".yes").addEventListener("click", () => { P.allow(); hide(); });
+  el.querySelector(".no").addEventListener("click", () => { P.decline(); hide(); });
+  document.querySelectorAll("[data-geo-open]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); show(); }));
+  // first visit: after the first paint, so it never holds up the page
+  if (!P.consent && !new URLSearchParams(location.search).has("noconsent")) addEventListener("load", () => setTimeout(show, 600));
+})();
 </script>
 </body>
 </html>

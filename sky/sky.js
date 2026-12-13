@@ -454,7 +454,12 @@
   if (BK && !bfail) { const im = SK.bakeImg;
     (im && im.decode ? im.decode() : Promise.reject()).then(() => { const was = bimg; bimg = im; if (!was && lastFit !== false) emit(); }, () => { bfail = true; document.documentElement.classList.remove("sky-baked"); dbg(SK.name + ": baked picture failed to load"); emit(); }); }
   let lastFit; const bakeFits = (w, h) => lastFit = (w < 700) === !!BK.phone && Math.min(w / h, BK.w / BK.h) / Math.max(w / h, BK.w / BK.h) >= .72;
-  function setPlace(lat, lon) { if (place && place.sure) return; place = { lat, lon, sure: true }; placeOk(place); if (PLACED) emit(); }
+  // force (consent given or withdrawn after the first paint): the new place replaces the old one, and a scene refetches what
+  // depends on it (orbit's detailed tiles)
+  function setPlace(lat, lon, force) { if (place && place.sure && !force) return; if (place && place.lat === lat && place.lon === lon) return;
+    place = { lat, lon, sure: true }; placeOk(place);
+    if (force && SC && SC.prefetch) SC.prefetch({ place, base: BASE, SA, emit, sky: { astro, now } }).catch(() => {});
+    if (PLACED) emit(); }
   function render(w, h, K) {
     if (gated) return document.documentElement.classList.contains("glsk") ? null : pstub();   // night / orbit: held until it can paint once, complete
     if (BK && !bfail && bakeFits(w, h)) {
@@ -664,6 +669,6 @@
 
   window.SKYPIC = {
     render, bakeHash, on: f => listeners.push(f), get last() { return last; }, get mw() { return A.mw; },
-    place: (lat, lon) => setPlace(lat, lon),
+    place: (lat, lon, force) => setPlace(lat, lon, force),
   };
 })();
