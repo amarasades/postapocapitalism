@@ -92,7 +92,7 @@
         // blisters in the paint near the rust
         if (top > .5) { const bl = vn(xm / 2.5, ym / 2.5, 25); if (bl > .55 && rust > .25) h += .3 * ss(.55, .8, bl); }
         // dirt: packed into the step below the lap, round the rivet skirts, in the low spots
-        const dirt = (!up ? .45 * ss(4, 0, ym - lapE) * (.6 + .4 * fbm(xm / 6, ym / 3, 3, 49)) : 0) + .08 * ss(.15, .6, fbm(xm / 30, ym / 30, 3, 50)) * (1 - top * .3);
+        const dirt = (!up ? .25 * ss(4, 0, ym - lapE) * (.6 + .4 * fbm(xm / 6, ym / 3, 3, 49)) : 0) + .08 * ss(.15, .6, fbm(xm / 30, ym / 30, 3, 50)) * (1 - top * .3);
         // iron stain: the paint round failing spots goes tea-brown before it lifts
         const stain = 0;
         // dried puddle rings: pale salt tide marks
@@ -139,7 +139,7 @@
         // the lap edge, made to read (owner): a lit lip along the upper plate's rounded edge, a dark contact shadow under it
         { const e = ym - lapE;
           if (e < -.1 && e > -2.4) { const k = ss(-2.4, -1, e) * ss(-.1, -.8, e) * (.17 + .08 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
-          if (e >= 0 && e < 3.5) { const k = (.75 * ss(3.5, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
+          if (e >= 0 && e < 3.5) { const k = (.32 * ss(3.5, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
         if (dirt > 0) { const k = cl(dirt) * .5; r += (34 - r) * k; g += (30 - g) * k; b += (24 - b) * k; }
         HT[o] = h; AL[o * 3] = r; AL[o * 3 + 1] = g; AL[o * 3 + 2] = b;
       }
