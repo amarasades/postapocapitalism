@@ -622,8 +622,9 @@
       }
       x.globalCompositeOperation = "source-over";
       // one derelict up close, its foil and panels catching the sun from the right
+      // (owner, Dec 13: it should move) it drifts and turns on the animated overlay in init(); the picture only keeps it for reduced motion
       const phone = w < 700, sx = w * (phone ? .72 : .52), sy = h * (phone ? .25 : .16), sc = (phone ? .42 : .72) * Math.min(1.25, Math.max(.8, w / 1440 * 1.1));
-      satellite(x, sx, sy, sc, r);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) satellite(x, sx, sy, sc, r);
       // the Moon where it really is, if it's in this view and not behind the planet: real phase, bright limb toward the real Sun
       // (drawn three times its true size: at this field of view a real one is ~8 px). the dawn on the limb is staged, the Moon isn't
       if (t && sky.moonReady) {
@@ -652,13 +653,23 @@
           return { x: dir > 0 ? -10 : W + 10, y, vx: dir * (6 + 14 * Math.random()), vy: (Math.random() - .5) * 4, a: .45 + .5 * Math.random(), ph: Math.random() * 9, fl: 2 + 5 * Math.random() }; };
         size(); addEventListener("resize", size);
         for (let i = 0; i < 4; i++) { const s = spawn(); s.x = Math.random() * W; sats.push(s); }
+        // the derelict: drawn into its own sprite every ~120 ms as it turns (yaw, a slow wobble, its loose panel spinning faster),
+        // the sprite slides every frame. it crosses the view in ~6 min, left to right, and comes back in from the left
+        const D = { cv: document.createElement("canvas"), t: 0, last: -1, sc: 1, s: 0 };
+        const sprite = () => { const ph = W < 700, sc = (ph ? .42 : .72) * Math.min(1.25, Math.max(.8, W / 1440 * 1.1)), R = Math.ceil(230 * sc + 12);
+          if (D.cv.width !== 2 * R * k) { D.cv.width = D.cv.height = 2 * R * k; } D.R = R; D.sc = sc;
+          const c = D.cv.getContext("2d"); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 2 * R, 2 * R);
+          satellite(c, R, R, sc, rng(4242), -.5 + D.t * .045, .35 + .07 * Math.sin(D.t * .11), .18 + .05 * Math.sin(D.t * .07 + 1), D.t); };
         let t0 = performance.now();
         const fr = t => { const dt = Math.min(.1, (t - t0) / 1000); t0 = t; const x = cv.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
           if (!cam || cam.w !== W || cam.h !== H) { cam = orbitCam(W, H, (window.SKYPIC && SKYPIC.place && window.__orbitPlace) || { lat: 42, lon: 23 }, window.__orbitSun); cam.w = W; cam.h = H; }
+          D.t += dt; if (D.t - D.last > .12 || D.last < 0) { sprite(); D.last = D.t; }
+          { const ph = W < 700, span = W + 2 * D.R, x0 = W * (ph ? .72 : .52) + D.R, px = (x0 + D.t * span / 360) % span - D.R, py = H * (ph ? .25 : .16) + Math.sin(D.t * .02) * H * .015 + (px - W * .5) * .025;
+            if (!cam.hits(cam.dir(px, py))) x.drawImage(D.cv, px - D.R, py - D.R, 2 * D.R, 2 * D.R); }
           sats.forEach((s, i) => { s.x += s.vx * dt; s.y += s.vy * dt; s.ph += dt;
             if (s.x < -20 || s.x > W + 20) sats[i] = spawn();
             if (cam.hits(cam.dir(s.x, s.y))) return;                         // behind the planet: hidden
-            const fl = Math.pow(Math.max(0, Math.sin(s.ph * 6.2832 / s.fl)), 40) * 2.5, a = Math.min(1, s.a * (.55 + fl)), rad = 1.1 + fl * 1.6;
+            const fl = Math.pow(Math.max(0, Math.sin(s.ph * 6.2832 / s.fl)), 40) * 2.5, a = Math.min(1, s.a * (.55 + fl)), rad = .6 + fl * .55;   // smaller (owner, Dec 13: the blinking lights were too big; was 1.1 + fl * 1.6)
             const g = x.createRadialGradient(s.x, s.y, 0, s.x, s.y, rad * 2.5); g.addColorStop(0, `rgba(255,244,228,${a})`); g.addColorStop(.35, `rgba(255,236,210,${a * .45})`); g.addColorStop(1, "rgba(255,236,210,0)");
             x.fillStyle = g; x.fillRect(s.x - rad * 2.5, s.y - rad * 2.5, rad * 5, rad * 5); });
           requestAnimationFrame(fr); };
@@ -669,8 +680,8 @@
 
   // a derelict satellite seen from a little above, lit from the right: a foil-wrapped bus, two solar wings (one snapped
   // and drifting off), a dish, a boom. drawn in 2D in its own little 3D frame so the faces foreshorten properly
-  function satellite(x, cx, cy, sc, r) {
-    const yaw = -.5, pit = .35, rol = .18, cy_ = Math.cos(yaw), sy_ = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), cr = Math.cos(rol), sr = Math.sin(rol);
+  function satellite(x, cx, cy, sc, r, yaw = -.5, pit = .35, rol = .18, tt = 0) {
+    const cy_ = Math.cos(yaw), sy_ = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), cr = Math.cos(rol), sr = Math.sin(rol);
     const P = ([X, Y, Z]) => { let a = X * cy_ + Z * sy_, z = -X * sy_ + Z * cy_, b = Y * cp - z * sp; z = Y * sp + z * cp;
       const u = a * cr - b * sr, v = a * sr + b * cr, f = 900 / (900 + z * sc); return [cx + u * sc * f, cy - v * sc * f, z]; };
     const L = [.75, .35, -.55], ll = Math.hypot(...L); L.forEach((v, i) => L[i] = v / ll);
@@ -727,7 +738,7 @@
     x.strokeStyle = "rgba(200,198,190,.8)"; line([2, -16, 6], [10, -46, 18]);
     // the near wing: its root, a torn gap, and the last panel tumbling away on its own
     x.strokeStyle = "rgba(170,170,165,.9)"; line([14, 0, 0], [34, 0, 0]); wing(34, 95, -20, 20, 0, true);
-    x.save(); const [tu, tv] = P([120, 14, -8]); x.translate(tu, tv); x.rotate(.7); x.fillStyle = "rgb(30,40,74)"; x.fillRect(-9 * sc, -12 * sc, 18 * sc, 24 * sc);
+    x.save(); const [tu, tv] = P([120, 14, -8]); x.translate(tu, tv); x.rotate(.7 + tt * .3); x.fillStyle = "rgb(30,40,74)"; x.fillRect(-9 * sc, -12 * sc, 18 * sc, 24 * sc);
     x.strokeStyle = "rgba(240,236,220,.55)"; x.lineWidth = .8; x.strokeRect(-9 * sc, -12 * sc, 18 * sc, 24 * sc);
     x.globalCompositeOperation = "lighter"; x.fillStyle = "rgba(255,236,210,.35)"; x.fillRect(-9 * sc, -12 * sc, 18 * sc, 3 * sc); x.restore();
     // a few flakes of foil drifting off it
