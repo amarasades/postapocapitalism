@@ -38,10 +38,10 @@
         // it moved on), undercut toes at its edges, ground flat in stretches (grinder marks across it), spatter beside it
         const sx = SEAMX + 1.5 * vn(ym / 80, 2, 5) + .4 * vn(ym / 9, 2, 6), dw = Math.abs(xm - sx);
         let weld = 0, wgr = 0, toe = 0, spat = 0;
-        if (dw < 5) {
-          const bw = 3.2 + .3 * vn(ym / 12, 3, 8), rip = .5 + .5 * Math.sin((ym + dw * dw * .18) / 3.8 * TAU + .5 * vn(ym / 6, 4, 9));
+        if (dw < 6.5) {
+          const bw = 4.6 + .3 * vn(ym / 12, 3, 8), rip = .5 + .5 * Math.sin((ym + dw * dw * .18) / 3.8 * TAU + .5 * vn(ym / 6, 4, 9));
           wgr = 0;
-          if (dw < bw) { const prof = Math.sqrt(1 - (dw / bw) ** 2); weld = prof * 1.9 + .45 * rip * prof * (1 - wgr) + wgr * .1 * vn(xm / .2, ym / 2.5, 10); }
+          if (dw < bw) { const prof = Math.sqrt(1 - (dw / bw) ** 2); weld = prof * 2.3 + .5 * rip * prof * (1 - wgr) + wgr * .1 * vn(xm / .2, ym / 2.5, 10); }
           toe = ss(1.2, 0, Math.abs(dw - bw)) * (1 - .6 * wgr); h += weld - .45 * toe;
         }
         if (dw < 22 && dw > 5) { const gi = Math.floor(xm / 3.5), gj = Math.floor(ym / 3.5);
@@ -171,11 +171,16 @@
     const M0 = (mk.left - cr.left) / mmC, M1 = (mk.right - cr.left) / mmC, N0 = (mk.top - cr.top) / mmC, N1 = (mk.bottom - cr.top) / mmC;
     const R = rng(11011);
     // the lap joint across, above the text on desktop (between letter and text on phones); the weld seam the other way
-    const LAPY = long ? Math.max(30, U0 - 22) : (N1 + U0) / 2, SEAMX = long ? (M1 + T0) / 2 + 8 : Wm * .86;
+    const LAPY = long ? Math.max(30, U0 - 22) : (N1 + U0) / 2, SEAMX0 = long ? (M1 + T0) / 2 + 8 : Wm * .86;
     const rivets = []; for (let x = 10 + 12 * R(); x < Wm; x += 30 + 4 * (R() - .5)) { const k = R(), prev = rivets.length ? rivets[rivets.length - 1][3] : 0;
       rivets.push([x, LAPY - 14 + 1.2 * (R() - .5), R() < .3 ? 1 : 0, k < .1 && prev !== 3 ? 3 : k < .22 ? 2 : k < .42 ? 1 : 0]); }
+    // the weld takes the place of the rivet just left of it (owner): that rivet goes, the seam runs through its spot
+    let wi = -1; rivets.forEach((r, k) => { if (r[0] < SEAMX0 && (wi < 0 || r[0] > rivets[wi][0])) wi = k; });
+    const SEAMX = wi >= 0 ? rivets[wi][0] : SEAMX0; if (wi >= 0) rivets.splice(wi, 1);
+    // the first rivets on the left sit wholly in rust (owner: half-rusted ones got lost in the detail)
+    for (let k = 0; k < Math.min(3, rivets.length); k++) if (rivets[k][3] !== 3) { rivets[k][2] = 1; rivets[k][3] = 0; }
     const blooms = [];
-    for (let n = 0; n < 400 && blooms.length < (long ? 17 : 12); n++) { const x = Wm * R(), y = Hm * R(); blooms.push([x, y, 18 + 48 * R() ** 1.2, R() * 50]); }
+    for (let n = 0; n < 400 && blooms.length < (long ? 17 : 12); n++) { const x = Wm * R(), y = Hm * R(); blooms.push([x, y, (18 + 48 * R() ** 1.2) * (x > Wm * .5 ? 1.45 : 1), R() * 50]); }
     const patches = []; for (let k = 0; k < (long ? 3 : 2); k++) patches.push([Wm * R(), Hm * R(), 25 + 50 * R(), 18 + 35 * R(), (R() - .5) * .3, k * 3]);
     const HT = new Float32Array(cw * ch), AL = new Float32Array(cw * ch * 3), D = new Float32Array(cw * ch * 4);
     field({ cw, ch, mm, HT, AL, quiet, LAPY, SEAMX, rivets, blooms, patches: [] })   // patches off: dark boxes (owner);
