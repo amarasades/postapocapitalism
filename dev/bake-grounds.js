@@ -24,6 +24,7 @@ const IDS = {
   g5: { q: "ground=5", file: "ground/moss.js" },
   g6: { q: "ground=6", file: "ground/rubble.js" },
   g7: { q: "ground=7&nolabel", file: "ground/vitrine2.js", ov: true },
+  g11: { q: "ground=11", file: "ground/deck.js" },
 };
 // reference layouts. d = two columns (every desktop ≥1280 px wide gets exactly this card), p = one column (phones),
 // t = one column, tablet. the page scales the nearest one by .68–1.1 (see GBAKE in index.html); outside that the generator draws
