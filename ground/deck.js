@@ -86,8 +86,8 @@
         if (rv) h = Math.max(h, 8 + rvh + .3 * pri);
         h += .12 * rep;
         // non-slip grit in the deck paint, and old paint crazed into fine cracks where it's thickest
-        const craze = top * ss(.06, .015, Math.abs(vn(xm / 2.8 + .3 * vn(xm / 9, ym / 9, 46), ym / 2.8, 45))) * ss(-.1, .5, fbm(xm / 70, ym / 70, 2, 47));
-        h += top * (.09 * vn(xm / .5, ym / .5, 42) + .05 * vn(xm / .25, ym / .25, 43)) - .12 * craze;
+        const craze = 0 * top * ss(.06, .015, Math.abs(vn(xm / 2.8 + .3 * vn(xm / 9, ym / 9, 46), ym / 2.8, 45))) * ss(-.1, .5, fbm(xm / 70, ym / 70, 2, 47));
+        h += top * (.03 * vn(xm / .5, ym / .5, 42) + .03 * vn(xm / .25, ym / .25, 43)) - .12 * craze;
         // blisters in the paint near the rust
         if (top > .5) { const bl = vn(xm / 2.5, ym / 2.5, 25); if (bl > .55 && rust > .25) h += .3 * ss(.55, .8, bl); }
         // dirt: packed into the step below the lap, round the rivet skirts, in the low spots
@@ -101,7 +101,7 @@
         const grime = .95 + .05 * fbm(xm / 25, ym / 25, 3, 31), chalk = 0;   // no cloudy haze: the paint is even, the rust round it does the talking (owner, fig 1)
         if (top > 0) {
           // faded green deck paint, chalky where the sun bleached it, scuffed darker along the walkway
-          const fade = .25 + .1 * ss(-.4, .5, fbm(xm / 140, ym / 110, 3, 34)), wf = .92 + .1 * vn(xm / 4, ym / 4, 35) + .05 * vn(xm / .8, ym / .8, 36);
+          const fade = .25 + .1 * ss(-.4, .5, fbm(xm / 140, ym / 110, 3, 34)), wf = .97 + .015 * vn(xm / 4, ym / 4, 35) + .035 * vn(xm / .8, ym / .8, 36);
           let pr0 = 60 + 22 * fade, pg0 = 76 + 20 * fade, pb0 = 66 + 16 * fade;
           if (rep) { pr0 += (58 - pr0) * rep; pg0 += (74 - pg0) * rep; pb0 += (62 - pb0) * rep; const br = .94 + .08 * vn(xm / .5, ym / 30, 38); pr0 *= rep ? br : 1; pg0 *= rep ? br : 1; pb0 *= rep ? br : 1; }
           const ch2 = chalk * (1 + 2 * fade) * (1 - rep);
