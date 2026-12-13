@@ -136,6 +136,10 @@
             const c = wgr > .3 ? [128 * sc2, 126 * sc2, 120 * sc2] : [64, 62, 60]; r += (c[0] - r) * k; g += (c[1] - g) * k; b += (c[2] - b) * k; }
           if (spat > 0) { r *= .7; g *= .7; b *= .72; }
         }
+        // the lap edge, made to read (owner): a lit lip along the upper plate's rounded edge, a dark contact shadow under it
+        { const e = ym - lapE;
+          if (e < -.6 && e > -4.2) { const k = ss(-4.2, -3, e) * ss(-.6, -1.6, e) * (.3 + .15 * vn(xm / 5, 3, 70)) * (rv ? 0 : 1); r += (205 - r) * k; g += (205 - g) * k; b += (185 - b) * k; }
+          if (e >= 0 && e < 9) { const k = (.75 * ss(9, 0, e) ** 1.6) * (.85 + .15 * vn(xm / 8, 5, 71)); r *= 1 - k; g *= 1 - k; b *= 1 - k; } }
         if (dirt > 0) { const k = cl(dirt) * .5; r += (34 - r) * k; g += (30 - g) * k; b += (24 - b) * k; }
         HT[o] = h; AL[o * 3] = r; AL[o * 3 + 1] = g; AL[o * 3 + 2] = b;
       }
