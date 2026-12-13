@@ -26,84 +26,101 @@
   const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = cl((v - a) / (b - a)); return v * v * (3 - 2 * v); };
   const TAU = Math.PI * 2;
 
+  // voronoi in a stretched metric (along the grain the blocks are longer): distance to the nearest border, cell id
+  const vor = (x, y, cs, c, sx, o) => {
+    const X = x / sx, gx = Math.floor(X / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, ax = 0, ay = 0, bx = 0, by = 0, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = gx + i, cy = gy + j, px = (cx + .08 + .84 * hs(cx, cy, c)) * cs, py = (cy + .08 + .84 * hs(cx, cy, c + 7)) * cs, d = (px - X) ** 2 + (py - y) ** 2;
+      if (d < d1) { d2 = d1; bx = ax; by = ay; d1 = d; ax = px; ay = py; id = hs(cx, cy, c + 3); } else if (d < d2) { d2 = d; bx = px; by = py; } }
+    const dx = (bx - ax) * sx, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    // the border distance in mm (the stretch undone along the border's normal), the cell's centre and id
+    o.e = ((d2 - d1) / (2 * Math.hypot(bx - ax, by - ay))) * Math.hypot(dx / L * sx, dy / L); o.id = id; o.cx = ax * sx; o.cy = ay; o.nb = hs(Math.round(ax + bx), Math.round(ay + by), c + 11);
+  };
+
   // the height and materials, one pixel at a time (its own function: the hot loop stays small for the JIT)
   const field = (P) => {
-    const { cw, ch, mm, Hh, AS, GL, KD, quiet, near, PB, Wm, Hm } = P;
+    const { cw, ch, mm, Hh, AS, GL, KD, CR, quiet, near, PB, Wm, Hm } = P, v = {}, f = {};
     for (let j = 0; j < ch; j++) {
       const ym = j / mm;
       for (let i = 0; i < cw; i++) {
         const xm = i / mm, o = j * cw + i, q = quiet(xm, ym);
-        // the board this pixel is on (planks run across, edges a little wavy where they burned back)
-        const yw = ym + 1.6 * vn(xm / 40, ym / 40, 3);
-        const pk = Math.floor((yw - PB.oy) / PB.w), v = yw - PB.oy - pk * PB.w, hp = hs(pk, 0, 11), hp2 = hs(pk, 0, 12);
-        const gapHalf = 1.6 + 1.6 * hp + 1.4 * cl(vn(xm / 70, pk * 3.1, 7) * .5 + .5);
-        const dEdge = Math.min(v, PB.w - v);
-        let h, kind = 0, glowRoom = 0;
-        if (dEdge < gapHalf) { h = -9 + 3 * (dEdge / gapHalf) ** 2; kind = 2; glowRoom = 1 - dEdge / gapHalf; }    // the gap between boards
+        // the board this pixel is on: wide planks across, the seam burned back unevenly
+        const yw = ym + 2.2 * vn(xm / 55, ym / 55, 3);
+        const pk = Math.floor((yw - PB.oy) / PB.w), vv = yw - PB.oy - pk * PB.w, hp = hs(pk, 0, 11);
+        const gapHalf = 2 + 2.4 * cl(vn(xm / 60, pk * 3.1, 7) * .5 + .5) + 1.5 * hp, dEdge = Math.min(vv, PB.w - vv);
+        let h, kind = 0, room = 0, craze = 0;
+        if (dEdge < gapHalf) { h = -10 + 4 * (dEdge / gapHalf) ** 2; kind = 2; room = 1 - dEdge / gapHalf; }
         else {
-          // alligator char: rows along the grain, cross checks every 8-24 mm, both warped a little
-          const rh = 7 + 6 * hp, u = xm + hp2 * 500 + 2.2 * vn(xm / 18, ym / 18, 21), vv = v + 1.4 * vn(xm / 22, ym / 9, 23);
-          const r = Math.floor(vv / rh), fr = vv / rh - r, dv = Math.min(fr, 1 - fr) * rh;
-          const csr = 9 + 15 * hs(pk, r, 31), uo = hs(pk, r, 32) * csr, cc = Math.floor((u + uo) / csr), fc = (u + uo) / csr - cc, du = Math.min(fc, 1 - fc) * csr;
-          const hwV = .35 + .45 * hs(pk, r, 33) + .25 * cl(vn(u / 9, r, 35)), hwU = .55 + .7 * hs(pk * 7 + r, cc, 34) + .3 * cl(vn(vv / 5, cc, 36));
-          const eV = dv - hwV, eU = du - hwU, e = Math.min(eV, eU);
-          // the block: a pillow (shoulders over ~3 mm), corners lifted a touch (the char curls), its own small tilt
-          const bid = hs(pk * 131 + r, cc, 41);
-          if (e < 0) { const hw = eV < eU ? hwV : hwU, t = cl((dEdge < gapHalf ? 0 : (eV < eU ? dv : du)) / hw);
-            h = -5.5 * (1 - t * t) - .4; kind = 1; glowRoom = 1 - t; }
+          // alligator char: irregular blocks ~2x longer along the grain, the checks between them 1.5-4 mm wide and deep
+          const u = xm + hp * 700 + 3 * vn(xm / 26, ym / 26, 21), w2 = ym + 2.5 * vn(xm / 30 + 5, ym / 30, 23);
+          const burn = cl(fbm(xm / 170 + 9, ym / 120, 2, 29) * 1.4 + .55);   // how deep the fire got here: wider, deeper checks
+          vor(u, w2, 19 + 4 * hp, 101 + pk * 17, 2.1, v);
+          let hw = (.45 + .95 * burn) * (.55 + .9 * v.nb) + .35 * cl(vn(u / 11, w2 / 11, 25) * .5 + .5) * burn, ee = v.e, bid = v.id;
+          // where it burned deepest the big blocks split again: a second, finer set of checks (fixed sizes: a cell size
+          // that varies across the card shuffles the cells into contour lines)
+          vor(u + 31, w2 + 17, 8.5, 151 + pk * 13, 1.7, f);
+          const hw2 = (.2 + .7 * f.nb) * ss(.35, .85, burn);
+          if (hw2 > .05 && f.e - hw2 < ee - hw) { ee = f.e; hw = hw2; bid = (bid + f.id) * .5; }
+          const e = ee - hw;
+          if (e < 0) { const t = cl(ee / hw); h = -(1.5 + 5.5 * burn * Math.min(1, hw / .9)) * (1 - t * t) - .3; kind = 1; room = 1 - t; }
           else {
-            const pil = 1 - (1 - ss(0, 3.4, e)) ** 1.6, corner = ss(1.5, 0, Math.hypot(Math.max(0, 4 - eV), Math.max(0, 4 - eU)) - 3);
-            h = 2.2 * pil + .35 * corner + .4 * (bid - .5) + .25 * (fc - .5) * (hs(pk, cc, 43) - .5) * 4;
-            h += .12 * vn(u / 6, vv / .7, 45) + .05 * vn(u / 1.3, vv / .4, 46);      // grain streaks in the char
-            h -= .25 * ss(.55, .9, hs(Math.floor(xm / .9), Math.floor(ym / .9), 47)) * pil;   // pores
+            // the block: a glossy pillow (round shoulders), each tipped its own way, the crown lumpy
+            const pil = 1 - (1 - ss(0, 1.2 + 1.8 * burn, e)) ** 1.5;
+            h = (.8 + 1.3 * burn) * pil + .55 * (bid - .5) + .3 * fbm(u / 9, w2 / 9, 2, 27) * pil;
+            h += .1 * vn(u / 5, w2 / .8, 45) * pil;                              // the grain still shows in the char
           }
         }
-        // ash: drifted from the upper right; fills the checks and gaps first, dusts the tops, thin behind the text
-        const drift = .55 * fbm(xm / 240 + 4, ym / 170, 3, 61) + .35 * fbm(xm / 70, ym / 55, 3, 63) + .22 * (xm / Wm - ym / Hm) + .08;
-        const A = cl(drift * 1.4 - .05) * (1 - .8 * q);
-        const lev = -6.8 + 8.6 * A + .5 * vn(xm / 9, ym / 9, 67);          // the ash's own surface
+        // ash: drifted in from the upper right in soft heaps; fills the checks and the seam first, crusts the crowns,
+        // thin behind the text and on the letter's spot
+        const drift = .62 * fbm(xm / 210 + 4, ym / 150, 3, 61) + .3 * fbm(xm / 55, ym / 45, 3, 63) + .28 * (xm / Wm - ym / Hm) + .12;
+        const A = cl((drift + .2) * 1.55) * (1 - .85 * q);
+        const lev = -6.5 + 13.5 * A + 1.4 * fbm(xm / 14, ym / 14, 3, 67) + .3 * vn(xm / 2.5, ym / 2.5, 68) - (kind === 2 ? 5 : kind === 1 ? 1.5 : 0);
         let ash = 0;
-        if (lev > h) { ash = lev - h; h = h + Math.min(ash, ash * .85 + .2); }
-        Hh[o] = h; AS[o] = ash; KD[o] = kind;
-        // embers: deep in the checks and gaps of a few patches, never behind the text or under the letter
-        if (kind && glowRoom > 0) { const z = near(xm, ym); if (z > 0) GL[o] = z * glowRoom * (ash < .6 ? 1 : ss(2.2, .6, ash)) * (1 - q); }
+        if (lev > h) { ash = lev - h; h = lev - .15 * ash; }
+        Hh[o] = h; AS[o] = ash; KD[o] = kind; CR[o] = craze;
+        // embers: deep in the checks of a few patches, glowing up through thin ash; never behind the text or the letter
+        if (room > 0) { const z = near(xm, ym); if (z > 0) GL[o] = z * room * ss(3, .3, ash) * (1 - q); }
       }
     }
   };
 
-  // light: normals from the height, a short march toward the light for shadows, occlusion from a blurred height
+  // light: normals from the height, a short march toward the light for shadows
   const shade = (P) => {
-    const { cw, ch, mm, Hh, AS, GL, KD, D, quiet } = P, Lx = -.56, Ly = -.68, Lz = .47, st = Math.max(1, Math.round(mm * .6));
+    const { cw, ch, mm, Hh, AS, GL, KD, CR, D } = P, Lx = -.56, Ly = -.68, Lz = .47, st = Math.max(1, mm * .7);
+    const Hx = Lx, Hy = Ly, Hz = Lz + 1, Hl = Math.hypot(Hx, Hy, Hz);
     for (let j = 1; j < ch - 1; j++) for (let i = 1; i < cw - 1; i++) {
       const o = j * cw + i, h = Hh[o], ash = AS[o], kind = KD[o];
       const dx = (Hh[o + 1] - Hh[o - 1]) * mm / 2, dy = (Hh[o + cw] - Hh[o - cw]) * mm / 2;
       const nl = 1 / Math.hypot(dx, dy, 1), nx = -dx * nl, ny = -dy * nl, nz = nl;
-      let lam = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+      const lam = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
       let sh = 1;
-      for (let k = 1; k <= 9; k++) { const ii = i + Math.round(Lx * st * k * 1.3), jj = j + Math.round(Ly * st * k * 1.3);
-        if (ii < 0 || jj < 0 || ii >= cw || jj >= ch) break; const rise = Hh[jj * cw + ii] - h - k * st * 1.3 / mm * .62; if (rise > 0) { sh = Math.max(.25, sh - rise * .5); } }
+      for (let k = 1; k <= 10; k++) { const ii = i + Math.round(Lx * st * k), jj = j + Math.round(Ly * st * k);
+        if (ii < 0 || jj < 0 || ii >= cw || jj >= ch) break; const rise = Hh[jj * cw + ii] - h - k * st / mm * .75; if (rise > 0) sh = Math.max(.2, sh - rise * .45); }
       const xm = i / mm, ym = j / mm, sp = hs(i, j, 71), sp2 = hs(i, j, 72);
-      // char: near black, a cool silvery sheen where the face looks back at the light, grain-dark streaks
-      const hx = Lx + 0, hy = Ly, hz = Lz + 1, hl = Math.hypot(hx, hy, hz), spec = Math.max(0, (nx * hx + ny * hy + nz * hz) / hl) ** 26;
-      const tone = .85 + .3 * hs(Math.floor(xm / 14), Math.floor(ym / 9), 73) + .1 * vn(xm / 3, ym / .8, 74);
-      let r = 20 * tone, g = 19 * tone, b = 19 * tone;
-      const lit = .55 + .9 * lam * sh;
+      // char: blue-black, a silvery sheen (wide and soft, then a tight glint) where the crown looks back at the light
+      const nh = Math.max(0, (nx * Hx + ny * Hy + nz * Hz) / Hl), spec = .35 * nh ** 9 + nh ** 60;
+      const tone = .82 + .36 * hs(Math.floor(xm / 11), Math.floor(ym / 7), 73);
+      let r = 17 * tone, g = 17 * tone, b = 19 * tone;
+      const lit = .5 + 1.05 * lam * sh * (kind ? .35 : 1);
       r *= lit; g *= lit; b *= lit;
-      const sv = spec * sh * (kind ? .25 : 1) * (.6 + .8 * ss(.4, .9, vn(xm / 4, ym / 1.2, 75) * .5 + .5));
-      r += 150 * sv; g += 152 * sv; b += 160 * sv;
-      if (kind) { const deep = cl(-h / 6); r *= 1 - .65 * deep; g *= 1 - .65 * deep; b *= 1 - .65 * deep; }
-      // ash over it: pale grey, a little warm, charcoal specks and white flecks, the thin edge letting the char through
+      const sv = spec * sh * (kind ? .15 : 1) * (.55 + .9 * ss(.35, .85, vn(xm / 5, ym / 2, 75) * .5 + .5)) * (1 - .8 * CR[o]);
+      r += 135 * sv; g += 140 * sv; b += 152 * sv;
+      if (kind) { const deep = cl(-h / 6.5); r *= 1 - .75 * deep; g *= 1 - .75 * deep; b *= 1 - .75 * deep; }
+      // ash: soft powder, pale grey to near white where thick, flecks of charcoal, no sheen; a thin skin lets the char through
       if (ash > 0) {
-        const cov = ss(0, .55, ash), at = .9 + .12 * vn(xm / 18, ym / 18, 77) + .06 * vn(xm / 2, ym / 2, 78);
-        let ar = 158 * at, ag = 153 * at, ab = 148 * at;
-        if (sp < .05) { ar *= .3; ag *= .3; ab *= .3; } else if (sp > .985) { ar = ag = ab = 228; }
-        else { const f = .93 + .14 * sp2; ar *= f; ag *= f; ab *= f; }
-        const al = .62 + .58 * lam * sh;
+        const cov = ss(0, 3.6, ash) * (ash < 1.2 ? cl(.55 + .9 * vn(xm / .9, ym / .9, 79)) : 1), thick = ss(.5, 3.5, ash), at = .9 + .1 * vn(xm / 16, ym / 16, 77) + .05 * vn(xm / 1.6, ym / 1.6, 78);
+        let ar = (150 + 52 * thick) * at, ag = (147 + 51 * thick) * at, ab = (143 + 50 * thick) * at;
+        const ck = hs(Math.floor(xm / .45), Math.floor(ym / .45), 81);
+        if (ck < .006 + .02 * (1 - thick)) { ar *= .3; ag *= .3; ab *= .32; }
+        else if (sp > .992) { ar = 236; ag = 233; ab = 228; }
+        else { const f = .94 + .12 * sp2; ar *= f; ag *= f; ab *= f; }
+        const occ = .45 + .55 * ss(-5, 1.2, h);   // ash down in a check sits in shadow, it doesn't read as grout
+        const al = (.58 + .55 * lam * (.4 + .6 * sh)) * occ;
         r = r + (ar * al - r) * cov; g = g + (ag * al - g) * cov; b = b + (ab * al - b) * cov;
       }
-      // ember light: red-hot at the bottom of a check, orange toward the lip; the char beside it takes its colour
+      // ember light: red deep in the check, orange then yellow toward the hottest; it lights the ash skin over it too
       const G = GL[o];
-      if (G > 0) { const hot = G * G; r += 255 * G * 1.1; g += 70 * G + 110 * hot; b += 12 * G + 40 * hot * hot; }
+      if (G > 0) { const hot = G * G; r += 320 * G; g += 55 * G + 120 * hot; b += 10 * G + 45 * hot * hot; }
       D[o * 4] = r; D[o * 4 + 1] = g; D[o * 4 + 2] = b; D[o * 4 + 3] = 255;
     }
   };
@@ -125,14 +142,14 @@
       const x = R() * Wm, y = R() * Hm, r = 22 + 26 * R();
       if (Math.hypot(x - LX, y - LY) < 110 + r || quiet(x, y) > 0 || (x > T0 - 40 - r && x < T1 + 20 + r && y > U0 - 30 - r && y < U1 + 30 + r)) continue;
       if (E.some(e => Math.hypot(e.x - x, e.y - y) < e.r + r + 60)) continue;
-      E.push({ x, y, r, k: .75 + .25 * R() }); }
+      E.push({ x, y, r, k: .85 + .15 * R() }); }
     const near = (xm, ym) => { let z = 0; for (const e of E) { const d = Math.hypot(xm - e.x, ym - e.y) / e.r; if (d < 1.6) z = Math.max(z, e.k * ss(1.5, .2, d + .45 * vn(xm / 7, ym / 7, 91))); } return z; };
-    const PB = { w: 118 + 30 * R(), oy: -R() * 100 };
-    const N = cw * ch, Hh = new Float32Array(N), AS = new Float32Array(N), GL = new Float32Array(N), KD = new Uint8Array(N);
-    field({ cw, ch, mm, Hh, AS, GL, KD, quiet, near, PB, Wm, Hm });
+    const PB = { w: 165 + 40 * R(), oy: -R() * 120 };
+    const N = cw * ch, Hh = new Float32Array(N), AS = new Float32Array(N), GL = new Float32Array(N), KD = new Uint8Array(N), CR = new Float32Array(N);
+    field({ cw, ch, mm, Hh, AS, GL, KD, CR, quiet, near, PB, Wm, Hm });
     const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const x = cv.getContext("2d");
     const img = x.createImageData(cw, ch), D = new Float32Array(N * 4);
-    shade({ cw, ch, mm, Hh, AS, GL, KD, D, quiet });
+    shade({ cw, ch, mm, Hh, AS, GL, KD, CR, D, quiet });
     for (let k = 0; k < N * 4; k++) img.data[k] = D[k];
     // the edges of the buffer (the shade pass skips the outer pixel)
     for (let i = 0; i < cw; i++) for (const j of [0, ch - 1]) { const o = (j * cw + i) * 4, p = ((j ? ch - 2 : 1) * cw + Math.min(cw - 2, Math.max(1, i))) * 4; for (let c = 0; c < 4; c++) img.data[o + c] = img.data[p + c]; }
@@ -154,37 +171,6 @@
           x.fillStyle = gn; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.fill();
           for (let k = 0; k < 7; k++) { x.fillStyle = `rgba(${NR() < .5 ? "190,110,60" : "40,20,10"},${.3 + .3 * NR()})`; x.beginPath(); x.arc(X + (NR() - .5) * r * 1.4, Y + (NR() - .5) * r * 1.4, r * (.12 + .18 * NR()), 0, TAU); x.fill(); }
           x.strokeStyle = "rgba(170,165,160,.35)"; x.lineWidth = .7 * mmC; x.beginPath(); x.arc(X, Y, r * 1.15, 0, TAU); x.stroke(); } } }
-    // ash ghosts of leaves: the leaf's shape kept in white ash, cracked across, crumbling at the edge
-    const AR = rng(8123), leaf = (X, Y, L, a, kind) => {
-      x.save(); x.translate(X, Y); x.rotate(a);
-      const path = () => { x.beginPath(); const n = 26, Wd = L * (kind ? .42 : .3);
-        for (let k = 0; k <= n; k++) { const t = k / n, w = Wd * Math.sin(Math.PI * t) ** .8 * (kind ? 1 + .18 * Math.sin(t * Math.PI * 9) : 1); k ? x.lineTo(t * L - L / 2, -w) : x.moveTo(-L / 2, 0); }
-        for (let k = n; k >= 0; k--) { const t = k / n, w = Wd * Math.sin(Math.PI * t) ** .8 * (kind ? 1 + .18 * Math.sin(t * Math.PI * 9 + 1) : 1); x.lineTo(t * L - L / 2, w); } x.closePath(); };
-      x.save(); x.translate(.6 * mmC, .8 * mmC); path(); x.fillStyle = "rgba(0,0,0,.35)"; x.fill(); x.restore();
-      path(); x.clip();
-      x.fillStyle = "rgb(196,192,186)"; x.fillRect(-L, -L, 2 * L, 2 * L);
-      for (let k = 0; k < 260; k++) { x.fillStyle = AR() < .5 ? "rgba(235,232,226,.5)" : "rgba(120,116,112,.35)"; x.fillRect((AR() - .5) * L, (AR() - .5) * L * .8, .6 * mmC, .6 * mmC); }
-      x.strokeStyle = "rgba(130,126,120,.55)"; x.lineWidth = .5 * mmC; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0);
-      for (let k = 1; k < 7; k++) { const t = k / 7 * L - L / 2; x.moveTo(t, 0); x.lineTo(t + L * .1, -L * .22); x.moveTo(t, 0); x.lineTo(t + L * .1, L * .22); } x.stroke();
-      // cracked across, two pieces sunk a hair, a bite crumbled out of the edge
-      x.strokeStyle = "rgba(25,22,20,.8)"; x.lineWidth = .55 * mmC;
-      for (let k = 0; k < 3; k++) { let px = (AR() - .5) * L * .8, py = -L * .4; x.beginPath(); x.moveTo(px, py); for (let m = 0; m < 8; m++) { px += (AR() - .5) * L * .12; py += L * .1; x.lineTo(px, py); } x.stroke(); }
-      x.fillStyle = "rgb(24,22,21)"; x.beginPath(); x.arc(L * (.2 + .2 * AR()), L * .18 * (AR() < .5 ? -1 : 1), L * .12, 0, TAU); x.fill();
-      x.restore(); };
-    { let made = 0; for (let n = 0; n < 300 && made < (long ? 5 : 3); n++) { const X = AR() * W, Y = AR() * H, L = (38 + 30 * AR()) * mmC;
-        if (quiet(X / mmC, Y / mmC) > 0 || Math.hypot(X / mmC - LX, Y / mmC - LY) < 115) continue; made++; leaf(X, Y, L, AR() * TAU, AR() < .5 ? 1 : 0); } }
-    // two scraps of burned paper: black curled flakes with a thin live edge
-    { let made = 0; for (let n = 0; n < 300 && made < 2; n++) { const X = AR() * W, Y = AR() * H;
-        if (quiet(X / mmC, Y / mmC) > 0 || Math.hypot(X / mmC - LX, Y / mmC - LY) < 120) continue; made++;
-        const r = (12 + 10 * AR()) * mmC, pts = []; for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, rr = r * (.6 + .5 * AR()); pts.push([X + Math.cos(a) * rr, Y + Math.sin(a) * rr * .8]); }
-        const pth = () => { x.beginPath(); pts.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
-        x.save(); x.translate(1.2 * mmC, 1.6 * mmC); pth(); x.fillStyle = "rgba(0,0,0,.45)"; x.fill(); x.restore();
-        pth(); const gp = x.createLinearGradient(X - r, Y - r, X + r, Y + r); gp.addColorStop(0, "#3a3633"); gp.addColorStop(.5, "#141211"); gp.addColorStop(1, "#0a0908"); x.fillStyle = gp; x.fill();
-        x.save(); pth(); x.clip(); x.strokeStyle = "rgba(160,150,140,.18)"; x.lineWidth = .4 * mmC; for (let k = 0; k < 6; k++) { x.beginPath(); x.moveTo(X - r, Y - r + k * r * .4); x.lineTo(X + r, Y - r * .6 + k * r * .4); x.stroke(); } x.restore();
-        // the live edge: a run of the outline glowing, with grey ash just behind it
-        x.lineCap = "round"; const k0 = Math.floor(AR() * 14), run = 5;
-        for (const [lw, col] of [[2.4, "rgba(150,145,140,.7)"], [1.3, "rgba(255,110,30,.9)"], [.6, "rgba(255,220,140,.95)"]]) { x.lineWidth = lw * mmC; x.strokeStyle = col; x.beginPath();
-          for (let k = 0; k <= run; k++) { const [a, b] = pts[(k0 + k) % 14]; k ? x.lineTo(a, b) : x.moveTo(a, b); } x.stroke(); } } }
     x.restore();
     card.style.backgroundImage = `url(${cv.toDataURL("image/jpeg", .9)})`; card.style.backgroundSize = `${W}px ${H}px`;
   };
