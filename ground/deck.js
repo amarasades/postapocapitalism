@@ -181,6 +181,8 @@
     for (let k = 0; k < Math.min(3, rivets.length); k++) if (rivets[k][3] !== 3) { rivets[k][2] = 1; rivets[k][3] = 0; }
     const blooms = [];
     for (let n = 0; n < 400 && blooms.length < (long ? 17 : 12); n++) { const x = Wm * R(), y = Hm * R(); blooms.push([x, y, (18 + 48 * R() ** 1.2) * (x > Wm * .5 ? 1.45 : 1), R() * 50]); }
+    // owner: the top-left corner rusted right through, and more rust through the middle
+    blooms.push([-10, -10, Math.min(Wm, Hm) * (long ? 1.6 : 1.05), 7], [Wm * .5, Hm * .5, Math.min(Wm, Hm) * .34, 13], [Wm * .4, Hm * .32, Math.min(Wm, Hm) * .22, 21], [Wm * .6, Hm * .7, Math.min(Wm, Hm) * .24, 29]);
     const patches = []; for (let k = 0; k < (long ? 3 : 2); k++) patches.push([Wm * R(), Hm * R(), 25 + 50 * R(), 18 + 35 * R(), (R() - .5) * .3, k * 3]);
     const HT = new Float32Array(cw * ch), AL = new Float32Array(cw * ch * 3), D = new Float32Array(cw * ch * 4);
     field({ cw, ch, mm, HT, AL, quiet, LAPY, SEAMX, rivets, blooms, patches: [] })   // patches off: dark boxes (owner);
