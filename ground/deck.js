@@ -34,14 +34,15 @@
         const lapE = LAPY + 1.2 * vn(xm / 90, 1, 3), up = ym < lapE;
         let h = up ? 8 : 0;
         if (up) h -= 1.6 * ss(lapE - 2.5, lapE, ym);   // the edge's rounded corner
+        else h -= 1.2 * ss(4, 0, ym - lapE) * (.7 + .3 * vn(xm / 6, 2, 4));   // the lower plate wasted into a groove where water sits at the lap
         // the butt weld: a 10 mm bead across the plate, convex, rippled in tight chevrons (each a puddle of the arc as
         // it moved on), undercut toes at its edges, ground flat in stretches (grinder marks across it), spatter beside it
         const sx = SEAMX + 1.5 * vn(ym / 80, 2, 5) + .4 * vn(ym / 9, 2, 6), dw = Math.abs(xm - sx);
         let weld = 0, wgr = 0, toe = 0, spat = 0;
-        if (dw < 6.5) {
-          const bw = 4.6 + .3 * vn(ym / 12, 3, 8), rip = .5 + .5 * Math.sin((ym + dw * dw * .18) / 3.8 * TAU + .5 * vn(ym / 6, 4, 9));
+        if (dw < 8.5) {
+          const bw = 6.6 + .4 * vn(ym / 12, 3, 8), rip = .5 + .5 * Math.sin((ym + dw * dw * .18) / 3.8 * TAU + .5 * vn(ym / 6, 4, 9));
           wgr = 0;
-          if (dw < bw) { const prof = Math.sqrt(1 - (dw / bw) ** 2); weld = prof * 2.3 + .5 * rip * prof * (1 - wgr) + wgr * .1 * vn(xm / .2, ym / 2.5, 10); }
+          if (dw < bw) { const prof = Math.sqrt(1 - (dw / bw) ** 2); weld = prof * 3.2 + .6 * rip * prof * (1 - wgr) + wgr * .1 * vn(xm / .2, ym / 2.5, 10); }
           toe = ss(1.2, 0, Math.abs(dw - bw)) * (1 - .6 * wgr); h += weld - .45 * toe;
         }
         if (dw < 22 && dw > 5) { const gi = Math.floor(xm / 3.5), gj = Math.floor(ym / 3.5);
@@ -149,8 +150,8 @@
       const hx = (HT[o + (i < cw - 1 ? 1 : 0)] - HT[o - (i > 0 ? 1 : 0)]) * mm * .5, hy = (HT[o + (j < ch - 1 ? cw : 0)] - HT[o - (j > 0 ? cw : 0)]) * mm * .5;
       const nl = Math.hypot(hx, hy, 1), dif = Math.max(0, (-hx * lx - hy * ly + lz) / nl);
       let sh = 1;
-      for (let k = 1; k <= 10; k++) { const si = i + Math.round(lx / Math.hypot(lx, ly) * k * step), sj = j + Math.round(ly / Math.hypot(lx, ly) * k * step);
-        if (si < 0 || sj < 0 || si >= cw || sj >= ch) break; const rise = HT[sj * cw + si] - h - k * step / mm * .62; if (rise > 0) { sh = Math.min(sh, 1 - cl(rise / .6) * .75); } }
+      for (let k = 1; k <= 28; k++) { const si = i + Math.round(lx / Math.hypot(lx, ly) * k * step), sj = j + Math.round(ly / Math.hypot(lx, ly) * k * step);
+        if (si < 0 || sj < 0 || si >= cw || sj >= ch) break; const rise = HT[sj * cw + si] - h - k * step / mm * .62; if (rise > 0) { sh = Math.min(sh, 1 - cl(rise / (.5 + k * .06)) * .9); } }   // longer, darker cast shadows with a softening edge (owner)
       const L = .34 + .9 * dif * sh;
       // a dull sheen on paint faces turned to the light
       const spec = Math.pow(Math.max(0, (-hx * lx - hy * ly + lz) / nl), 24) * 40 * sh;
