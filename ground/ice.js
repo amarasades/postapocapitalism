@@ -33,6 +33,10 @@
         // milky veils frozen in at different depths, stretched along the way the sheet grew
         const veil = ss(.08, .6, fbm(xm / 70 + ym / 300, ym / 45, 5, 9)) * .3 + ss(.3, .7, fbm(xm / 25, ym / 18, 3, 12)) * .1;
         r += (150 - r) * veil * .55; g += (205 - g) * veil * .55; b += (215 - b) * veil * .55;
+        // patches of the clearest ice go near black; light caught deep down glows turquoise in others
+        const hole = ss(.15, .55, fbm(xm / 90 + 7, ym / 90, 3, 13)), glow = ss(.2, .7, fbm(xm / 55, ym / 75 + 4, 3, 14)) * (1 - hole);
+        r *= 1 - .45 * hole; g *= 1 - .4 * hole; b *= 1 - .35 * hole;
+        r += 10 * glow; g += 42 * glow; b += 40 * glow;
         // fine depth noise
         const n = 1 + .05 * fbm(xm / 4, ym / 4, 3, 15);
         r *= n; g *= n; b *= n;
@@ -40,8 +44,11 @@
         const hb = hs(i, j, 17);
         if (hb > .9992) { const k = .4 + .6 * hs(i, j, 18); r += 120 * k; g += 140 * k; b += 140 * k; }
         // snow flecks: crisp small patches blown along the surface, sparse, none behind the text
-        const sn = fbm(xm / 9, ym / 6, 4, 21) + .45 * ss(.2, .8, fbm(xm / 140, ym / 140, 2, 23)) - .62 - .5 * q;
-        if (sn > 0) { const k = ss(0, .06, sn), L = 225 + 25 * (hs(i, j, 25) - .5); r += (L * .94 - r) * k; g += (L * .98 - g) * k; b += (L - b) * k; }
+        const sn = fbm(xm / 9, ym / 6, 4, 21) + .45 * ss(.2, .8, fbm(xm / 140, ym / 140, 2, 23)) - .7 - .5 * q;
+        if (sn > 0) { const k = ss(0, .12, sn) * (.55 + .45 * hs(i, j, 26)), L = 225 + 25 * (hs(i, j, 25) - .5); r += (L * .94 - r) * k; g += (L * .98 - g) * k; b += (L - b) * k; }
+        // wind-blown snow dust in thin streaks, and faint skate/ wind scratches on the surface
+        const sd = ss(.55, .8, vn((xm * .95 + ym * .3) / 40, (ym * .95 - xm * .3) / 2.2, 27) * .5 + .5) * ss(.1, .6, fbm(xm / 120, ym / 120, 2, 28)) * (1 - q) * (.5 + .5 * hs(i, j, 29));
+        r += (200 - r) * sd * .35; g += (225 - g) * sd * .35; b += (230 - b) * sd * .35;
         D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = 255;
       }
     }
@@ -97,7 +104,19 @@
     // fine hairlines: short, faint, everywhere
     for (let k = 0; k < diag / 7; k++) { const a = R() * Math.PI * 2, pts = clip(walk(Wm * R(), Hm * R(), a, 15 + 90 * R(), 8, .35)); if (pts.length > 1) cracks.push({ pts, w: 0, side: 1, str: .25 + .3 * R() }); }
 
+    // no crack is a ruler line: subdivide every crack into 1.5-3 mm pieces and let them wander a little (two scales)
+    for (const c of cracks) { const out = [c.pts[0]], ph = R() * 99;
+      for (let k = 1; k < c.pts.length; k++) { const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 2.2)), nx = -(by - ay) / (L || 1), ny = (bx - ax) / (L || 1);
+        for (let q = 1; q <= n; q++) { const t = q / n, d = out.length, off = q === n ? 0 : 1.1 * vn(ph + d * .09, 3, 61) + .35 * (R() - .5);
+          out.push([ax + (bx - ax) * t + nx * off, ay + (by - ay) * t + ny * off]); } }
+      c.pts = out; c.ph = R() * 99; }
+    // how strongly each stretch of a crack shows: they fade in and out along their length
+    const vis = (c, k) => .25 + .75 * ss(-.35, .45, vn(c.ph + k * .045, 7, 63));
     const qa = (px, py) => 1 - .78 * quiet(px, py);
+    // 0) cracks deeper down in the ice: soft, wide, blue, no surface line (they give the ice its depth)
+    for (let k = 0; k < diag / 40; k++) { const a = R() * TAU, pts = walk(Wm * R(), Hm * R(), a, 60 + 200 * R(), 30, .25);
+      x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
+      for (const [lw, al] of [[14, .025], [7, .035], [2.5, .05]]) { x.lineWidth = lw * (.6 + .8 * R()); x.strokeStyle = `rgba(120,200,215,${al})`; x.stroke(); } }
     // 1) the ice beside each crack is lit paler (light scattered off the plane below)
     for (const c of cracks) if (c.w > 0) { x.beginPath(); c.pts.forEach((p, k) => k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
       x.lineWidth = c.w * 3.2; x.strokeStyle = `rgba(80,175,190,${.06 * c.str})`; x.stroke(); x.lineWidth = c.w * 1.6; x.strokeStyle = `rgba(110,195,205,${.06 * c.str})`; x.stroke(); }
@@ -108,8 +127,8 @@
         const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy * c.side, ny = ux * c.side;
         const steps = Math.ceil(L / .7);
         for (let q = 0; q < steps; q++) {
-          const t = q / steps, px = ax + dx * t, py = ay + dy * t, al = qa(px, py) * c.str;
-          const w = c.w * (.45 + .55 * (vn(ph + (k + t) * .35, 1, 51) * .5 + .5)) * (.94 + .12 * R());
+          const t = q / steps, px = ax + dx * t, py = ay + dy * t, al = qa(px, py) * c.str * vis(c, k + t);
+          const w = c.w * (.25 + .75 * (vn(ph + (k + t) * .06, 1, 51) * .5 + .5)) * (.85 + .3 * (vn(ph + (k + t) * .5, 2, 52) * .5 + .5));
           const g = x.createLinearGradient(px, py, px + nx * w, py + ny * w);
           g.addColorStop(0, `rgba(225,245,248,${.34 * al})`); g.addColorStop(.18, `rgba(185,228,236,${.18 * al})`); g.addColorStop(.6, `rgba(140,205,218,${.065 * al})`); g.addColorStop(1, "rgba(120,190,205,0)");
           x.beginPath(); x.moveTo(px, py); x.lineTo(px + ux * .9, py + uy * .9); x.lineTo(px + ux * .9 + nx * w, py + uy * .9 + ny * w); x.lineTo(px + nx * w, py + ny * w); x.closePath(); x.fillStyle = g; x.fill();
@@ -125,9 +144,9 @@
     // 3) the surface lines: a dark hair on the shadow side, then the bright line, sometimes doubled
     for (const c of cracks) {
       const lw = c.w > 0 ? .35 + c.w * .012 : .2;
-      for (let k = 1; k < c.pts.length; k++) { const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], al = qa((ax + bx) / 2, (ay + by) / 2) * c.str;
+      for (let k = 1; k < c.pts.length; k++) { const [ax, ay] = c.pts[k - 1], [bx, by] = c.pts[k], al = qa((ax + bx) / 2, (ay + by) / 2) * c.str * vis(c, k);
         x.beginPath(); x.moveTo(ax + .3, ay + .3); x.lineTo(bx + .3, by + .3); x.lineWidth = lw * 1.2; x.strokeStyle = `rgba(0,20,30,${.35 * al})`; x.stroke();
-        x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineWidth = lw; x.strokeStyle = `rgba(240,252,255,${(c.w > 0 ? .85 : .45) * al})`; x.stroke();
+        x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.lineWidth = lw * (.6 + .8 * vis(c, k * 3.1)); x.strokeStyle = `rgba(240,252,255,${(c.w > 0 ? .85 : .45) * al})`; x.stroke();
         if (c.w > 12 && R() < .35) { const o = .8 + R(); x.beginPath(); x.moveTo(ax + o, ay - o * .3); x.lineTo(bx + o, by - o * .3); x.lineWidth = lw * .5; x.strokeStyle = `rgba(230,248,252,${.4 * al})`; x.stroke(); } }
     }
     x.restore();

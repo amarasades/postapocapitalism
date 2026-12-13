@@ -52,7 +52,7 @@
           if (dd < 6.8) { rvh = 2.6 * Math.sqrt(1 - (dd / 6.8) ** 2); rv = 1; rust = Math.max(rust, (r[2] ? .95 : .4 + .3 * ss(3, 0, d)) + .25 * fbm(xm / 1.5, ym / 1.5, 2, 8)); }
           else rust = Math.max(rust, (r[2] ? .8 : .55) * ss(11, 7, dd) + .2 * fbm(xm / 2, ym / 2, 2, 8)); } }
         // pinpoint rust all over: the paint's pores
-        rust = Math.max(rust, ss(.62, .8, vn(xm / 2.4, ym / 2.4, 27)) * ss(-.2, .4, fbm(xm / 50, ym / 50, 2, 28)) * .9 * (1 - .6 * q));
+        rust = Math.max(rust, ss(.4, .62, fbm(xm / 2.2 + 3, ym / 2.2, 3, 27) + .35 * fbm(xm / 14, ym / 14, 2, 26)) * ss(-.2, .4, fbm(xm / 50, ym / 50, 2, 28)) * .95 * (1 - .6 * q));
         // scuffs: a walkway of fine scratches through the top coat
         const sa = .3 + .4 * vn(xm / 200, ym / 200, 29), ca = Math.cos(sa), sn = Math.sin(sa), scf = Math.abs(vn((xm * ca + ym * sn) / .35, (ym * ca - xm * sn) / 18, 30));
         const scuff = scf < .03 ? ss(.03, 0, scf) * ss(.1, .6, fbm(xm / 90, ym / 90, 2, 31)) : 0;
@@ -73,6 +73,12 @@
         h += top * (.09 * vn(xm / .5, ym / .5, 42) + .05 * vn(xm / .25, ym / .25, 43)) - .12 * craze;
         // blisters in the paint near the rust
         if (top > .5) { const bl = vn(xm / 2.5, ym / 2.5, 25); if (bl > .55 && rust > .25) h += .3 * ss(.55, .8, bl); }
+        // dirt: packed into the step below the lap, round the rivet skirts, in the low spots
+        const dirt = (!up ? .45 * ss(9, 0, ym - lapE) * (.6 + .4 * fbm(xm / 6, ym / 3, 3, 49)) : 0) + .25 * ss(.15, .6, fbm(xm / 30, ym / 30, 3, 50)) * (1 - top * .3);
+        // iron stain: the paint round failing spots goes tea-brown before it lifts
+        const stain = top * ss(.12, .44, rust + .05 * fbm(xm / 3, ym / 3, 2, 51));
+        // dried puddle rings: pale salt tide marks
+        const tide = 0;
         // albedo
         let r, g, b;
         const grime = .85 + .15 * fbm(xm / 25, ym / 25, 3, 31), chalk = .08 * ss(.2, .7, fbm(xm / 60, ym / 60, 2, 33));
@@ -83,6 +89,8 @@
           if (rep) { pr0 += (58 - pr0) * rep; pg0 += (74 - pg0) * rep; pb0 += (62 - pb0) * rep; const br = .94 + .08 * vn(xm / .5, ym / 30, 38); pr0 *= rep ? br : 1; pg0 *= rep ? br : 1; pb0 *= rep ? br : 1; }
           const ch2 = chalk * (1 + 2 * fade) * (1 - rep);
           r = pr0 * wf * grime + 120 * ch2; g = pg0 * wf * grime + 115 * ch2; b = pb0 * wf * grime + 100 * ch2;
+          if (stain > 0) { const k = stain * .55; r += (88 - r) * k; g += (60 - g) * k; b += (40 - b) * k; }
+          if (tide > 0) { r += (150 - r) * tide * .35; g += (152 - g) * tide * .35; b += (140 - b) * tide * .35; }
           if (craze > 0) { const k = craze * .45; r *= 1 - k; g *= 1 - k; b *= 1 - k * .9; }
           if (scuff) { r += (110 - r) * scuff * .5; g += (70 - g) * scuff * .5; b += (55 - b) * scuff * .5; }
           // primer under it
@@ -97,6 +105,7 @@
           r += rr * (1 - pri); g += gr * (1 - pri); b += br * (1 - pri);
         }
         if (rv && pri > .5) { r *= .9; g *= .9; b *= .9; }
+        if (dirt > 0) { const k = cl(dirt) * .5; r += (34 - r) * k; g += (30 - g) * k; b += (24 - b) * k; }
         HT[o] = h; AL[o * 3] = r; AL[o * 3 + 1] = g; AL[o * 3 + 2] = b;
       }
     }
