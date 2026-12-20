@@ -936,12 +936,10 @@ window.SPEED = (q => {
           <div class="bar hud"><span class="id">MOD.07</span><span class="sp"></span><span><i class="dot dev"></i>In development</span></div>
           <div class="viz" aria-hidden="true">
             <svg viewBox="0 0 300 160" fill="none" stroke="#1a120d" id="viz-cyb3r">
-              <g opacity=".28" stroke-dasharray="2 4"><circle cx="150" cy="75" r="59"/><path d="M150 5V146M12 75H288"/></g>
-              <g transform="translate(150 0)">
-                <g id="sigil-half"><path id="sigil-wing" fill="#1a120d" stroke="none"/><path id="sigil-vein" stroke-width=".85"/></g>
-                <use href="#sigil-half" transform="scale(-1 1)"/>
-                <path fill="#1a120d" stroke="none" d="M0 10L3 77L0 145L-3 77Z"/>
-                <circle cy="88" r="4" fill="#fff3e0"/>
+              <path d="M150 2V158" stroke-dasharray="2 4" opacity=".32"/>
+              <g transform="translate(150 78) scale(.1)" stroke="none" fill="#1a120d">
+                <path id="cy-print" class="cy-ink"/>
+                <use href="#cy-print" transform="scale(-1 1)"/>
               </g>
               <g font-family="Chakra Petch" font-size="9" letter-spacing="1.2" fill="#1a120d" fill-opacity=".7" stroke="none">
                 <text x="20" y="150">MIRROR</text><text x="280" y="150" text-anchor="end">SVG</text>
@@ -1388,26 +1386,50 @@ window.SPEED = (q => {
       });
     };
 
-    // CYB3R: tapered blades and filaments share one mirrored half.
-    const blade=$("sigil-wing"), vein=$("sigil-vein");
-    const sigilDraw = t => {
-      const a=10*Math.sin(t*1.55), b=9*Math.cos(t*1.55), h=6*Math.sin(t*3.1);
-      blade.setAttribute("d", `M0 113 C4 68 67 ${94+b} ${115+a} ${22+b}
-        C84 84 21 80 13 111 Q8 129 36 ${107+b} Q6 144 0 113Z
-        M5 86 Q${42+a} 44 14 12 Q60 ${48+h} 5 86Z
-        M19 94 Q69 69 ${91+b} ${128+a} Q62 86 19 94Z
-        M46 74 Q${71+a} 48 59 20 Q86 47 46 74Z
-        M4 63 Q11 43 2 29 Q22 48 4 63Z
-        M54 88 Q${85+b} 67 124 76 Q92 77 54 88Z`);
-      vein.setAttribute("d", `M0 133 C42 52 93 ${91+b} ${104+a} 13
-        M7 92 C78 ${35+b} 9 23 48 ${18+h} C66 14 54 62 31 54
-        M0 75 Q${65+b} 11 82 66 T115 ${100+h}
-        M11 112 C55 ${52+a} 76 129 54 127 Q43 126 51 115`);
-    };
+    // Four CYB3R Relic exports. Each row pairs the edges of a tapered stroke.
+    const plate=$("viz-cyb3r"), ink=plate.querySelector(".cy-ink");
+    const prints=[], pending=new Set();
+    function loadPrint(id){
+      if(prints[id] || pending.has(id)) return;
+      pending.add(id);
+      fetch("sigils/"+id+".json").then(r=>{
+        if(!r.ok) throw Error(r.status);
+        return r.json();
+      }).then(({strokes,finish})=>{
+        const lines=strokes.map(row=>{
+          const edges=row.match(/-?\d+ -?\d+/g);
+          return [edges.filter((_,k)=>!(k%2)),edges.filter((_,k)=>k%2).reverse()];
+        });
+        prints[id]={lines,finish};
+        if(id===0 && !ink.hasAttribute("d")) paint(0,1);
+      }).catch(()=>setTimeout(()=>pending.delete(id),10000));
+    }
+    let previous="";
+    function paint(id,amount){
+      const key=id+":"+amount;
+      if(previous===key || !prints[id]) return;
+      previous=key;
+      const {lines,finish}=prints[id];
+      let d="";
+      lines.forEach(([a,b],i)=>{
+        const n=Math.floor(a.length*Math.min(1,1.6*amount-.6*i/lines.length));
+        if(n>=2) d+="M"+a.slice(0,n).join(" ")+" "+b.slice(-n).join(" ")+"Z";
+      });
+      ink.setAttribute("d",d+(amount>=.9?finish:""));
+    }
+    // Hold the finished print, retract to the roots, then grow the next one.
+    function sigilDraw(t){
+      const phase=(t+2.6)%3.6, id=Math.floor((t+2.6)/3.6)%4;
+      loadPrint(id);
+      if(t>0) loadPrint((id+1)%4);
+      if(!prints[id]) return;
+      const u=Math.min(1,phase/1.1,(3.6-phase)/.65);
+      paint(id,!prints[(id+1)%4] && phase>2.95 ? 1 : 1-Math.pow(1-Math.round(u*32)/32,3));
+    }
 
     const cards = [
       { el: spectrum.closest(".mod"), draw: noiseDraw },
-      { el: blade.closest(".mod"), draw: sigilDraw },
+      { el: plate.closest(".mod"), draw: sigilDraw },
       { el: plm.closest(".mod"), draw: plmDraw },
       { el: eng.closest(".mod"), draw: engDraw },
       { el: cad.closest(".mod"), draw: cadDraw },
@@ -1416,7 +1438,7 @@ window.SPEED = (q => {
     ];
     const hoverable = matchMedia("(hover: hover)").matches;
     cards.forEach(c => { c.on = false; c.seen = false; c.t = 0; c.draw(0); });
-    const sync = c => { c.on = !reduce && (hoverable ? c.hover : c.seen); c.el.classList.toggle("on", c.on); };
+    const sync = c => { c.on = !reduce && (hoverable ? c.hover : c.seen); c.el.classList.toggle("on", c.on); if(!c.on && c.draw===sigilDraw) paint(Math.floor((c.t+2.6)/3.6)%4,1); };
     if (hoverable) cards.forEach(c => { c.el.addEventListener("pointerenter", () => { c.hover = true; sync(c); }); c.el.addEventListener("pointerleave", () => { c.hover = false; sync(c); }); });
     else if ("IntersectionObserver" in window) { const io = new IntersectionObserver(es => es.forEach(e => { const c = cards.find(q => q.el === e.target); if (c) { c.seen = e.isIntersecting; sync(c); } })); cards.forEach(c => io.observe(c.el)); }
     else cards.forEach(c => { c.seen = true; sync(c); });
