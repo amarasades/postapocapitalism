@@ -4516,9 +4516,11 @@ if (card && mark) (async () => {
     // the pencil lies across the space, a little turned, towards the right
     P.scale.setScalar(.8); P.position.z = Ri * .8;   // owner, Dec 2: 20% smaller
     P.rotation.z = phone ? .12 : .1; P.position.x = wmm / 2 - L * .8 / 2 - 8; P.position.y = -1;
+    // the same place and size draws the same picture: skip it (fonts.ready asked for a second, identical render, ~300 ms on a phone)
+    const key = [left, top, W, H, R.k, phone].join(); if (key === lastKey) return; lastKey = key;
     R.render(scene, cam);
   };
-  let lw = 0, T = 0; const go = () => { if (Math.abs(card.clientWidth - lw) < 4) return; lw = card.clientWidth; card.style.paddingBottom = ""; place(); };
+  let lw = 0, T = 0, lastKey = ""; const go = () => { if (Math.abs(card.clientWidth - lw) < 4) return; lw = card.clientWidth; card.style.paddingBottom = ""; place(); };
   document.fonts?.ready.then(() => { lw = 0; go(); }); go();
   if ("ResizeObserver" in window) new ResizeObserver(() => { clearTimeout(T); T = setTimeout(go, 150); }).observe(card);
 })();
@@ -5190,7 +5192,9 @@ if (mark) {
       const e = 1 - ease(o); mesh.rotation.set(-.3 * e, .7 * e, .2 * e); mesh.position.set(0, -.2 * e, .25 * e);
     };
 
-    const size = () => { const w = mark.clientWidth, h = mark.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+    let sized = "";   // true when the size changed (the observer's first call, at the same size, redrew the same frame)
+    const size = () => { const w = mark.clientWidth, h = mark.clientHeight; if (!w || !h) return false; const k = Math.min(devicePixelRatio || 1, 2), key = w + "x" + h + "@" + k;
+      if (key === sized) return false; sized = key; renderer.setPixelRatio(k); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); return true; };
     let o = reduce ? 1 : 0, target = o, raf = 0, last = 0;
     const draw = () => { pose(o); renderer.render(scene, cam); };
     const step = now => { const dt = Math.min(48, now - last); last = now;
@@ -5200,7 +5204,7 @@ if (mark) {
     size(); draw(); mark.classList.add("ready");
     mark.__pose = v => { o = target = v; draw(); };   // for dev/ screenshots
     mark.__stage = v => stageAt(1 - v * v * (3 - 2 * v));
-    if ("ResizeObserver" in window) new ResizeObserver(() => { size(); draw(); }).observe(mark);
+    if ("ResizeObserver" in window) new ResizeObserver(() => { if (size()) draw(); }).observe(mark);
 
     if (!reduce) {
       let closeT = 0;
