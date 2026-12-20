@@ -434,13 +434,14 @@ window.SPEED = (q => {
   h2 { font-weight: 800; font-size: clamp(44px, 7vw, 92px); line-height: .86; letter-spacing: -.05em; }
   .sec-head .hud { color: var(--ink-soft); text-align: right; line-height: 1.9; }
 
-  /* desktop: 3×2, Touch D3ck, 3ngine and the open bay on the second row; below that, products 2-up / 1-up, the bay is a full card beside 3ngine on tablet and a short strip on phones */
+  /* Two equal cards finish the last row. */
   .modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .bays { display: grid; gap: 16px; min-width: 0; }
   @media (min-width: 1100px) { .bays { display: contents; } .viz { height: 190px; } }
-  /* five products and one bay: on tablet the bay fills the cell beside 3ngine, so it's a full card there too */
+  @media (min-width:1100px){.modules{grid-template-columns:repeat(6,minmax(0,1fr))}.modules>.mod{grid-column:span 2}.modules>#cyb3r,.bays>.empty{grid-column:span 3}}
   @media (max-width: 1099px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bays { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 640px) { .modules { grid-template-columns: minmax(0, 1fr); } }
+  #nois3, #cyb3r { scroll-margin-top: 100px; }
   .mod { --r: 18px; display: flex; flex-direction: column; }   /* no hover lift (owner, Nov 28: "remove that behavior") */
   /* the product's name is a link to its page (/sc3ne/ ...), stretched over the whole card so a click anywhere opens it */
   .mod h3 a { color: inherit; }
@@ -798,7 +799,7 @@ window.SPEED = (q => {
     <div class="wrap">
       <div class="sec-head">
         <h2>Software</h2>
-        <div class="hud">03 live // 01 in development // 01 coming soon // 01 bay open</div>
+        <div class="hud">03 live // 03 in development // 01 coming soon // 01 bay open</div>
       </div>
       <div class="modules">
 
@@ -913,9 +914,49 @@ window.SPEED = (q => {
           </div>
         </article>
 
+        <article class="mod glass" id="nois3">
+          <div class="bar hud"><span class="id">MOD.06</span><span class="sp"></span><span><i class="dot dev"></i>In development</span></div>
+          <div class="viz" aria-hidden="true">
+            <svg viewBox="0 0 300 160" fill="none" stroke="#1a120d" id="viz-nois3">
+              <path opacity=".24" stroke-dasharray="2 3" d="M21 131H239L281 69M21 131V24M21 96H239L281 34M21 61H239"/>
+              <g class="slices" stroke-linejoin="round"></g>
+              <circle cx="21" cy="131" r="2.5" fill="#fff3e0"/>
+              <g font-family="Chakra Petch" font-size="9" letter-spacing="1.2" fill="#1a120d" fill-opacity=".7" stroke="none">
+                <text x="20" y="150">20 HZ</text><text x="280" y="150" text-anchor="end">20 KHZ</text>
+              </g>
+            </svg>
+          </div>
+          <div class="mod-body">
+            <span class="kind hud">Sound masking</span><h3>NOIS3</h3>
+            <p>Listen to a room, then shape a blend of noise to cover distractions with as little sound as possible.</p>
+          </div>
+        </article>
+
+        <article class="mod glass" id="cyb3r">
+          <div class="bar hud"><span class="id">MOD.07</span><span class="sp"></span><span><i class="dot dev"></i>In development</span></div>
+          <div class="viz" aria-hidden="true">
+            <svg viewBox="0 0 300 160" fill="none" stroke="#1a120d" id="viz-cyb3r">
+              <g opacity=".28" stroke-dasharray="2 4"><circle cx="150" cy="75" r="59"/><path d="M150 5V146M12 75H288"/></g>
+              <g transform="translate(150 0)">
+                <g id="sigil-half"><path id="sigil-wing" fill="#1a120d" stroke="none"/><path id="sigil-vein" stroke-width=".85"/></g>
+                <use href="#sigil-half" transform="scale(-1 1)"/>
+                <path fill="#1a120d" stroke="none" d="M0 10L3 77L0 145L-3 77Z"/>
+                <circle cy="88" r="4" fill="#fff3e0"/>
+              </g>
+              <g font-family="Chakra Petch" font-size="9" letter-spacing="1.2" fill="#1a120d" fill-opacity=".7" stroke="none">
+                <text x="20" y="150">MIRROR</text><text x="280" y="150" text-anchor="end">SVG</text>
+              </g>
+            </svg>
+          </div>
+          <div class="mod-body">
+            <span class="kind hud">Sigil generator</span><h3>CYB3R</h3>
+            <p>Grow a mark from tapered strokes, change its symmetry and export the result as an SVG.</p>
+          </div>
+        </article>
+
         <div class="bays">
           <article class="mod empty">
-            <div class="bar hud"><span class="id">MOD.06</span><span class="sp"></span><span>Open bay</span></div>
+            <div class="bar hud"><span class="id">MOD.08</span><span class="sp"></span><span>Open bay</span></div>
             <div class="bay" aria-hidden="true"><i></i><span class="hud">Reserved</span></div>
             <div class="mod-body">
               <h3>After that</h3>
@@ -1327,7 +1368,46 @@ window.SPEED = (q => {
       if (lbl !== eLast) { eLast = lbl; const [a, b, d] = lbl.split("|"); eSpp.textContent = a; eDn.textContent = b; eErr.textContent = d; }
     };
 
+    // NOIS3: stacked slices of a simulated spectrum, newest at the front.
+    const spectrum = $("viz-nois3");
+    const slices = Array.from({length: 16}, (_,i) => mk2("path", {
+      "stroke-opacity": .17 + i*.043, "stroke-width": i===15 ? 1.8 : .9
+    },spectrum.querySelector(".slices")));
+    const noiseDraw = t => {
+      slices.forEach((path,i) => {
+        const time=t-(15-i)*.112;
+        let d="";
+        for(let k=0;k<=100;k++){
+          const x=k/100, peak=(c,w)=>Math.exp(-(((x-c)/w)**2));
+          const envelope=peak(.29+.085*Math.sin(time*1.6),.105)*43+
+            peak(.58+.06*Math.cos(time*2.1),.072)*27+peak(.79,.04)*12;
+          const grain=1+.13*Math.cos(k*1.7-time*5)+.1*Math.sin(k*3.41+time*8);
+          d+=(k?"L":"M")+f1(63-i*2.8+218*x)+" "+f1(69+i*4.1-envelope*grain);
+        }
+        path.setAttribute("d",d);
+      });
+    };
+
+    // CYB3R: tapered blades and filaments share one mirrored half.
+    const blade=$("sigil-wing"), vein=$("sigil-vein");
+    const sigilDraw = t => {
+      const a=10*Math.sin(t*1.55), b=9*Math.cos(t*1.55), h=6*Math.sin(t*3.1);
+      blade.setAttribute("d", `M0 113 C4 68 67 ${94+b} ${115+a} ${22+b}
+        C84 84 21 80 13 111 Q8 129 36 ${107+b} Q6 144 0 113Z
+        M5 86 Q${42+a} 44 14 12 Q60 ${48+h} 5 86Z
+        M19 94 Q69 69 ${91+b} ${128+a} Q62 86 19 94Z
+        M46 74 Q${71+a} 48 59 20 Q86 47 46 74Z
+        M4 63 Q11 43 2 29 Q22 48 4 63Z
+        M54 88 Q${85+b} 67 124 76 Q92 77 54 88Z`);
+      vein.setAttribute("d", `M0 133 C42 52 93 ${91+b} ${104+a} 13
+        M7 92 C78 ${35+b} 9 23 48 ${18+h} C66 14 54 62 31 54
+        M0 75 Q${65+b} 11 82 66 T115 ${100+h}
+        M11 112 C55 ${52+a} 76 129 54 127 Q43 126 51 115`);
+    };
+
     const cards = [
+      { el: spectrum.closest(".mod"), draw: noiseDraw },
+      { el: blade.closest(".mod"), draw: sigilDraw },
       { el: plm.closest(".mod"), draw: plmDraw },
       { el: eng.closest(".mod"), draw: engDraw },
       { el: cad.closest(".mod"), draw: cadDraw },
