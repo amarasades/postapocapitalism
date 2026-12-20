@@ -28,6 +28,7 @@ const INIT = () => { let s = 12345; Math.random = () => ((s = (s * 1664525 + 101
         : u.includes("climate-api") ? { daily: { time: ["2025-07-01", "2050-07-01"], temperature_2m_max: [30, 32] } } : { current: { temperature_2m: 9.4, apparent_temperature: 7.4, weather_code: 3, is_day: 1 } };
       r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) }); });
     if (fs.existsSync(THREE)) await ctx.route(/cdn\.jsdelivr\.net\/npm\/three/, r => r.fulfill({ status: 200, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: fs.readFileSync(THREE) }));
+    if (process.env.FONTDELAY) await ctx.route(/\/fonts\/[^/]+\.woff2$/, async r => { await new Promise(f => setTimeout(f, +process.env.FONTDELAY)); r.continue(); });   // fonts are hosted here now (Dec 20)
     if (fs.existsSync(FONTS + "/fonts.css")) {
       await ctx.route(/fonts\.googleapis\.com/, r => r.fulfill({ status: 200, contentType: "text/css", headers: { "access-control-allow-origin": "*" }, body: fs.readFileSync(FONTS + "/fonts.css") }));
       await ctx.route(/fonts\.gstatic\.com/, async r => { if (process.env.FONTDELAY) await new Promise(f => setTimeout(f, +process.env.FONTDELAY)); const f = path.join(FONTS, r.request().url().replace("https://fonts.gstatic.com/", "").replace(/\//g, "_"));
