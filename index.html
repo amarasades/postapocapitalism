@@ -90,6 +90,26 @@ window.PLACE = (() => {
 // NOW (a 150k-step arithmetic loop when the page is idle, so a tired, unrestarted laptop counts as slow) and how long the page
 // itself took to arrive; the most recent visit decides the next one. A first visit on iOS gets a fast sky; anywhere else a
 // 6 ms test in this script decides (plus Chrome's connection type and memory where it reports them). ?speed=fast|slow forces the call; ?speeddebug logs it.
+// PAPERF (Dec 24, speed): the 3D letter's paper texture needs three per-pixel noise fields (1024 × 794; ~1.3 s of main
+// thread on a slowed phone, and the letter waited for them). a worker works them out from here, in parallel with the
+// page loading; PAC3D checks them against its own vnoise and uses them, or computes them itself if anything is off.
+// hash and vnoise are copies of PAC3D's (a mismatch is caught by its spot checks)
+window.PAPERF = new Promise(done => { let go = () => { go = () => {}; try {   // after the first contentful paint: never in its way
+  const src = `const hash = (i, j, c) => { let h = (i * 374761393 + j * 668265263 + c * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 * 2 - 1; };
+const vnoise = (x, y, c) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  return (hash(i, j, c) * (1 - sx) + hash(i + 1, j, c) * sx) * (1 - sy) + (hash(i, j + 1, c) * (1 - sx) + hash(i + 1, j + 1, c) * sx) * sy; };
+onmessage = e => { const TW = e.data.TW, TH = e.data.TH, N = TW * TH, G = new Float64Array(N), T = new Float64Array(N), B = new Float64Array(N);
+  for (let k = 0; k < N; k++) { const i = 4 * k, px = i / 4 % TW, py = i / 4 / TW | 0;
+    G[k] = vnoise((i / 4 % TW) / 40, (i / 4 / TW) / 40, 7) * 6;
+    T[k] = vnoise(px / 150, py / 150, 3) * 7 + vnoise(px / 55, py / 55, 5) * 3;
+    B[k] = 128 + vnoise(px / 22, py / 22, 9) * 30 + vnoise(px / 7, py / 7, 11) * 24; }
+  postMessage({ TW, TH, G, T, B }, [G.buffer, T.buffer, B.buffer]); };`;
+  const u = URL.createObjectURL(new Blob([src], { type: "text/javascript" })), w = new Worker(u);
+  w.onmessage = e => { done(e.data); w.terminate(); URL.revokeObjectURL(u); }; w.onerror = () => { done(null); w.terminate(); };
+  w.postMessage({ TW: 1024, TH: 794 });
+} catch (e) { done(null); } };
+  try { new PerformanceObserver((l, o) => { if (l.getEntries().some(e => e.name === "first-contentful-paint")) { o.disconnect(); setTimeout(() => go(), 0); } }).observe({ type: "paint", buffered: true }); } catch (e) {}
+  setTimeout(() => go(), 2500); });
 window.SPEED = (q => {
   const K = "pac-speed", CPU_MS = 9, NET_MS = 2500, AGE = 14 * 864e5;
   const c = navigator.connection || {}, slowNet = !!c.saveData || /(^|-)2g|3g/.test(c.effectiveType || "");
@@ -4543,6 +4563,8 @@ if (card && mark) (async () => {
      (CLAUDE.md §2b). also the fallback when WebGL or the three.js download fails
    - renders only while moving. preserveDrawingBuffer: the iPhone nav glass (NAVTEXT) copies this canvas with drawImage */
 const mark = document.querySelector(".paper .mark");
+// the paper texture's noise fields from the head's worker (PAPERF); null = worked out here as before
+globalThis.__PF = mark && window.PAPERF ? await Promise.race([window.PAPERF, new Promise(r => setTimeout(() => r(null), 4000))]) : null;
 if (mark) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, hover = matchMedia("(hover: hover)").matches;
   const SW = 4, SH = 3.1, STAGES = 16;                       // the sheet, in world units (the view is 5.2 × 4.2)
@@ -4932,10 +4954,21 @@ if (mark) {
   // ---- the paper texture: grain, crease lines, the pecked PAC, a barely-ragged edge (alpha). 1024 × 794
   // owner, Nov 26: "a little bit of texture" on the crumpled paper. its own random stream (rng 53), so the pecked mark,
   // which draws from paperTexture's stream, stays exactly as it was. soft cloudy mottling + faint fibres, light and dark
+  // the three per-pixel noise fields below (grain, tooth, bump: ~1.3 s of main thread on a slowed phone) are worked out
+  // in a worker started from the head (PAPERF), long before this runs. same maths, same doubles, so the same pixels; and
+  // they're only used if they're for this size and 256 spot checks against this page's own vnoise match exactly
+  let PF = null;
+  function paperFields(TW, TH) {
+    const F = globalThis.__PF; if (!F || F.TW !== TW || F.TH !== TH || F.G.length !== TW * TH) return null;
+    for (let n = 0; n < 256; n++) { const k = (n * 3181 + 17) % (TW * TH), i = 4 * k, px = i / 4 % TW, py = i / 4 / TW | 0;
+      if (F.G[k] !== vnoise((i / 4 % TW) / 40, (i / 4 / TW) / 40, 7) * 6 || F.T[k] !== vnoise(px / 150, py / 150, 3) * 7 + vnoise(px / 55, py / 55, 5) * 3
+        || F.B[k] !== 128 + vnoise(px / 22, py / 22, 9) * 30 + vnoise(px / 7, py / 7, 11) * 24) { console.warn("PAC3D: paper fields differ, computing them here"); return null; } }
+    return F;
+  }
   function paperTooth(x, TW, TH) {
     const r = rng(53), im = x.getImageData(0, 0, TW, TH), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const px = i / 4 % TW, py = i / 4 / TW | 0;
-      const m = vnoise(px / 150, py / 150, 3) * 7 + vnoise(px / 55, py / 55, 5) * 3; d[i] += m; d[i + 1] += m; d[i + 2] += m * .85; }
+      const m = PF ? PF.T[i >> 2] : vnoise(px / 150, py / 150, 3) * 7 + vnoise(px / 55, py / 55, 5) * 3; d[i] += m; d[i + 1] += m; d[i + 2] += m * .85; }
     x.putImageData(im, 0, 0);
     x.lineCap = "round";
     for (let i = 0; i < 1400; i++) {
@@ -4949,7 +4982,7 @@ if (mark) {
   function paperBump(TW, TH) {
     const c = document.createElement("canvas"); c.width = TW; c.height = TH; const x = c.getContext("2d"), r = rng(61), im = x.createImageData(TW, TH), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const px = i / 4 % TW, py = i / 4 / TW | 0;
-      const v = 128 + vnoise(px / 22, py / 22, 9) * 30 + vnoise(px / 7, py / 7, 11) * 24 + (r() - .5) * 10; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+      const v = (PF ? PF.B[i >> 2] : 128 + vnoise(px / 22, py / 22, 9) * 30 + vnoise(px / 7, py / 7, 11) * 24) + (r() - .5) * 10; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
     x.putImageData(im, 0, 0); return c;
   }
   function paperTexture(lines, skip, bigP) {
@@ -4968,7 +5001,8 @@ if (mark) {
     x.save(); x.clip(path);
     x.fillStyle = "#e8dccb"; x.fillRect(0, 0, TW, TH);
     const im = x.getImageData(0, 0, TW, TH), d = im.data;
-    for (let i = 0; i < d.length; i += 4) { const g = (r() - .5) * 16 + vnoise((i / 4 % TW) / 40, (i / 4 / TW) / 40, 7) * 6; d[i] += g; d[i + 1] += g; d[i + 2] += g * .9; }
+    PF = paperFields(TW, TH);
+    for (let i = 0; i < d.length; i += 4) { const g = (r() - .5) * 16 + (PF ? PF.G[i >> 2] : vnoise((i / 4 % TW) / 40, (i / 4 / TW) / 40, 7) * 6); d[i] += g; d[i + 1] += g; d[i + 2] += g * .9; }
     x.putImageData(im, 0, 0);
     paperTooth(x, TW, TH);
     // crease lines: the broken fibres show even where the sheet lies flat. a dark hairline and a light one beside it
