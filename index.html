@@ -1680,6 +1680,22 @@ window.SPEED = (q => {
       q.set(k, fn); if (started && !t) t = setTimeout(pump, 30); };
   })();
 
+  /* (speed, Dec 24) the glass maps and rim images are pure functions of a panel's size (and the chip's outline): the same
+     data URL is made once per page (the module cards share sizes) and kept on the device for the next visit, keyed by the
+     function's own source, so a code change never serves an old picture. same strings, so the same pixels */
+  const MEMO = (() => {
+    const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return (x >>> 0).toString(36); };
+    const SK = "pac-maps1", mem = new Map(), used = new Set(); let disk = {}, t = 0, off = /[?&]nomemo\b/.test(location.search);
+    try { if (!off) disk = JSON.parse(localStorage.getItem(SK) || "{}") || {}; } catch (e) { disk = {}; }
+    const save = () => { t = 0; const o = {}; let n = 0; for (const k of used) { const v = mem.get(k); if (v && (n += v.length) < 3e6) o[k] = v; }
+      try { localStorage.setItem(SK, JSON.stringify(o)); } catch (e) { try { localStorage.removeItem(SK); } catch (e2) {} } };
+    return (tag, src, fn) => { const ver = tag + hs(src); return (...a) => {
+      const k = ver + "|" + a.map(v => Array.isArray(v) ? v.join(";") : String(v)).join("|");
+      let v = mem.get(k); if (v === undefined) { v = disk[k]; if (typeof v !== "string" || v.slice(0, 22) !== "data:image/png;base64,") v = fn(...a); mem.set(k, v); }
+      if (!off && !used.has(k)) { used.add(k); clearTimeout(t); t = setTimeout(save, 3000); }
+      return v; }; };
+  })();
+
   /* ---------- liquid glass: real refraction at the edges (Chromium), clear glass elsewhere ---------- */
   const LG = (() => {
     const ua = navigator.userAgent;
@@ -1749,6 +1765,7 @@ window.SPEED = (q => {
       ctx.putImageData(img, 0, 0);
       return cvs.toDataURL();
     }
+    const lensM = MEMO("lens", lens.toString() + navBevel.toString(), (w, h, r, chip, nav, K) => lens(w, h, r, chip, nav));
     function filter(id, w, h, href, scale, nav) {
       const f = mk("filter", { id, x: 0, y: 0, width: w, height: h, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" }, defs);
       mk("feImage", { href, x: 0, y: 0, width: w, height: h, preserveAspectRatio: "none", result: "map0" }, f);
@@ -1773,8 +1790,8 @@ window.SPEED = (q => {
       const id = "lg" + n++, old = el._lgIds || [];
       const nav = !!el.closest(".nav");
       const scale = nav ? 2.6 * navBevel(w, h, r) : Math.min(64, Math.max(30, Math.min(w, h) * .45));
-      el._lgBase = filter(id, w, h, lens(w, h, r, null, nav), scale, nav);
-      el._lgChip = chip ? filter(id + "c", w, h, lens(w, h, r, chip), scale) : null;
+      el._lgBase = filter(id, w, h, lensM(w, h, r, null, nav, Math.min(devicePixelRatio || 1, 2)), scale, nav);
+      el._lgChip = chip ? filter(id + "c", w, h, lensM(w, h, r, chip, false, Math.min(devicePixelRatio || 1, 2)), scale) : null;
       el._lgIds = chip ? [id, id + "c"] : [id];
       show(el);
       requestAnimationFrame(() => old.forEach(o => $(o)?.remove()));
@@ -1802,6 +1819,10 @@ window.SPEED = (q => {
       const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, w / 2, h / 2);
       // (speed, Dec 13) the same picture is asked for again by the ResizeObserver's first call: skip it
       const key = [w, h, k, r].join(); if (el._rimKey === key) return; el._rimKey = key;
+      el.style.setProperty("--rim", `url(${rimM(w, h, k, r)})`);
+    }
+    function rimImg(w, h, k, r) {
+      const W = Math.round(w * k), H = Math.round(h * k);
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const c = cv.getContext("2d"), img = c.createImageData(W, H), D = img.data, cx = w / 2, cy = h / 2, hx = w / 2 - r, hy = h / 2 - r;
       // (speed, Dec 13) only the band round the edge: a pixel more than max(18, r) from every side is off the corners, so
@@ -1825,8 +1846,9 @@ window.SPEED = (q => {
         const i = (Y * W + X) * 4; D[i] = D[i + 1] = D[i + 2] = 255; D[i + 3] = 255 * a;
       } }
       c.putImageData(img, 0, 0);
-      el.style.setProperty("--rim", `url(${cv.toDataURL()})`);
+      return cv.toDataURL();
     }
+    const rimM = MEMO("rim", rimImg.toString() + prof.toString() + rrN.toString() + L.join(), rimImg);
     const els = document.querySelectorAll(".glass");
     const ro = "ResizeObserver" in window ? new ResizeObserver(es => es.forEach(e => soon(e.target, "rim", () => rim(e.target)))) : null;
     els.forEach(el => { soon(el, "rim", () => rim(el)); ro?.observe(el); });
