@@ -2776,11 +2776,13 @@ window.GCACHE = (() => {
   // 30/45/60° guides from one corner only, a small printed spec line, and years of use: knife scores, most of them along
   // the grid where a ruler lay, clustered where the work happens, each a dark slit with a lighter healed lip, plus graphite
   // smudges. the edge shows its thickness (light on the lit side, dark on the far side).
+  // the mat's real size: whole squares and a plain border band, 1.6 squares (also worked out on the main thread for the lamp)
+  const matRect = (cx, cy, w, h, a, cm) => { const m0 = cm * 1.6, nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));
+    return { cx, cy, w: nx * cm + 2 * m0, h: ny * cm + 2 * m0, a, m0, nx, ny }; };
   const mat = (x, cx, cy, w, h, a, r, cm) => {
     // round 3 (owner: "a grid should be complete, not cut off", "real proportions"): the mat is sized from whole squares,
     // the same margin on all four sides, cm = 10 mm at the letter's scale (the pencil's too)
-    const m0 = cm * 1.6, nx = Math.max(4, Math.round((w - 2 * m0) / cm)), ny = Math.max(3, Math.round((h - 2 * m0) / cm));   // a plain border band, 1.6 squares
-    w = nx * cm + 2 * m0; h = ny * cm + 2 * m0;
+    const R0 = matRect(cx, cy, w, h, a, cm), m0 = R0.m0, nx = R0.nx, ny = R0.ny; w = R0.w; h = R0.h;
     const [c, ink] = MAT; MATR = { cx, cy, w, h, a };
     const rad = 7;
     shadowed(x, cx, cy, 4, () => at(x, cx, cy, a, () => { x.fillStyle = `rgb(${c})`; x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, rad); x.fill(); }));
@@ -2969,7 +2971,7 @@ window.GCACHE = (() => {
     const draw = () => {
       if (!lc || !Lay) return;
       const g = geo(), K2 = Math.min(window.DPRCAP || 2, devicePixelRatio || 1), { k, R, cx, P, E, S } = g, up = lift * 22, hE = R * 1.4 + up, hS = R * 1.1 + up;
-      const prep = c => { const x = c.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD); return x; };
+      const prep = c => { const x = c.getContext("2d"), [ox, oy, cw, ch] = c._box; x.setTransform(K2, 0, 0, K2, -ox * K2, -oy * K2); x.clearRect(ox, oy, cw, ch); return x; };
       const shLine = (x, a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
         x.save(); desk(x); x.clip(); x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
         x.beginPath(); x.moveTo(a.x + ax, a.y + ay); x.lineTo(b.x + bx, b.y + by); x.stroke(); x.restore(); };
@@ -3113,8 +3115,28 @@ window.GCACHE = (() => {
         for (const c of [lc, bc, gc]) c.setAttribute("aria-hidden", "true");
         const props = card.querySelector("canvas.props"); props.after(gc); gc.after(bc); card.append(lc); }
       const K2 = Math.min(window.DPRCAP || 2, devicePixelRatio || 1);
-      for (const c of [lc, bc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
-        c.width = Math.round((W + 2 * PAD) * K2); c.height = Math.round((H + 2 * PAD) * K2); }
+      // (speed, Dec 24) each canvas only as big as what it can hold: the pool of light is clipped to the desk and the mat,
+      // the clamp never moves; only the shade and arms (lc) can swing out anywhere. at 3x the three full-size canvases were
+      // ~29 M pixels on a phone. kept full size where the screen's ratio isn't whole (a fractional offset would shift the
+      // pixel grid) or with ?lampfull
+      const full = [-PAD, -PAD, W + 2 * PAD, H + 2 * PAD], fit = K2 === Math.round(K2) && !/[?&]lampfull\b/.test(location.search);
+      lc._box = full; gc._box = full; bc._box = full;
+      if (fit) {
+        let x0 = 0, y0 = 0, x1 = W, y1 = H;
+        if (MATR) { const { cx, cy, w, h, a } = MATR, c = Math.cos(a), s = Math.sin(a);
+          for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const px = cx + (i * w / 2) * c - (j * h / 2) * s, py = cy + (i * w / 2) * s + (j * h / 2) * c;
+            x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); } }
+        x0 = Math.max(-PAD, Math.floor(x0) - 2); y0 = Math.max(-PAD, Math.floor(y0) - 2); x1 = Math.min(W + PAD, Math.ceil(x1) + 2); y1 = Math.min(H + PAD, Math.ceil(y1) + 2);
+        // origins on the full canvas's 8-pixel grid, so the gradients' dither pattern lands on the same pixels as before
+        const snap = v => v - (((v + PAD) % 8) + 8) % 8;
+        x0 = snap(x0); y0 = snap(y0);
+        gc._box = [x0, y0, x1 - x0, y1 - y0];
+        const R = L.R * 1.25, k = R / 82, cx = L.one ? W - 30 * k : Math.min(W - 28 * k, L.cx + R * .4);   // the clamp, as geo() places it
+        const bx0 = Math.max(-PAD, Math.floor(cx - 40 * k - 16)), by0 = Math.max(-PAD, Math.floor(-60 * k - 16)), bx1 = Math.min(W + PAD, Math.ceil(cx + 40 * k + 16)), by1 = Math.min(H + PAD, Math.ceil(30 * k + 20));
+        bc._box = [snap(bx0), snap(by0), bx1 - snap(bx0), by1 - snap(by0)];
+      }
+      for (const c of [lc, bc, gc]) { const [ox, oy, cw, ch] = c._box; Object.assign(c.style, { left: ox + "px", top: oy + "px", width: cw + "px", height: ch + "px" });
+        c.width = Math.round(cw * K2); c.height = Math.round(ch * K2); }
       const s = store.get(key()); SO = s && isFinite(s.x) && isFinite(s.y) ? s : null;
       draw();
     } };
@@ -3727,6 +3749,55 @@ window.GCACHE = (() => {
     return { M, T, one, R, sx, sy, cx: sx + R * (one ? 2.6 : 3.3), LX: sx + R * .15, LY: sy + R * 1.5 };
   };
 
+  // the lighter desks: a soft fall-off into the corners (the lamp's pool of light moves with the LAMP)
+  const falloff = x => { if (DESK <= 3) return;
+    x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
+    const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.restore(); };
+  // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
+  // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
+  const matArgs = L => { const { M, one } = L, cmpx = M.w * (4 / 5.2) / 175 * 10;
+    if (one) return [W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, cmpx];   // A-size proportions
+    const mw = M.w * 1.22, mh = Math.max(M.h * 1.15, H * .98); return [M.x + M.w / 2 - M.w * .1, H - mh / 2 + 34, mw, mh, -.03, cmpx]; };   // owner, Dec 2: the size and spot of the first live mat (Nov 27), "chef's kiss"
+  const paintProps = (x, L) => {
+    falloff(x);
+    const { M, T, one } = L, pxmm = M.w * (4 / 5.2) / 175, ma = matArgs(L);
+    mat(x, ma[0], ma[1], ma[2], ma[3], ma[4], r, ma[5]);
+    // the X-Acto, as long as the pencil (140 mm)
+    if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
+    else { knife(x, M.x + M.w * .153, M.b + 15, .3, pxmm * 140); /* owner: tilted like the first live mat's knife, not parallel to the pencil, clear of the open letter */ paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
+    if (one) { paperclip(x, W - 40, M.b + 34, .4, pxmm); } };
+  // the worker: the functions above, as written (their source), with the same globals set from each message
+  let propsSeq = 0;
+  const afterPaint = new Promise(res => { setTimeout(res, 2500);
+    try { if (performance.getEntriesByName("first-contentful-paint").length) return res();
+      new PerformanceObserver((l, o) => { if (l.getEntriesByName("first-contentful-paint").length) { o.disconnect(); res(); } }).observe({ type: "paint", buffered: true }); } catch (e) { res(); } });
+  const PW = (() => {
+    if (/[?&]propsmain\b/.test(location.search) || !window.Worker || !window.OffscreenCanvas || !window.Blob || !window.URL || DESK === 6) return null;
+    const font = new URL("/fonts/chakrapetch-cIflMapbsEk7TDLdtEz1BwkebIl1R5_F_gUk0w.woff2", location.href).href;   // Chakra Petch 500, latin: the mat's numbers
+    const src = `let DESK, W, H, K, LX, LY, MAT, MATR = null, r;
+const document = { createElement: () => new OffscreenCanvas(1, 1) };
+const rng = ${rng}, hash = ${hash}, vn = ${vn}, fbm = ${fbm}, field = ${field}, shadowed = ${shadowed}, at = ${at};
+const matRect = ${matRect}, mat = ${mat}, knife = ${knife}, paperclip = ${paperclip}, falloff = ${falloff}, matArgs = ${matArgs}, paintProps = ${paintProps};
+let fontP = null;
+onmessage = async e => { const d = e.data; try {
+  if (!fontP) { if (!self.fonts || typeof FontFace !== "function") throw new Error("no fonts in workers"); const f = new FontFace("Chakra Petch", "url(${font})", { weight: "500" }); self.fonts.add(f); fontP = f.load(); }
+  await fontP;
+  ({ DESK, W, H, K, LX, LY, MAT } = d); r = rng(19);
+  const c = new OffscreenCanvas(d.cw, d.ch), x = c.getContext("2d"); if (!x || !c.transferToImageBitmap) throw new Error("no 2d");
+  x.setTransform(K, 0, 0, K, d.PX * K, d.PT * K); paintProps(x, d.L);
+  const bm = c.transferToImageBitmap(); postMessage({ id: d.id, bm }, [bm]);
+} catch (err) { postMessage({ id: d.id, err: String(err && err.message || err) }); } };`;
+    let w = null, dead = false; const cbs = new Map();
+    const fail = () => { dead = true; const f = [...cbs.values()]; cbs.clear(); f.forEach(g => g({ err: "worker" })); };
+    return {
+      post(msg, cb) { if (dead) return false;
+        try { if (!w) { w = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+            w.onmessage = e => { const g = cbs.get(e.data.id); cbs.delete(e.data.id); g && g(e.data); }; w.onerror = fail; }
+          cbs.set(msg.id, cb); w.postMessage(msg); return true; } catch (e) { dead = true; return false; } },
+      kill() { dead = true; cbs.clear(); try { w && w.terminate(); } catch (e) {} },
+    };
+  })();
   let r = rng(19), lastW = 0, lastH = 0, cv = null;
   const build = () => {
     W = card.clientWidth; H = card.clientHeight; if (!W || !H) return;
@@ -3752,22 +3823,22 @@ window.GCACHE = (() => {
     Object.assign(c.style, { left: -PX + "px", top: -PT + "px", width: W + 2 * PX + "px", height: H + PT + PB + "px" });
     c.width = Math.round((W + 2 * PX) * K); c.height = Math.round((H + PT + PB) * K);
     const x = c.getContext("2d"); x.setTransform(K, 0, 0, K, PX * K, PT * K);
-    if (DESK > 3) {   // the lighter desks: a soft fall-off into the corners (the lamp's pool of light moves with the LAMP)
-      x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip();
-      const g = x.createRadialGradient(LX, LY, Math.min(W, H) * .4, LX, LY, Math.hypot(W, H)); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(20,10,4,.3)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      x.restore();
-    }
-    if (DESK === 6) { LAB(x, L, c, PX, PT); if (!cv) { cv = c; card.prepend(c); } return; }
-    const { M, T, one } = L;
-    // the mat: under the paper, askew, hanging off the desk's edge (left and bottom on desktop, both sides on phones)
-    // the letter's scale (the PENCIL module's): the sheet is 175 mm across 4/5.2 of the mark
-    const pxmm = M.w * (4 / 5.2) / 175, cmpx = pxmm * 10;
-    if (one) mat(x, W * .5 + 6, M.y + M.h * .5, W + 30, (W + 30) / 1.42, -.035, r, cmpx);   // A-size proportions
-    else { const mw = M.w * 1.22, mh = Math.max(M.h * 1.15, H * .98); mat(x, M.x + M.w / 2 - M.w * .1, H - mh / 2 + 34, mw, mh, -.03, r, cmpx); }   // owner, Dec 2: the size and spot of the first live mat (Nov 27), "chef's kiss"
-    // the X-Acto, as long as the pencil (140 mm)
-    if (one) knife(x, W * .6, M.b + 10, -.18, pxmm * 140);
-    else { knife(x, M.x + M.w * .153, M.b + 15, .3, pxmm * 140); /* owner: tilted like the first live mat's knife, not parallel to the pencil, clear of the open letter */ paperclip(x, T.x + 34, T.y - 44, .3, pxmm); paperclip(x, T.x + 104, T.y - 34, -.42, pxmm); }
-    if (one) { paperclip(x, W - 40, M.b + 34, .4, pxmm); }
+    if (DESK === 6) { falloff(x); LAB(x, L, c, PX, PT); if (!cv) { cv = c; card.prepend(c); } return; }
+    // (speed, Dec 24, owner: "try it… in a way that won't break glass") the mat, knife and paperclips are drawn by the
+    // same code in a worker, on an OffscreenCanvas, and the finished picture is put on this canvas in one drawImage: the
+    // drawing (seconds on a slow phone) no longer holds up the page. no worker, no OffscreenCanvas, no fonts in workers,
+    // an error or no answer in 5 s: drawn here as before. the lamp needs the mat's outline now, so that's worked out here
+    { const R0 = matRect(...matArgs(L)); MATR = { cx: R0.cx, cy: R0.cy, w: R0.w, h: R0.h, a: R0.a }; }
+    const sq = ++propsSeq, here = () => { if (sq !== propsSeq) return; x.setTransform(K, 0, 0, K, PX * K, PT * K); r = rng(19); paintProps(x, L); };
+    if (!PW) paintProps(x, L);
+    else afterPaint.then(() => {   // started once the first paint is in (starting it earlier made that paint ~0.3 s later)
+      if (sq !== propsSeq) return;
+      let done = false; const tm = setTimeout(() => { if (done) return; done = true; PW.kill(); here(); }, 5000);
+      if (!PW.post({ id: sq, DESK, W, H, K, LX, LY, MAT, L, PX, PT, cw: c.width, ch: c.height }, d => {
+        if (done) { d.bm && d.bm.close(); return; } done = true; clearTimeout(tm);
+        if (!d.bm) { PW.kill(); return here(); }
+        if (sq !== propsSeq) return d.bm.close();
+        x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(d.bm, 0, 0); d.bm.close(); })) { done = true; clearTimeout(tm); here(); } });
     if (!cv) { cv = c; card.prepend(c); }
     LAMP.layout(L);
   };
