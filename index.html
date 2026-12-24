@@ -110,8 +110,9 @@ onmessage = e => { const TW = e.data.TW, TH = e.data.TH, N = TW * TH, G = new Fl
 } catch (e) { done(null); } };
   try { new PerformanceObserver((l, o) => { if (l.getEntries().some(e => e.name === "first-contentful-paint")) { o.disconnect(); setTimeout(() => go(), 0); } }).observe({ type: "paint", buffered: true }); } catch (e) {}
   setTimeout(() => go(), 2500); });
-// ?sharp (Dec 24, preview): the 3D letter, pencil, lamp and desk props drawn at up to 3x (phones) instead of 2x
-window.DPRCAP = /[?&]sharp\b/.test(location.search) ? 3 : 2;
+// Dec 24 (owner picked it): the 3D letter, pencil, lamp and desk props drawn at up to 3x (phones) instead of 2x, with a
+// 2048 shadow map and full anisotropy on the paper; ?nosharp = the old 2x cap
+window.DPRCAP = /[?&]nosharp\b/.test(location.search) ? 2 : 3;
 window.SPEED = (q => {
   const K = "pac-speed", CPU_MS = 9, NET_MS = 2500, AGE = 14 * 864e5;
   const c = navigator.connection || {}, slowNet = !!c.saveData || /(^|-)2g|3g/.test(c.effectiveType || "");
