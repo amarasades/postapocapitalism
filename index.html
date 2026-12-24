@@ -110,6 +110,8 @@ onmessage = e => { const TW = e.data.TW, TH = e.data.TH, N = TW * TH, G = new Fl
 } catch (e) { done(null); } };
   try { new PerformanceObserver((l, o) => { if (l.getEntries().some(e => e.name === "first-contentful-paint")) { o.disconnect(); setTimeout(() => go(), 0); } }).observe({ type: "paint", buffered: true }); } catch (e) {}
   setTimeout(() => go(), 2500); });
+// ?sharp (Dec 24, preview): the 3D letter, pencil, lamp and desk props drawn at up to 3x (phones) instead of 2x
+window.DPRCAP = /[?&]sharp\b/.test(location.search) ? 3 : 2;
 window.SPEED = (q => {
   const K = "pac-speed", CPU_MS = 9, NET_MS = 2500, AGE = 14 * 864e5;
   const c = navigator.connection || {}, slowNet = !!c.saveData || /(^|-)2g|3g/.test(c.effectiveType || "");
@@ -2943,7 +2945,7 @@ window.GCACHE = (() => {
 
     const draw = () => {
       if (!lc || !Lay) return;
-      const g = geo(), K2 = Math.min(2, devicePixelRatio || 1), { k, R, cx, P, E, S } = g, up = lift * 22, hE = R * 1.4 + up, hS = R * 1.1 + up;
+      const g = geo(), K2 = Math.min(window.DPRCAP || 2, devicePixelRatio || 1), { k, R, cx, P, E, S } = g, up = lift * 22, hE = R * 1.4 + up, hS = R * 1.1 + up;
       const prep = c => { const x = c.getContext("2d"); x.setTransform(K2, 0, 0, K2, PAD * K2, PAD * K2); x.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD); return x; };
       const shLine = (x, a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
         x.save(); desk(x); x.clip(); x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
@@ -3087,7 +3089,7 @@ window.GCACHE = (() => {
       if (!lc) { lc = document.createElement("canvas"); lc.className = "lamp"; bc = document.createElement("canvas"); bc.className = "lampbase"; gc = document.createElement("canvas"); gc.className = "lamplight";
         for (const c of [lc, bc, gc]) c.setAttribute("aria-hidden", "true");
         const props = card.querySelector("canvas.props"); props.after(gc); gc.after(bc); card.append(lc); }
-      const K2 = Math.min(2, devicePixelRatio || 1);
+      const K2 = Math.min(window.DPRCAP || 2, devicePixelRatio || 1);
       for (const c of [lc, bc, gc]) { Object.assign(c.style, { left: -PAD + "px", top: -PAD + "px", width: W + 2 * PAD + "px", height: H + 2 * PAD + "px" });
         c.width = Math.round((W + 2 * PAD) * K2); c.height = Math.round((H + 2 * PAD) * K2); }
       const s = store.get(key()); SO = s && isFinite(s.x) && isFinite(s.y) ? s : null;
@@ -3706,7 +3708,7 @@ window.GCACHE = (() => {
   const build = () => {
     W = card.clientWidth; H = card.clientHeight; if (!W || !H) return;
     if (Math.abs(W - lastW) < 2 && Math.abs(H - lastH) < 2 && cv) return; lastW = W; lastH = H; r = rng(19);
-    K = Math.min(2, devicePixelRatio || 1);
+    K = Math.min(window.DPRCAP || 2, devicePixelRatio || 1);
     const L = lay(); LX = L.LX; LY = L.LY;
     if (DESK === 6) { LX = -W * .3; LY = -H * 1.1; }   // the lab bench: room light from the upper left, no lamp
     // 1–3: the walnut, with the lamp's pool and the fall-off into the dark baked in (soft-light reads best on dark wood)
@@ -4530,7 +4532,7 @@ if (card && mark) (async () => {
     const need = top + H - (c.height - (phone ? 10 : 18));
     if (need > 0) card.style.paddingBottom = (parseFloat(cs.paddingBottom) + need) + "px";
     Object.assign(cv.style, { left: left + "px", top: top + "px", width: W + "px", height: H + "px" });
-    R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(W, H, false);
+    R.setPixelRatio(Math.min(devicePixelRatio || 1, window.DPRCAP || 2)); R.setSize(W, H, false);
     // camera straight above, frustum = the canvas in mm
     const hmm = H / pxmm, wmm = W / pxmm; cam.aspect = W / H; cam.position.set(0, 0, hmm / 2 / Math.tan(6 * Math.PI / 180)); cam.updateProjectionMatrix();
     // the pencil lies across the space, a little turned, towards the right
@@ -5145,7 +5147,7 @@ if (mark) {
     cam.position.set(0, 0, 2.1 / Math.tan(15 * Math.PI / 180));
     scene.add(new THREE.HemisphereLight(0xfff6ec, 0x7a5844, 1.05));
     const sun = new THREE.DirectionalLight(0xfff2e2, 2.3); sun.position.set(-3.2, 4, 6); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 6; sun.shadow.bias = -.003; sun.shadow.normalBias = .05;
+    sun.shadow.mapSize.set(window.DPRCAP > 2 ? 2048 : 1024, window.DPRCAP > 2 ? 2048 : 1024); sun.shadow.radius = 6; sun.shadow.bias = -.003; sun.shadow.normalBias = .05;
     Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -3, near: 1, far: 14 }); scene.add(sun);
     // the letter's surface behind the sheet: invisible except for the shadow falling on it
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.ShadowMaterial(document.querySelector(".paper.ground") ? ({ 1: { opacity: .42, color: 0x2a1406 }, 2: { opacity: .6, color: 0x000000 }, 3: { opacity: .55, color: 0x000000 }, 4: { opacity: .58, color: 0x000000 }, 5: { opacity: .6, color: 0x0a1004 }, 6: { opacity: .55, color: 0x000000 }, 7: { opacity: .6, color: 0x000000 }, 8: { opacity: .6, color: 0x000000 }, 9: { opacity: .5, color: 0x000008 }, 10: { opacity: .3, color: 0x001020 }, 11: { opacity: .58, color: 0x100400 }, 12: { opacity: .45, color: 0x1a1006 } })[window.GROUND_N] : document.querySelector(".paper.slab") ? ({ 1: { opacity: .36, color: 0x2a1406 }, 2: { opacity: .34, color: 0x1e1a14 }, 3: { opacity: .38, color: 0x14181b } })[window.DESK_N - 3] : document.querySelector(".paper.desk") ? { opacity: .5, color: 0x0a0402 } : { opacity: .26, color: 0x3c1405 }));
@@ -5182,8 +5184,8 @@ if (mark) {
     pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute("position", pos); geo.setAttribute("normal", nor); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     const V = new Float32Array(N * 3), TN = new Float32Array(T * 3), TU = new Float32Array(T * 3);
-    const map = new THREE.CanvasTexture(tex2d); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-    const bump = new THREE.CanvasTexture(paperBump(tex2d.width, tex2d.height)); bump.anisotropy = 4;
+    const map = new THREE.CanvasTexture(tex2d); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = window.DPRCAP > 2 ? renderer.capabilities.getMaxAnisotropy() : 4;
+    const bump = new THREE.CanvasTexture(paperBump(tex2d.width, tex2d.height)); bump.anisotropy = window.DPRCAP > 2 ? renderer.capabilities.getMaxAnisotropy() : 4;
     const mat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: BUMP, roughness: .93, metalness: 0, side: THREE.DoubleSide, alphaTest: .5 });
     // the back of the sheet is plain paper, no ink showing through
     mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(.80, .72, .60);"); };
@@ -5227,7 +5229,7 @@ if (mark) {
     };
 
     let sized = "";   // true when the size changed (the observer's first call, at the same size, redrew the same frame)
-    const size = () => { const w = mark.clientWidth, h = mark.clientHeight; if (!w || !h) return false; const k = Math.min(devicePixelRatio || 1, 2), key = w + "x" + h + "@" + k;
+    const size = () => { const w = mark.clientWidth, h = mark.clientHeight; if (!w || !h) return false; const k = Math.min(devicePixelRatio || 1, window.DPRCAP || 2), key = w + "x" + h + "@" + k;
       if (key === sized) return false; sized = key; renderer.setPixelRatio(k); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); return true; };
     let o = reduce ? 1 : 0, target = o, raf = 0, last = 0;
     const draw = () => { pose(o); renderer.render(scene, cam); };
