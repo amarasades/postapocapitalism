@@ -588,6 +588,7 @@
       window.__orbitSun = sunv;
       const cam = orbitCam(w, h, place, sunv);
       if (!orbitTex && A.night && A.day) orbitTex = [tex(gl, 0, A.night), tex(gl, 1, A.day)];
+      if (orbitTex) window.__orbitLit = true;   // the overlay's satellites wait for this: they came in over an empty black sky before the Earth
       gl.uniform1i(u("uNight"), 0); gl.uniform1i(u("uDay"), 1); gl.uniform1i(u("uPatch"), 2); gl.uniform1i(u("uDayP"), 3); gl.uniform1i(u("uDayL"), 4); gl.uniform1f(u("uTex"), orbitTex ? 1 : 0);
       orbitFetch(place, sunv, base, A, emit);
       if (orbitPatch.cv && !orbitPatch.up) { tex(gl, 2, orbitPatch.cv); orbitPatch.up = true; orbitPatch.cv = 1; }
@@ -663,6 +664,7 @@
         let t0 = performance.now();
         const fr = t => { const dt = Math.min(.1, (t - t0) / 1000); t0 = t; const x = cv.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
           if (!cam || cam.w !== W || cam.h !== H) { cam = orbitCam(W, H, (window.SKYPIC && SKYPIC.place && window.__orbitPlace) || { lat: 42, lon: 23 }, window.__orbitSun); cam.w = W; cam.h = H; }
+          if (!window.__orbitLit) { t0 = t; return requestAnimationFrame(fr); }
           D.t += dt; if (D.t - D.last > .12 || D.last < 0) { sprite(); D.last = D.t; }
           { const ph = W < 700, span = W + 2 * D.R, x0 = W * (ph ? .72 : .52) + D.R, px = (x0 + D.t * span / 360) % span - D.R, py = H * (ph ? .25 : .16) + Math.sin(D.t * .02) * H * .015 + (px - W * .5) * .025;
             if (!cam.hits(cam.dir(px, py))) x.drawImage(D.cv, px - D.R, py - D.R, 2 * D.R, 2 * D.R); }

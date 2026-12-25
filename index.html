@@ -2973,8 +2973,14 @@ window.GCACHE = (() => {
       const g = geo(), K2 = Math.min(window.DPRCAP || 2, devicePixelRatio || 1), { k, R, cx, P, E, S } = g, up = lift * 22, hE = R * 1.4 + up, hS = R * 1.1 + up;
       const prep = c => { const x = c.getContext("2d"), [ox, oy, cw, ch] = c._box; x.setTransform(K2, 0, 0, K2, -ox * K2, -oy * K2); x.clearRect(ox, oy, cw, ch); return x; };
       const shLine = (x, a, ha, b, hb, w, blur, alpha) => { const [ax, ay] = off(ha), [bx, by] = off(hb);
-        x.save(); desk(x); x.clip(); x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
+        x.save(); desk(x); x.clip(); near(x, [a.x + ax, a.y + ay, b.x + bx, b.y + by], w / 2 + blur * 4 + 4);
+        x.filter = `blur(${blur}px)`; x.strokeStyle = `rgba(20,8,0,${alpha})`; x.lineWidth = w; x.lineCap = "round";
         x.beginPath(); x.moveTo(a.x + ax, a.y + ay); x.lineTo(b.x + bx, b.y + by); x.stroke(); x.restore(); };
+      // a filter is worked out over the whole clip, so clip to where the blurred shape can reach: same pixels, a fraction of the work
+      // (the arm shadows' blur over the full 3x lamp canvas was ~2.4 s of raster on the slowed phone)
+      const near = (x, p, m) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+        x.beginPath(); x.rect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m); x.clip(); };
 
       // ---- the pool of light (under the letter, over the mat)
       let x = prep(gc); x.save(); desk(x); x.clip();
@@ -3076,7 +3082,8 @@ window.GCACHE = (() => {
       knob(x, P.x, P.y, 6 * k); disc(x, P.x, P.y, 2 * k, "#0c0b0a");
       // the upper arm, over the shade: the aluminium twin rods and their spring run from the elbow onto the housing and
       // pivot on a bolt through its centre (drawn on this canvas so the arm lies on top of the cone, as it does)
-      { const [ox2, oy2] = off(4); x.save(); x.globalAlpha = .45; x.filter = `blur(${Math.max(1, 2 * k)}px)`; x.translate(ox2 * .3, oy2 * .3);
+      { const [ox2, oy2] = off(4); x.save(); x.globalAlpha = .45; x.translate(ox2 * .3, oy2 * .3);
+        near(x, [E.x, E.y, g.N.x, g.N.y], gap + rw + Math.max(1, 2 * k) * 4 + 4); x.filter = `blur(${Math.max(1, 2 * k)}px)`;
         twin(x, E, g.N, gap, rw); x.restore(); }
       twin(x, E, g.N, gap, rw); coil(x, E, g.N, .32, .78, gap, rw);   // owner: the two links read the same (same gauge, same spring span)
       elbow();
