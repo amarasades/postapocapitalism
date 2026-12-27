@@ -461,10 +461,10 @@ window.SPEED = (q => {
   .modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .bays { display: grid; gap: 16px; min-width: 0; }
   @media (min-width: 1100px) { .bays { display: contents; } .viz { height: 190px; } }
-  @media (min-width:1100px){.modules{grid-template-columns:repeat(6,minmax(0,1fr))}.modules>.mod{grid-column:span 2}.modules>#cyb3r,.bays>.empty{grid-column:span 3}}
+  @media (min-width:1100px){.modules{grid-template-columns:repeat(6,minmax(0,1fr))}.modules>.mod{grid-column:span 2}}
   @media (max-width: 1099px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bays { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 640px) { .modules { grid-template-columns: minmax(0, 1fr); } }
-  #nois3, #cyb3r { scroll-margin-top: 100px; }
+  #nois3, #cyb3r, #vi3w, #d3bloater, #touch-d3ck { scroll-margin-top: 100px; }
   .mod { --r: 18px; display: flex; flex-direction: column; }   /* no hover lift (owner, Nov 28: "remove that behavior") */
   /* the product's name is a link to its page (/sc3ne/ ...), stretched over the whole card so a click anywhere opens it */
   .mod h3 a { color: inherit; }
@@ -716,7 +716,7 @@ window.SPEED = (q => {
   };
 })(new URLSearchParams(location.search));
 </script>
-</head>
+<style>@media(prefers-reduced-motion:no-preference){.mod:is(:hover,:focus-within) .project-trace{animation:projectFlow 3s linear infinite}}@keyframes projectFlow{to{stroke-dashoffset:-48}}</style><style>.modules>.bays{grid-column:1/-1}</style></head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -822,7 +822,7 @@ window.SPEED = (q => {
     <div class="wrap">
       <div class="sec-head">
         <h2>Software</h2>
-        <div class="hud">03 live // 03 in development // 01 coming soon // 01 bay open</div>
+        <div class="hud">06 live // 03 in development // 01 coming soon // 02 planned // 01 bay open</div>
       </div>
       <div class="modules">
 
@@ -916,7 +916,7 @@ window.SPEED = (q => {
           </div>
         </article>
 
-        <article class="mod glass">
+        <article class="mod glass" id="touch-d3ck">
           <div class="bar hud"><span class="id">MOD.05</span><span class="sp"></span><span><i class="dot dev"></i>In development</span></div>
           <div class="viz" aria-hidden="true">
             <svg viewBox="0 0 300 160" fill="none" stroke="#1a120d" id="viz-deck">
@@ -975,9 +975,29 @@ window.SPEED = (q => {
           </div>
         </article>
 
-        <div class="bays">
+        <article class="mod glass" id="n3twork">
+<div class="bar hud"><span class="id">MOD.08</span><span class="sp"></span><span>Web</span></div>
+<div class="viz" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 300 160" fill="none" stroke="currentColor"><path d="M50 38H250V122H50Z M50 56H250 M111 56V122 M64 72H98M64 83H90M64 94H95M125 71H178V108H125ZM191 71H237V108H191Z"/><path class="project-trace" stroke-dasharray="4 12" stroke-width="2.5" opacity=".6" d="M50 38H250V122H50Z M50 56H250 M111 56V122 M64 72H98M64 83H90M64 94H95M125 71H178V108H125ZM191 71H237V108H191Z"></path></svg></div>
+<div class="mod-body"><span class="kind hud">Personal dashboard</span><h3><a href="https://amarasades.github.io/n3twork-web/">N3twork</a></h3><p>Open Not3 and Tabl3 from one dashboard on a phone or desktop.</p></div></article>
+<article class="mod glass" id="not3">
+<div class="bar hud"><span class="id">MOD.09</span><span class="sp"></span><span>Web</span></div>
+<div class="viz" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 300 160" fill="none" stroke="currentColor"><path d="M105 20H176L200 44V140H105ZM176 20V44H200M120 59H184M120 73H170M120 87H184M120 101H156M120 115H177"/><path class="project-trace" stroke-dasharray="4 12" stroke-width="2.5" opacity=".6" d="M105 20H176L200 44V140H105ZM176 20V44H200M120 59H184M120 73H170M120 87H184M120 101H156M120 115H177"></path></svg></div>
+<div class="mod-body"><span class="kind hud">Notes</span><h3><a href="https://amarasades.github.io/Not3/">Not3</a></h3><p>Write a note in the browser and move it between devices as a .not3 file.</p></div></article>
+<article class="mod glass" id="tabl3">
+<div class="bar hud"><span class="id">MOD.10</span><span class="sp"></span><span>Web</span></div>
+<div class="viz" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 300 160" fill="none" stroke="currentColor"><path d="M38 31H110V78H38ZM184 80H262V128H184ZM110 55C174 55 120 104 184 104M55 46H88M55 57H99M201 94H240M201 105H229"/><path class="project-trace" stroke-dasharray="4 12" stroke-width="2.5" opacity=".6" d="M38 31H110V78H38ZM184 80H262V128H184ZM110 55C174 55 120 104 184 104M55 46H88M55 57H99M201 94H240M201 105H229"></path></svg></div>
+<div class="mod-body"><span class="kind hud">Board canvas</span><h3><a href="https://amarasades.github.io/tabl3/">Tabl3</a></h3><p>Arrange material on a canvas and take the board file with you.</p></div></article>
+<article class="mod glass" id="vi3w">
+<div class="bar hud"><span class="id">MOD.11</span><span class="sp"></span><span>Planned</span></div>
+<div class="viz" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 300 160" fill="none" stroke="currentColor"><path d="M41 39H141V120H41ZM42 107L72 72L102 104L120 91L140 111M103 60a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M172 56L215 32L258 56V105L215 129L172 105ZM172 56L215 80L258 56M215 80V129"/><path class="project-trace" stroke-dasharray="4 12" stroke-width="2.5" opacity=".6" d="M41 39H141V120H41ZM42 107L72 72L102 104L120 91L140 111M103 60a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M172 56L215 32L258 56V105L215 129L172 105ZM172 56L215 80L258 56M215 80V129"/></svg></div>
+<div class="mod-body"><span class="kind hud">Image + 3D viewer</span><h3>VI3W</h3><p>Inspect a photograph, orbit a 3D model or examine a CAD part in one viewer.</p></div></article>
+<article class="mod glass" id="d3bloater">
+<div class="bar hud"><span class="id">MOD.12</span><span class="sp"></span><span>Planned</span></div>
+<div class="viz" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 300 160" fill="none" stroke="currentColor"><path d="M46 31H254V129H46ZM46 50H254M67 71H133M67 90H122M67 109H107M160 71H228M160 90H228M160 109H228M176 64V78M205 83V97M185 102V116"/><path class="project-trace" stroke-dasharray="4 12" stroke-width="2.5" opacity=".6" d="M46 31H254V129H46ZM46 50H254M67 71H133M67 90H122M67 109H107M160 71H228M160 90H228M160 109H228M176 64V78M205 83V97M185 102V116"/></svg></div>
+<div class="mod-body"><span class="kind hud">Windows cleanup</span><h3>D3bloater</h3><p>Review resource use, remove unwanted apps and see how to undo each settings change before you apply it.</p></div></article>
+<div class="bays">
           <article class="mod empty">
-            <div class="bar hud"><span class="id">MOD.08</span><span class="sp"></span><span>Open bay</span></div>
+            <div class="bar hud"><span class="id">MOD.13</span><span class="sp"></span><span>Open bay</span></div>
             <div class="bay" aria-hidden="true"><i></i><span class="hud">Reserved</span></div>
             <div class="mod-body">
               <h3>After that</h3>
